@@ -1,5 +1,5 @@
-# Kotha: one-shot builder. Installs Python + Inno Setup (if missing), all libraries,
-# then builds installer\Kotha-Windows-Setup-x64.exe. Messages are ASCII on purpose (safe on every Windows console).
+# July36: one-shot builder. Installs Python + Inno Setup (if missing), all libraries,
+# then builds installer\July36-Windows-Setup-x64.exe. Messages are ASCII on purpose (safe on every Windows console).
 $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
 try { Start-Transcript -Path (Join-Path $PSScriptRoot "build_log.txt") -Force | Out-Null } catch {}
@@ -68,7 +68,7 @@ try {
     $vpy = (Resolve-Path ".venv\Scripts\python.exe").Path
     Run $vpy @("-m", "pip", "install", "--upgrade", "pip", "-q")
     Run $vpy @("-m", "pip", "install", "-r", "requirements.txt")
-    # faster-whisper is installed WITHOUT its dependencies "av" (28 MB) and "onnxruntime" (16 MB): Kotha does not need them
+    # faster-whisper is installed WITHOUT its dependencies "av" (28 MB) and "onnxruntime" (16 MB): July36 does not need them
     # (stubs\av replaces PyAV, silence trimming replaces the Silero VAD). This is what keeps the installer small.
     Run $vpy @("-m", "pip", "install", "--no-deps", "faster-whisper")
     # (pip only warns when they are not installed; PowerShell would treat that warning as an error, so errors are relaxed here)
@@ -79,13 +79,13 @@ try {
     # ---------- 4. Icon ----------
     Step "4/6  Making icon"
     Run $vpy @("main.py", "--make-icon")
-    if (-not (Test-Path "kotha.ico")) { throw "kotha.ico was not created." }
+    if (-not (Test-Path "july36.ico")) { throw "july36.ico was not created." }
 
     # ---------- 5. App build (PyInstaller) ----------
     Step "5/6  Building the app (PyInstaller)"
     if (Test-Path "dist") { Remove-Item "dist" -Recurse -Force }
     if (Test-Path "build") { Remove-Item "build" -Recurse -Force }
-    Run $vpy @("-m", "PyInstaller", "--noconfirm", "--noconsole", "--name", "Kotha", "--icon", "kotha.ico",
+    Run $vpy @("-m", "PyInstaller", "--noconfirm", "--noconsole", "--name", "July36", "--icon", "july36.ico",
         "--paths", "stubs", "--add-data", "assets;assets",
         "--collect-all", "faster_whisper", "--collect-all", "ctranslate2", "--collect-all", "sentencepiece",
         "--exclude-module", "onnxruntime", "--exclude-module", "hf_xet", "--exclude-module", "tkinter", "--exclude-module", "matplotlib",
@@ -94,20 +94,20 @@ try {
     # ---------- 5b. Trim files the app never uses (smaller installer) ----------
     Step "5b/6  Trimming unused files"
     function Sz($p) { [math]::Round(((Get-ChildItem $p -Recurse -File | Measure-Object Length -Sum).Sum) / 1MB, 1) }
-    $root = Join-Path $PSScriptRoot "dist\Kotha"; $before = Sz $root
+    $root = Join-Path $PSScriptRoot "dist\July36"; $before = Sz $root
     $names = @("opengl32sw.dll", "d3dcompiler_47.dll", "Qt6Pdf.dll", "Qt6Svg.dll", "qsvg.dll", "qpdf.dll", "qsvgicon.dll", "qtiff.dll", "qwebp.dll", "qicns.dll", "qtga.dll", "qwbmp.dll",
                "silero_vad_v6.onnx", "silero_vad.onnx", "libportaudio32bit.dll", "libportaudio32bit-asio.dll", "libportaudio64bit-asio.dll", "libportaudioarm64.dll", "libportaudioarm64-asio.dll", "libportaudio.dylib")
     foreach ($n in $names) { Get-ChildItem $root -Recurse -File -Filter $n -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue }
     Get-ChildItem $root -Recurse -Directory -Filter "translations" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     Get-ChildItem $root -Recurse -Directory -Filter "tests" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host ("App folder: $before MB -> " + (Sz $root) + " MB")
-    if (Test-Path "models") { Copy-Item "models" "dist\Kotha\models" -Recurse -Force }
+    if (Test-Path "models") { Copy-Item "models" "dist\July36\models" -Recurse -Force }
 
     # ---------- 6. Installer (Inno Setup) ----------
     Step "6/6  Building installer"
     Run $iscc @("setup.iss")
 
-    $exe = Join-Path $PSScriptRoot "installer\Kotha-Windows-Setup-x64.exe"
+    $exe = Join-Path $PSScriptRoot "installer\July36-Windows-Setup-x64.exe"
     if (-not (Test-Path $exe)) { throw "Installer was not created." }
     $mb = [math]::Round((Get-Item $exe).Length / 1MB, 1)
     Write-Host ""

@@ -58,7 +58,7 @@ if IS_WIN:
         finally: kernel32.CloseHandle(tok)
 
     def foreground_blocked():
-        """True when the focused window is elevated but Kotha is not (Windows would silently drop our keystrokes)."""
+        """True when the focused window is elevated but July 36 is not (Windows would silently drop our keystrokes)."""
         try:
             if shell32.IsUserAnAdmin(): return False
             pid = wintypes.DWORD(0); user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(pid))
@@ -99,7 +99,7 @@ def copy_selection(timeout=0.7):
     pc = _clip(); old = None
     try: old = pc.paste()
     except Exception: pass
-    mark = "\u0000kotha-%f" % time.time(); pc.copy(mark); time.sleep(0.03)
+    mark = "\u0000july36-%f" % time.time(); pc.copy(mark); time.sleep(0.03)
     ctrl_c(); end = time.time() + timeout; got = ""
     while time.time() < end:
         time.sleep(0.04)

@@ -4,7 +4,7 @@ from PyQt6.QtGui import QDesktopServices, QPixmap
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox, QCheckBox, QSlider, QScrollArea, QProgressBar,
                              QFrame, QStackedWidget, QButtonGroup, QDialog, QTextEdit)
 from .theme import app_icon, logo_pixmap, asset
-from .. import VERSION
+from .. import VERSION, BRAND
 from ..keyboard import nice
 from ..audio import input_devices, test_mic, pick, refresh as refresh_audio
 from ..translate import nllb_path
@@ -15,11 +15,12 @@ QComboBox{background:#fff;border:1px solid #123d1e;padding:4px 8px;min-height:20
 QProgressBar{border:1px solid #123d1e;background:#fff;text-align:center;height:14px}QProgressBar::chunk{background:#123d1e}
 QCheckBox{spacing:8px;background:transparent}QLabel{background:transparent}QScrollArea{border:none}
 QSlider::groove:horizontal{height:6px;background:#c8d3b6}QSlider::handle:horizontal{background:#123d1e;width:16px;margin:-6px 0}QSlider::sub-page:horizontal{background:#123d1e}
-QTextEdit{background:#fff;border:1px solid #123d1e}"""
+QTextEdit{background:#fff;border:1px solid #123d1e}
+QPushButton#cta{background:#d6202f;color:#fff;border:2px solid #7a0a1c;font-size:14px}QPushButton#cta:hover{background:#b9172a}"""
 SIDE = ("QFrame#side{background:#123d1e}QFrame#side QLabel{color:#f3e8cb;background:transparent}"
         "QPushButton#nav{background:transparent;color:#e6efd9;border:none;text-align:left;padding:11px 16px;font-size:14px;font-weight:normal}"
         "QPushButton#nav:hover{background:#1d5230}QPushButton#nav:checked{background:#d9eec3;color:#123d1e;font-weight:bold}")
-LICENCES = """Kotha uses these open-source components:
+LICENCES = """জুলাই 36 uses these open-source components:
  • OpenAI Whisper models (MIT) and faster-whisper (MIT)
  • CTranslate2 (MIT), SentencePiece (Apache-2.0), Tokenizers (Apache-2.0), NumPy (BSD-3), sounddevice (MIT), pyperclip (BSD)
  • PyQt6 (GPL v3 / Riverbank commercial licence)
@@ -58,20 +59,22 @@ def page(title, sub, *cards):
 class SettingsWindow(QWidget):
     changed = pyqtSignal(); mic_result = pyqtSignal(str); pack_progress = pyqtSignal(int, str)
     def __init__(s, cfg, app):
-        super().__init__(); s.cfg, s.app = cfg, app; s.setWindowTitle("Kotha — Settings"); s.setWindowIcon(app_icon()[0]); s.setStyleSheet(CSS); s.resize(900, 640); s.setMinimumSize(780, 520)
+        super().__init__(); s.cfg, s.app = cfg, app; s.setWindowTitle("জুলাই 36 — Settings"); s.setWindowIcon(app_icon()[0]); s.setStyleSheet(CSS); s.resize(900, 640); s.setMinimumSize(780, 520)
         root = QHBoxLayout(s); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0)
         # ----- sidebar -----
         side = QFrame(); side.setObjectName("side"); side.setFixedWidth(210); side.setStyleSheet(SIDE); sv = QVBoxLayout(side); sv.setContentsMargins(0, 0, 0, 0); sv.setSpacing(0)
         top = QWidget(); top.setStyleSheet("background:transparent"); th = QHBoxLayout(top); th.setContentsMargins(16, 18, 12, 14); lg = QLabel(); pm = logo_pixmap() or app_icon()[1]
         lg.setPixmap(pm.scaled(40, 40, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)); th.addWidget(lg)
-        nm = QLabel("<b style='font-size:18px'>Kotha</b><br><span style='font-size:11px'>Settings</span>"); th.addWidget(nm, 1); sv.addWidget(top)
+        nm = QLabel("<b style='font-size:18px'>জুলাই 36</b><br><span style='font-size:11px'>Settings</span>"); th.addWidget(nm, 1); sv.addWidget(top)
         s.stack = QStackedWidget(); s.grp = QButtonGroup(s); s.grp.setExclusive(True)
         pages = [("General · সাধারণ", s._general()), ("Hotkeys · হটকি", s._hotkeys()), ("Microphone · মাইক", s._mic()), ("Voice models · মডেল", s._models()),
                  ("Translation · অনুবাদ", s._translation()), ("Unicode typing · টাইপিং", s._typing()), ("About · পরিচিতি", s._about())]
         for i, (name, pg) in enumerate(pages):
             b = QPushButton(name); b.setObjectName("nav"); b.setCheckable(True); b.setCursor(Qt.CursorShape.PointingHandCursor); s.grp.addButton(b, i); sv.addWidget(b); s.stack.addWidget(pg)
         s.grp.idClicked.connect(s._go); sv.addStretch(1)
-        ft = QLabel(f"v{VERSION} · Possify 360"); ft.setStyleSheet("color:#9fb99f;font-size:11px;padding:12px 16px;background:transparent"); sv.addWidget(ft)
+        site = load_about().get("website_url") or "https://possify360.com/"
+        ft = QLabel(f"v{VERSION} · <a href='{site}' style='color:#d9eec3'>Possify 360</a>"); ft.setTextFormat(Qt.TextFormat.RichText); ft.setOpenExternalLinks(True)
+        ft.setStyleSheet("color:#9fb99f;font-size:11px;padding:12px 16px;background:transparent"); sv.addWidget(ft)
         root.addWidget(side); root.addWidget(s.stack, 1); s.grp.button(0).setChecked(True)
         s.mic_result.connect(s._mic_done); s.pack_progress.connect(s._pack_prog)
         s.t = QTimer(s); s.t.timeout.connect(s._status); s.t.start(1000); s._status()
@@ -84,7 +87,7 @@ class SettingsWindow(QWidget):
     def _general(s):
         c, v = card("Language & behaviour"); s.lg = QComboBox(); s.lg.addItem("Unicode (বাংলা)", "uni"); s.lg.addItem("English", "en"); s.lg.setCurrentIndex(s.lg.findData(s.cfg["lang"]))
         s.lg.activated.connect(lambda: s.app.set_lang(s.lg.currentData())); v.addWidget(row("Typing & voice language", s.lg))
-        s.au = QCheckBox("Start Kotha when Windows starts"); s.au.setChecked(s.cfg.get("autostart", False)); s.au.toggled.connect(s._auto); v.addWidget(s.au)
+        s.au = QCheckBox("Start জুলাই 36 when Windows starts"); s.au.setChecked(s.cfg.get("autostart", False)); s.au.toggled.connect(s._auto); v.addWidget(s.au)
         s.ap = QCheckBox("Add punctuation and a capital letter automatically"); s.ap.setChecked(s.cfg.get("auto_punct", True)); s.ap.toggled.connect(lambda x: s._set("auto_punct", x)); v.addWidget(s.ap)
         s.sp = QCheckBox("Show the start-up splash screen"); s.sp.setChecked(s.cfg.get("splash", True)); s.sp.toggled.connect(lambda x: s._set("splash", x)); v.addWidget(s.sp)
         c2, v2 = card("Toolbar", "Drag the toolbar from anywhere to move it. Click the logo to hide it, click the arrow to show it again.")
@@ -92,7 +95,7 @@ class SettingsWindow(QWidget):
         s.sz.valueChanged.connect(lambda x: s.szl.setText(f"{x} %")); s.sz.sliderReleased.connect(lambda: s._set("ui_scale", s.sz.value()))
         w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.addWidget(s.sz, 1); h.addWidget(s.szl); v2.addWidget(row("Size", w))
         rp = QPushButton("Reset toolbar position"); rp.clicked.connect(lambda: s.app.reset_pos()); v2.addWidget(rp)
-        c3, v3 = card("Updates", f"You have version {VERSION}. Kotha looks for a new version on GitHub (at most every 6 hours) and always asks before installing.")
+        c3, v3 = card("Updates", f"You have version {VERSION}. জুলাই 36 looks for a new version on GitHub (at most every 6 hours) and always asks before installing.")
         s.ua = QCheckBox("Check for updates automatically"); s.ua.setChecked(s.cfg.get("auto_update", True)); s.ua.toggled.connect(lambda x: s._set("auto_update", x)); v3.addWidget(s.ua)
         ub = QPushButton("Check for updates now"); ub.clicked.connect(lambda: s.app.check_updates(True)); v3.addWidget(ub)
         return page("General", "The basics.", c, c2, c3)
@@ -102,14 +105,14 @@ class SettingsWindow(QWidget):
             b = QPushButton(nice(s.cfg[key])); b.setMinimumHeight(34); b.clicked.connect(lambda _, k=key: s._capture(k)); s.hk[key] = b; v.addWidget(row(label, b))
         return page("Hotkeys", "Everything can be changed.", c)
     def _mic(s):
-        c, v = card("Input device", "Automatic = a connected headset or Bluetooth headphones are used at once; when you remove them Kotha goes back to the Windows default microphone.")
+        c, v = card("Input device", "Automatic = a connected headset or Bluetooth headphones are used at once; when you remove them জুলাই 36 goes back to the Windows default microphone.")
         s.mic = QComboBox(); s.mic.activated.connect(lambda: s._set("mic", s.mic.currentData())); v.addWidget(row("Microphone", s.mic)); s._fill_mics()
         s.ph = QCheckBox("Prefer a headset / headphones microphone when one is connected"); s.ph.setChecked(s.cfg.get("prefer_headset", True)); s.ph.toggled.connect(lambda x: s._set("prefer_headset", x)); v.addWidget(s.ph)
         c2, v2 = card("Test"); s.mt = QPushButton("Test microphone (speak for 2 seconds)"); s.mt.clicked.connect(s._test); s.lvl = QProgressBar(); s.lvl.setRange(0, 100); s.lvl.setTextVisible(False)
         s.mres = QLabel(""); s.mres.setWordWrap(True); [v2.addWidget(x) for x in (s.mt, s.lvl, s.mres)]
         c3, v3 = card("Permissions & status"); s.st = QLabel(); s.st.setWordWrap(True); s.st.setTextFormat(Qt.TextFormat.RichText); v3.addWidget(s.st)
         ob = QPushButton("Open Windows microphone privacy settings"); ob.clicked.connect(s.app.open_mic_settings); v3.addWidget(ob)
-        return page("Microphone", "Choose how Kotha listens.", c, c2, c3)
+        return page("Microphone", "Choose how জুলাই 36 listens.", c, c2, c3)
     def _fill_mics(s):
         refresh_audio(); s.mic.clear(); s.mic.addItem("Automatic (headset if connected, else Windows default)", "")
         for _, n in input_devices(): s.mic.addItem(n, n)
@@ -139,26 +142,31 @@ class SettingsWindow(QWidget):
         v.addWidget(cb); v.addWidget(eb)
         return page("Unicode typing", "Kar signs, hasanta (্), conjuncts and reph all work in both orders.", c)
     def _about(s):
-        a = load_about(); c, v = card()
-        top = QWidget(); h = QHBoxLayout(top); h.setContentsMargins(0, 0, 0, 0); lg = QLabel(); pm = logo_pixmap() or app_icon()[1]
-        lg.setPixmap(pm.scaled(84, 84, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)); h.addWidget(lg)
-        t = QLabel(f"<span style='font-size:24px;font-weight:bold'>Kotha</span><br>Offline voice typing &amp; Unicode Bangla keyboard<br><span style='color:#4a6650'>Version {VERSION} · by {a.get('company', '')}</span>")
-        t.setTextFormat(Qt.TextFormat.RichText); h.addWidget(t, 1); v.addWidget(top)
-        if a.get("tagline"): q = QLabel(f"<i>{a['tagline']}</i>"); q.setWordWrap(True); v.addWidget(q)
-        cards = [c]
-        def para(title, text):
-            cc, vv = card(title); l = QLabel(text); l.setWordWrap(True); l.setTextFormat(Qt.TextFormat.PlainText); vv.addWidget(l); cards.append(cc)
-        if a.get("about"): para(f"About {a.get('company', '')}", a["about"])
-        if a.get("bio") or a.get("owner_name"):
-            para(("About " + a["owner_name"] + (" · " + a["owner_title"] if a.get("owner_title") else "")) if a.get("owner_name") else "About the founder", a.get("bio", ""))
-        links = [("Portfolio", a.get("portfolio_url")), ("Website", a.get("website_url")), ("Email", ("mailto:" + a["email"]) if a.get("email") else "")] + [(l.get("title", ""), l.get("url", "")) for l in a.get("links", [])]
-        links = [(n, u) for n, u in links if n and u]
-        if links:
-            cl, vl = card("Links"); w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0)
-            for n, u in links: b = QPushButton(n); b.clicked.connect(lambda _, url=u: QDesktopServices.openUrl(QUrl(url))); h.addWidget(b)
-            h.addStretch(1); vl.addWidget(w); cards.append(cl)
-        cc, vv = card("Legal"); cp = QLabel(a.get("copyright", "")); cp.setWordWrap(True); vv.addWidget(cp)
-        lb = QPushButton("Open-source licences"); lb.clicked.connect(s._licences); vv.addWidget(lb); cards.append(cc)
+        a = load_about(); dev = a.get("developer", {}) or {}; cards = []
+        c, v = card(); top = QWidget(); h = QHBoxLayout(top); h.setContentsMargins(0, 0, 0, 0); lg = QLabel(); pm = logo_pixmap() or app_icon()[1]
+        lg.setPixmap(pm.scaled(92, 92, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)); h.addWidget(lg)
+        t = QLabel(f"<span style='font-size:26px;font-weight:bold'>{BRAND}</span><br>Offline voice typing &amp; Unicode Bangla keyboard<br><span style='color:#4a6650'>Version {VERSION} · by {a.get('company', '')}</span>")
+        t.setTextFormat(Qt.TextFormat.RichText); h.addWidget(t, 1); v.addWidget(top); cards.append(c)
+        def link_row(items, parent_layout):
+            w = QWidget(); hh = QHBoxLayout(w); hh.setContentsMargins(0, 0, 0, 0)
+            for n, u in items:
+                if n and u: b = QPushButton(n); b.setCursor(Qt.CursorShape.PointingHandCursor); b.clicked.connect(lambda _, url=u: QDesktopServices.openUrl(QUrl(url))); hh.addWidget(b)
+            hh.addStretch(1); parent_layout.addWidget(w)
+        cc, vv = card(f"About {a.get('company', '')}")
+        if a.get("about"): l = QLabel(a["about"]); l.setWordWrap(True); vv.addWidget(l)
+        link_row([("🌐  Website", a.get("website_url")), ("Instagram", a.get("instagram_url")), ("Facebook", a.get("facebook_url"))], vv)
+        if a.get("order_url"):
+            ob = QPushButton("🛒  " + (a.get("order_text") or "Order a custom website")); ob.setObjectName("cta"); ob.setCursor(Qt.CursorShape.PointingHandCursor); ob.setMinimumHeight(40)
+            ob.clicked.connect(lambda _, url=a["order_url"]: QDesktopServices.openUrl(QUrl(url))); vv.addWidget(ob)
+        cards.append(cc)
+        cd, vd = card("About the developer")
+        who = " · ".join(x for x in (dev.get("name"), dev.get("title")) if x)
+        if who: l = QLabel(f"<b>{who}</b>"); l.setTextFormat(Qt.TextFormat.RichText); vd.addWidget(l)
+        if dev.get("bio"): l = QLabel(dev["bio"]); l.setWordWrap(True); vd.addWidget(l)
+        link_row([("👤  Developer portfolio", dev.get("portfolio_url"))], vd); cards.append(cd)
+        more = [(l.get("title", ""), l.get("url", "")) for l in a.get("links", [])]
+        cl, vl = card("Legal"); cp = QLabel(a.get("copyright", "")); cp.setWordWrap(True); vl.addWidget(cp); link_row(more, vl)
+        lb = QPushButton("Open-source licences"); lb.clicked.connect(s._licences); vl.addWidget(lb); cards.append(cl)
         return page("About", None, *cards)
     def _licences(s):
         d = QDialog(s); d.setWindowTitle("Open-source licences"); d.resize(560, 360); d.setStyleSheet(CSS); v = QVBoxLayout(d); t = QTextEdit(); t.setReadOnly(True); t.setPlainText(LICENCES); v.addWidget(t)
@@ -195,14 +203,14 @@ class SettingsWindow(QWidget):
         for k, (lab, btn) in s.mrow.items():
             txt, can = s.app.model_status(k); lab.setText(txt); btn.setEnabled(can)
         s.lg.setCurrentIndex(max(0, s.lg.findData(s.cfg["lang"]))); h = s.app.hook
-        s.st.setText(f"Keyboard hook: {'✅ running' if h.ok else '❌ ' + (h.err or 'not running')}<br>Window access: {'✅ normal' if not s.app.elevated_issue() else '⚠ the focused app runs as administrator — start Kotha as administrator to type into it'}")
+        s.st.setText(f"Keyboard hook: {'✅ running' if h.ok else '❌ ' + (h.err or 'not running')}<br>Window access: {'✅ normal' if not s.app.elevated_issue() else '⚠ the focused app runs as administrator — start জুলাই 36 as administrator to type into it'}")
     def closeEvent(s, e): s.app.save(); e.accept()
 
 class PermissionDialog(QWidget):
     done = pyqtSignal(); tested = pyqtSignal(float)
     def __init__(s, app):
-        super().__init__(); s.app = app; s.setWindowTitle("Kotha — Allow microphone"); s.setWindowIcon(app_icon()[0]); s.setStyleSheet(CSS); s.resize(460, 300)
-        v = QVBoxLayout(s); t = QLabel("<h2>Welcome to Kotha</h2>Kotha needs your <b>microphone</b> to type what you say, and a <b>keyboard hook</b> to type Unicode Bangla in any app. Nothing is sent anywhere: speech recognition runs on this computer."); t.setWordWrap(True); t.setTextFormat(Qt.TextFormat.RichText); v.addWidget(t)
+        super().__init__(); s.app = app; s.setWindowTitle("জুলাই 36 — Allow microphone"); s.setWindowIcon(app_icon()[0]); s.setStyleSheet(CSS); s.resize(460, 300)
+        v = QVBoxLayout(s); t = QLabel("<h2>Welcome to জুলাই 36</h2>জুলাই 36 needs your <b>microphone</b> to type what you say, and a <b>keyboard hook</b> to type Unicode Bangla in any app. Nothing is sent anywhere: speech recognition runs on this computer."); t.setWordWrap(True); t.setTextFormat(Qt.TextFormat.RichText); v.addWidget(t)
         s.res = QLabel(""); s.res.setWordWrap(True); b = QPushButton("Test microphone (speak for 2 seconds)"); b.clicked.connect(s._test); o = QPushButton("Open Windows microphone settings"); o.clicked.connect(app.open_mic_settings)
         c = QPushButton("Continue"); c.clicked.connect(lambda: (s.close(), s.done.emit())); [v.addWidget(w) for w in (b, s.res, o)]; v.addStretch(1); v.addWidget(c)
         s._b = b; s.tested.connect(s._show)

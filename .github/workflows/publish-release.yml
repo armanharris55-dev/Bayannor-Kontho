@@ -1,4 +1,4 @@
-# Push a tag like v1.1 -> builds the installer and attaches Kotha-Windows-Setup-x64.exe to a GitHub Release.
+# Push a tag like v1.1 -> builds the installer and attaches July36-Windows-Setup-x64.exe to a GitHub Release.
 # The in-app updater looks for exactly that file name on the latest release.
 name: Publish release
 on:
@@ -17,7 +17,7 @@ jobs:
         shell: pwsh
         run: |
           $v = "${{ github.ref_name }}".TrimStart('v')
-          (Get-Content kotha/__init__.py) -replace 'VERSION = ".*"', "VERSION = `"$v`"" | Set-Content kotha/__init__.py
+          (Get-Content july36/__init__.py) -replace 'VERSION = ".*"', "VERSION = `"$v`"" | Set-Content july36/__init__.py
           (Get-Content setup.iss) -replace '#define MyAppVersion ".*"', "#define MyAppVersion `"$v`"" | Set-Content setup.iss
       - run: choco install innosetup -y
       - name: Build installer
@@ -27,4 +27,4 @@ jobs:
           .\build_all.ps1
       - uses: softprops/action-gh-release@v2
         with:
-          files: installer/Kotha-Windows-Setup-x64.exe
+          files: installer/July36-Windows-Setup-x64.exe

@@ -32,7 +32,7 @@ class HookCB:
     def hotkey(s, n): s.b.hotkey.emit(n)
     def captured(s, c): s.b.captured.emit(c)
 
-class Kotha:
+class July36:
     def __init__(s, qapp):
         s.qapp, s.cfg, s.b = qapp, settings.load(), Bridge()
         s.engine, s.translator = Engine(s.cfg), Translator(s.cfg)
@@ -44,31 +44,35 @@ class Kotha:
         b.ptt_start.connect(s.on_ptt_start); b.ptt_stop.connect(s.on_ptt_stop); b.hotkey.connect(s.on_hotkey); b.captured.connect(s.on_captured)
         b.level.connect(s.tb.push_level); b.msg.connect(lambda t, k, ms: s.tb.say(t, k, ms)); b.state.connect(s.tb.set_state)
         b.progress.connect(s.on_progress); b.ready.connect(s.on_ready); b.dl.connect(s.on_dl); b.models_changed.connect(s.refresh_note)
-        b.upd_found.connect(s.show_update); b.upd_msg.connect(lambda m: QMessageBox.information(None, "Kotha — Updates", m))
+        b.upd_found.connect(s.show_update); b.upd_msg.connect(lambda m: QMessageBox.information(None, "জুলাই 36 — Updates", m))
         s.tb.lang_changed.connect(s.set_lang); s.tb.translate_changed.connect(s.save); s.tb.settings_req.connect(s.open_settings)
         s.tb.history_req.connect(s.open_history); s.tb.moved.connect(s.save)
         s.tray()
 
     # ---------- start / stop ----------
     def start(s):
-        s.hook.start()
-        if s.cfg.get("splash", True): s.splash = Splash(); s.splash.skipped.connect(s.on_ready)
-        threading.Thread(target=s._warmup, daemon=True).start()
-    def _warmup(s):
-        """Short start-up only (a couple of seconds). The big voice model is NOT waited for."""
+        s.hook.start(); first = s.cfg.get("first_run", True)
+        if s.cfg.get("splash", True): s.splash = Splash(first_run=first); s.splash.skipped.connect(s.on_ready)
+        threading.Thread(target=s._warmup, args=(3.8 if first else 1.3,), daemon=True).start()
+    def _warmup(s, min_seconds):
+        """Short start-up only. The big voice model is NOT waited for. The first launch shows a longer welcome animation."""
+        t0 = time.time()
         try:
             s.b.progress.emit(15, "Starting…"); import numpy
             s.b.progress.emit(40, "Starting…"); import ctranslate2
             s.b.progress.emit(75, "Starting…"); import faster_whisper
         except Exception: log(traceback.format_exc())
-        time.sleep(0.5); s.b.progress.emit(100, "Ready"); time.sleep(0.4); s.b.ready.emit()
+        s.b.progress.emit(92, "Almost ready…")
+        left = min_seconds - (time.time() - t0)
+        if left > 0: time.sleep(left)
+        s.b.progress.emit(100, "Ready"); time.sleep(0.5); s.b.ready.emit()
     def on_progress(s, pct, text):
         if s.splash: s.splash.progress(pct, text)
     def on_ready(s):
         if s.ready: return
         s.ready = True
-        if s.splash: sp, s.splash = s.splash, None; sp.close()
-        p = s.cfg.get("pos"); s.tb.move(QPoint(*p) if p and s._on_screen(p) else s.tb.default_pos()); s.tb.show()
+        if s.splash: sp, s.splash = s.splash, None; sp.finish()
+        p = s.cfg.get("pos"); s.tb.move(QPoint(*p) if p and s._on_screen(p) else s.tb.default_pos()); s.tb.show(); s.tb.fade_in()
         s.ensure_model(s.cur_key())
         if s.cfg.get("auto_update", True) and updater.due(s.cfg): QTimer.singleShot(10000, s.check_updates)      # quietly, a few seconds after start
         if s.cfg.get("first_run", True):
@@ -82,7 +86,7 @@ class Kotha:
     def quit(s):
         s.save(); s.hook.stop(); s.tb.hide(); s.qapp.quit()
     def tray(s):
-        s.tr = QSystemTrayIcon(s.icon); s.tr.setToolTip("Kotha"); m = QMenu()
+        s.tr = QSystemTrayIcon(s.icon); s.tr.setToolTip("জুলাই 36"); m = QMenu()
         m.addAction("Show", lambda: s.tb.show()); m.addAction("History", s.open_history); m.addAction("Settings", s.open_settings); m.addAction("Check for updates", lambda: s.check_updates(True)); m.addSeparator(); m.addAction("Quit", s.quit)
         s.tr.setContextMenu(m); s.tr.show(); s._menu = m
 
@@ -169,7 +173,7 @@ class Kotha:
                 orig = text; text, mode = s.translator.translate(text, src, s.cfg["tr_to"]); kind = "voice+translate"; log("translated via " + mode)
             s._insert(text); history.add(kind, text, orig, s.cfg["tr_from"] if orig else lang, s.cfg["tr_to"] if orig else "")
         except TranslateError as e: s.b.msg.emit(str(e), "err", 7000)
-        except inject.Blocked: s.b.msg.emit("Can't type into an administrator window. Run Kotha as administrator.", "err", 7000)
+        except inject.Blocked: s.b.msg.emit("Can't type into an administrator window. Run জুলাই 36 as administrator.", "err", 7000)
         except Exception as e: log(traceback.format_exc()); s.b.msg.emit("Error: " + (str(e) or e.__class__.__name__)[:80], "err", 6000)
         finally: s.b.state.emit("idle"); s.state = "idle"
     def _insert(s, text):
@@ -188,7 +192,7 @@ class Kotha:
             inject.paste(out, restore=False); s.b.msg.emit("✓ " + langs.name(s.cfg["tr_to"]), "info", 1200)
             history.add("selection+translate", out, text, s.cfg["tr_from"], s.cfg["tr_to"])
         except TranslateError as e: s.b.msg.emit(str(e), "err", 7000)
-        except inject.Blocked: s.b.msg.emit("Can't reach an administrator window. Run Kotha as administrator.", "err", 7000)
+        except inject.Blocked: s.b.msg.emit("Can't reach an administrator window. Run জুলাই 36 as administrator.", "err", 7000)
         except Exception as e: log(traceback.format_exc()); s.b.msg.emit("Error: " + (str(e) or e.__class__.__name__)[:80], "err", 6000)
         finally:
             if old is not None: time.sleep(0.4); inject.restore_clipboard(old)
@@ -213,7 +217,7 @@ class Kotha:
         if s.upd_win: s.upd_win.raise_(); return
         s.upd_win = UpdateDialog(s, u); s.upd_win.show(); s.upd_win.raise_(); s.upd_win.activateWindow()
     def install_update(s, path):
-        """Called by the update window once the installer is downloaded and verified: start it, then close Kotha."""
+        """Called by the update window once the installer is downloaded and verified: start it, then close July 36."""
         updater.install_and_restart(path); log("update installer started: " + path); s.quit()
 
     # ---------- windows ----------
@@ -233,7 +237,7 @@ class Kotha:
         if not os.path.isfile(path):
             os.makedirs(settings.DATA, exist_ok=True)
             with open(path, "w", encoding="utf-8") as f:
-                f.write('{\n "_help": "Change a key: put the US key letter and 4 values [normal, shift, AltGr, AltGr+shift]. Save, then change any setting (or restart Kotha).",\n "_example": {"f": ["\u09be", "\u0985", "", ""]}\n}\n')
+                f.write('{\n "_help": "Change a key: put the US key letter and 4 values [normal, shift, AltGr, AltGr+shift]. Save, then change any setting (or restart July 36).",\n "_example": {"f": ["\u09be", "\u0985", "", ""]}\n}\n')
         try: os.startfile(path)
         except Exception: pass
     def begin_capture(s, key): s.cap_key = key; s.hook.capture()

@@ -1,11 +1,11 @@
-# Kotha — offline voice typing + Unicode Bangla keyboard (Windows)
+# July 36 (জুলাই 36) — offline voice typing + Unicode Bangla keyboard (Windows)
 
 Pick **Unicode (বাংলা)** or **English** once. Then speak (hold **Alt**) or type; the text appears at the cursor in any app.
 A **Translate** button next to the language cell translates your voice, or any text you select.
 
 ## Run / build (Windows 10/11, x64)
 1. Double-click **RUN_ME.bat** — installs Python 3.11 + Inno Setup if missing, builds everything and creates
-   `installer\Kotha-Windows-Setup-x64.exe` (about 10-20 minutes the first time). The full log is `build_log.txt`.
+   `installer\July36-Windows-Setup-x64.exe` (about 10-20 minutes the first time). The full log is `build_log.txt`.
 2. Quick test without building an installer: after RUN_ME.bat has created `.venv`, double-click **run_app.bat**.
 3. Optional (works offline from first launch): `.venv\Scripts\python.exe fetch_models.py` before building; the models in `.\models` are copied into the installer.
    Otherwise the Bangla model (~1.5 GB) downloads on first launch, with progress on the splash screen.
@@ -13,12 +13,18 @@ A **Translate** button next to the language cell translates your voice, or any t
 
 ## Installer size
 * `RUN_ME.bat` builds a **lean** installer: the heavy `av` (28 MB) and `onnxruntime` (16 MB) packages are left out (a stub + a small silence-trimmer replace them), unused Qt files are deleted. Expected size: roughly **40-50 MB** (measured floor for Python + Qt + CTranslate2 + NumPy is ~40 MB, so a single <20 MB installer is not possible with this stack).
-* **Tiny file for clients (a few MB):** upload `installer\Kotha-Windows-Setup-x64.exe` somewhere with a direct link (GitHub Release), then run
-  `.\make_stub.ps1 -Url "<direct link>"` -> `installer\Kotha-Web-Setup.exe`. It downloads the full installer, verifies its SHA-256, and runs it.
+* **Tiny file for clients (a few MB):** upload `installer\July36-Windows-Setup-x64.exe` somewhere with a direct link (GitHub Release), then run
+  `.\make_stub.ps1 -Url "<direct link>"` -> `installer\July36-Web-Setup.exe`. It downloads the full installer, verifies its SHA-256, and runs it.
 
 ## First start (no waiting)
-Kotha opens in a couple of seconds with a small centred splash. The voice model (Bangla ~1.5 GB) **downloads in the background**; progress shows in the mic cell (`↓ 42%`) and in Settings ▸ Speech models.
+July36 opens in a couple of seconds with a small centred splash. The voice model (Bangla ~1.5 GB) **downloads in the background**; progress shows in the mic cell (`↓ 42%`) and in Settings ▸ Speech models.
 Until it finishes you can already **type Unicode Bangla** and **translate selected text**; voice starts working the moment the download completes. In Settings you choose which models to download.
+
+## Name, logo, About links
+* Display name: **জুলাই 36** (in the app) / **July 36** (installer, shortcuts). Technical name: `July36` (exe, folders, `July36-Windows-Setup-x64.exe`). To rename again: `july36/__init__.py` (APP_NAME / BRAND) + the installer scripts.
+* Logo: `assets\logo.png` (green badge, red disc, "36", paint drips; made by `python tools\make_logo.py`). Replace it with your own artwork any time.
+* About page content and links (website, Instagram, Facebook, custom website order, developer portfolio) live in `assets\about.json`.
+* Auto-update: push a git tag such as `v1.1`; GitHub Actions builds and attaches `July36-Windows-Setup-x64.exe` to the release; the app offers the update.
 
 ## Branding (your logo, About page)
 * **Logo:** put your logo at `assets\logo.png` (square, transparent PNG, at least 256x256) BEFORE building. It is shown in the toolbar (hover = arrow to hide the toolbar), in Settings, in About, as the tray icon and as the app icon. Without it a default mark is used.
@@ -28,7 +34,7 @@ Until it finishes you can already **type Unicode Bangla** and **translate select
 | Action | How |
 |---|---|
 | Voice | Hold **Alt**, speak, release. Text is pasted at the cursor (clipboard is restored). Alt+Tab etc. still work (they cancel the recording). **Esc** while recording cancels. |
-| Headset | Plug in a headset / Bluetooth headphones: Kotha uses its microphone immediately; unplug it and Kotha returns to the Windows default (Settings ▸ Microphone). |
+| Headset | Plug in a headset / Bluetooth headphones: July36 uses its microphone immediately; unplug it and July36 returns to the Windows default (Settings ▸ Microphone). |
 | Unicode Bangla typing | Language = Unicode. Keys give Bangla letters (Bangla national layout, BDS 1738). Shift = 2nd layer, **Right Alt** (AltGr) = 3rd/4th layer (independent vowels ই উ ও, ZWNJ/ZWJ…). Ctrl/Alt/Win shortcuts are untouched. |
 | English | Language = English: the keyboard hook is off, voice = English. |
 | Switch language | Dropdown, or **Ctrl+Shift+L** |
@@ -45,12 +51,12 @@ Until it finishes you can already **type Unicode Bangla** and **translate select
 * Voice translation uses Whisper to recognise the *From* language, so it must be a language Whisper supports (Odia/Zulu are not).
 
 ## Project layout
-`main.py` entry · `kotha/ui` toolbar, splash, settings · `kotha/audio` microphone · `kotha/stt` faster-whisper ·
-`kotha/keyboard` hook, Bangla layout, text injection · `kotha/translate` · `kotha/settings` config · `assets/`.
-Config + log: `%APPDATA%\Kotha\config.json`, `log.txt` (models already downloaded by the earlier test build, folder `%APPDATA%\Katha`, are re-used).
+`main.py` entry · `july36/ui` toolbar, splash, settings · `july36/audio` microphone · `july36/stt` faster-whisper ·
+`july36/keyboard` hook, Bangla layout, text injection · `july36/translate` · `july36/settings` config · `assets/`.
+Config + log: `%APPDATA%\July36\config.json`, `log.txt` (models already downloaded by the earlier test build, folder `%APPDATA%\Katha`, are re-used).
 
 ## Known limits
-* Elevated (Administrator) windows block injected keys: Kotha shows a message; run Kotha as administrator to type there.
+* Elevated (Administrator) windows block injected keys: July36 shows a message; run July36 as administrator to type there.
 * Unicode injection works in browsers, WhatsApp, Office, VS Code, Notepad. Some old terminals ignore Unicode input; voice uses paste (Ctrl+V), which they accept.
 * Kar order: by default Bijoy-style (type ি ে ৈ BEFORE the consonant; ে + া becomes ো); switch to Unicode order in Settings ▸ Unicode typing. Conjuncts: consonant + hasanta (g key) + consonant; reph = র + hasanta + consonant.
 

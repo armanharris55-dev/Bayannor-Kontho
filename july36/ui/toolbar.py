@@ -1,5 +1,5 @@
 import math, sys, time
-from PyQt6.QtCore import Qt, QRect, QRectF, QPoint, QPointF, QTimer, pyqtSignal
+from PyQt6.QtCore import Qt, QRect, QRectF, QPoint, QPointF, QTimer, QPropertyAnimation, QEasingCurve, pyqtSignal
 from PyQt6.QtGui import QPainter, QCursor, QGuiApplication, QFontMetrics
 from PyQt6.QtWidgets import QWidget, QListWidget, QListWidgetItem, QCheckBox, QPushButton, QLabel
 from .theme import *
@@ -9,6 +9,15 @@ from ..keyboard import nice
 IS_WIN = sys.platform == "win32"
 NOFOCUS = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool | Qt.WindowType.WindowDoesNotAcceptFocus
 LANG_ITEMS = [("uni", "Unicode", "বাংলা"), ("en", "English", "")]
+
+def lerp(a, b, t): return QColor(int(a.red() + (b.red() - a.red()) * t), int(a.green() + (b.green() - a.green()) * t), int(a.blue() + (b.blue() - a.blue()) * t))
+
+def pop_in(w, dy=10, ms=170):
+    """Soft appear: fade in while sliding up a few pixels."""
+    end = w.pos(); w.setWindowOpacity(0.0); w.move(end.x(), end.y() + dy); anims = []
+    for prop, a, b in ((b"windowOpacity", 0.0, 1.0), (b"pos", QPoint(end.x(), end.y() + dy), end)):
+        an = QPropertyAnimation(w, prop, w); an.setDuration(ms); an.setStartValue(a); an.setEndValue(b); an.setEasingCurve(QEasingCurve.Type.OutCubic); an.start(); anims.append(an)
+    w._anims = anims
 
 def _lmb_down():
     if not IS_WIN: return False
@@ -30,17 +39,22 @@ class Popup(QWidget):
 
 class LangPopup(Popup):
     chosen = pyqtSignal(str)
-    def __init__(s, w, cur, k): s.k = k; s.row = int(38 * k); super().__init__(w, 2 * s.row); s.cur = cur
+    def __init__(s, w, cur, k): s.k = k; s.row = int(38 * k); super().__init__(w, 2 * s.row); s.cur = cur; s.hov = -1; s.setMouseTracking(True)
     def draw(s, p):
         k, R = s.k, s.row
         for i, (key, main, sub) in enumerate(LANG_ITEMS):
             r = QRect(0, i * R, s.box.width(), R)
             if key == s.cur: p.fillRect(r.adjusted(1, 1, -1, 0), LIGHT)
+            elif i == s.hov: p.fillRect(r.adjusted(1, 1, -1, 0), QColor("#eef5e0"))
             p.setPen(QPen(DARK, 2)); bx = QRect(int(12 * k), r.y() + int(R / 2 - 8 * k), int(16 * k), int(16 * k)); p.drawRect(bx)
             if key == s.cur: p.fillRect(bx.adjusted(2, 2, -1, -1), DARK)
             p.setPen(DARK); p.setFont(font(SANS, 15 * k, True)); p.drawText(QRect(int(40 * k), r.y(), int(110 * k), R), Qt.AlignmentFlag.AlignVCenter, main)
             if sub: p.setPen(MUTED); p.setFont(font(SANS, 12 * k)); p.drawText(QRect(int(118 * k), r.y(), int(70 * k), R), Qt.AlignmentFlag.AlignVCenter, sub)
             if i: p.setPen(QPen(QColor("#c8d3b6"), 1)); p.drawLine(0, r.y(), s.box.width(), r.y())
+    def mouseMoveEvent(s, e):
+        i = int(e.position().y() // s.row)
+        if i != s.hov: s.hov = i; s.update()
+    def leaveEvent(s, e): s.hov = -1; s.update()
     def mousePressEvent(s, e):
         i = int(e.position().y() // s.row)
         if 0 <= i < len(LANG_ITEMS): s.chosen.emit(LANG_ITEMS[i][0])
@@ -92,7 +106,8 @@ class Bubble(Popup):
         s.box = QRect(0, 0, w, h); s.resize(w + s.off + 3, h + s.off + 3)
         if kind == "rec": s.t0 = time.time()
         s.tick.start(250) if kind == "rec" else s.tick.stop()
-        s.place(tb); s.show(); s.raise_(); s.update(); s.hide_t.stop()
+        was = s.isVisible(); s.place(tb); s.show(); s.raise_(); s.update(); s.hide_t.stop()
+        if not was: pop_in(s, 6, 140)
         if ms: s.hide_t.start(ms)
     def draw(s, p):
         k, h = s.k, s.box.height(); err = s.kind in ("rec", "err")
@@ -107,7 +122,8 @@ class Toolbar(QWidget):
     def __init__(s, cfg):
         super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         s.cfg, s.state, s.levels, s.drag, s.hover, s.note = cfg, "idle", [0.0] * 9, None, None, ""
-        s.pc, s.p0, s.dragging = None, None, False; s.lp = s.tp = None; s.bubble = None; s.logo = logo_pixmap()
+        s.pc, s.p0, s.dragging = None, None, False; s.lp = s.tp = None; s.bubble = None; s.logo = logo_pixmap(); s.hv, s.ripples = {}, []
+        s.fx = QTimer(s); s.fx.timeout.connect(s._fx)
         s.anim = QTimer(s); s.anim.timeout.connect(s.update)
         s.poll = QTimer(s); s.poll.timeout.connect(s._outside); s.poll.start(80); s.top = QTimer(s); s.top.timeout.connect(s._keep_top); s.top.start(3000)
         s.setMouseTracking(True); s.apply_scale()
@@ -127,6 +143,19 @@ class Toolbar(QWidget):
             out[n] = QRect(x, 0, s.W[n], s.box_h); x += s.W[n]
         return out
     def total(s): return sum(r.width() for r in s.cells().values())
+    def fade_in(s):
+        s.setWindowOpacity(0.0); a = QPropertyAnimation(s, b"windowOpacity", s); a.setDuration(380); a.setStartValue(0.0); a.setEndValue(1.0); a.setEasingCurve(QEasingCurve.Type.OutCubic); a.start(); s._fade = a
+    def _fx(s):
+        """Advance hover transitions and touch ripples; stops itself when nothing moves."""
+        busy = False
+        for n in s.cells():
+            cur = s.hv.get(n, 0.0); tgt = 1.0 if n == s.hover else 0.0; nv = cur + (tgt - cur) * 0.32
+            if abs(nv - tgt) < 0.03: nv = tgt
+            else: busy = True
+            s.hv[n] = nv
+        now = time.time(); s.ripples = [r for r in s.ripples if now - r[2] < 0.5]
+        if not busy and not s.ripples and not s.anim.isActive() and s.state != "rec": s.fx.stop()
+        s.update()
     def _keep_top(s):
         if s.isVisible(): s.raise_()
     # ---- painting ----
@@ -142,16 +171,24 @@ class Toolbar(QWidget):
             if n == "lang" and s.lp and s.lp.isVisible(): fill = LIGHT
             if n == "tr" and s.tp and s.tp.isVisible(): fill = LIGHT
             if n == "mic": fill = {"rec": DARK, "proc": QColor("#2f6b43")}.get(s.state, WHITE)
-            if s.hover == n and n in ("lang", "tr", "gear", "hist") and fill == WHITE: fill = QColor("#f3f7ea")
-            if n == "logo" and s.hover == "logo": fill = DARK
+            hv = s.hv.get(n, 0.0)
+            if hv and fill == WHITE: fill = lerp(WHITE, QColor("#e9f3da"), hv)
+            elif hv and n == "logo": fill = lerp(WHITE, DARK, hv)
+            elif hv and n == "chev": fill = lerp(DARK, QColor("#1f5a33"), hv)
+            if s.pc == n and not s.dragging: fill = lerp(fill, QColor("#c5e3a8") if fill.lightness() > 120 else QColor("#2f6b43"), 0.7)           # pressed
             p.fillRect(r, fill); p.setPen(QPen(DARK, 1)); p.drawRect(r.adjusted(0, 0, -1, -1))
+            for rc, pos, t0 in s.ripples:                                                                                                       # touch ripple
+                if rc != n: continue
+                age = (time.time() - t0) / 0.5; p.save(); p.setClipRect(r); col = QColor(255, 255, 255) if fill.lightness() < 120 else QColor(18, 61, 30)
+                col.setAlpha(int(80 * (1 - age))); p.setBrush(col); p.setPen(Qt.PenStyle.NoPen); rad = max(r.width(), r.height()) * 1.15 * (1 - (1 - min(age, 1.0)) ** 3)
+                p.drawEllipse(pos, rad, rad); p.restore()
         h = c["handle"]; p.setBrush(DARK); p.setPen(Qt.PenStyle.NoPen)
         for i in range(3):
             for j in range(2): p.drawEllipse(QPointF(h.center().x() - 2.5 * k + j * 5 * k, h.center().y() - 7 * k + i * 7 * k), 1.4 * k, 1.4 * k)
         if "chev" in c: icon_chevron(p, c["chev"].center().x(), c["chev"].center().y(), 24 * k, WHITE, "left")          # collapsed: arrow to expand
         if s.cfg.get("collapsed"): return
         r = c["logo"]                                                                                                   # expanded: the brand logo (arrow on hover = collapse)
-        if s.hover == "logo": icon_chevron(p, r.center().x(), r.center().y(), 24 * k, WHITE, "right")
+        if s.hv.get("logo", 0) > 0.5: icon_chevron(p, r.center().x(), r.center().y(), 24 * k, WHITE, "right")
         else:
             lg = s.logo
             if lg is None: lg = app_icon()[1]
@@ -172,6 +209,7 @@ class Toolbar(QWidget):
                 lv = min(1.0, s.levels[i + 2] * 9); hgt = (4 + 20 * lv * (0.55 + 0.45 * math.sin(t * 9 + i * 1.3))) * k
                 p.fillRect(QRectF(r.x() + 42 * k + i * 6 * k, r.center().y() - hgt / 2, 3 * k, max(4 * k, hgt)), QColor("#c7e6ad"))
             p.setPen(fg); s._fit(p, label, r.width() - 92 * k, 12 * k); p.drawText(QRectF(r.x() + 88 * k, r.y(), r.width() - 90 * k, r.height()), Qt.AlignmentFlag.AlignVCenter, label)
+            a = 0.5 + 0.5 * math.sin(t * 5); dot = QColor("#ff5a5a"); dot.setAlpha(int(120 + 120 * a)); p.setBrush(dot); p.setPen(Qt.PenStyle.NoPen); p.drawEllipse(QPointF(r.right() - 9 * k, r.y() + 9 * k), (2.6 + 1.6 * a) * k, (2.6 + 1.6 * a) * k)   # pulsing REC dot
         else:
             icon_mic(p, r.x() + 24 * k, r.center().y(), 22 * k, DARK if s.state == "idle" else WHITE)
             if s.state == "proc": p.setPen(WHITE); p.setFont(font(MONO, 13 * k, True)); p.drawText(QRectF(r.x() + 48 * k, r.y(), 80 * k, r.height()), Qt.AlignmentFlag.AlignVCenter, "· · ·")
@@ -182,7 +220,7 @@ class Toolbar(QWidget):
     # ---- state ----
     def set_state(s, st):
         s.state = st
-        if st == "rec": s.anim.start(55)
+        if st == "rec": s.anim.start(55); s.fx.start(30)
         else: s.anim.stop(); s.levels = [0.0] * 9
         s.update()
     def set_note(s, t):
@@ -198,13 +236,13 @@ class Toolbar(QWidget):
     def _toggle_lang(s):
         if s.lp and s.lp.isVisible(): s.lp.hide(); s.update(); return
         s._close_popups(); s.lp = LangPopup(s.W["lang"], s.cfg["lang"], s.k); s.lp.chosen.connect(s._picked)
-        r = s.cells()["lang"]; s.lp.place(s); s.lp.move(s.x() + r.x(), s.lp.y()); s.lp.show(); s.update()
+        r = s.cells()["lang"]; s.lp.place(s); s.lp.move(s.x() + r.x(), s.lp.y()); s.lp.show(); pop_in(s.lp); s.update()
     def _picked(s, key): s.lp.hide(); s.lang_changed.emit(key); s.update()
     def _toggle_tr(s):
         if s.tp and s.tp.isVisible(): s.tp.hide(); s.update(); return
         s._close_popups()
         if not s.tp: s.tp = TranslatePopup(s.cfg, s.k); s.tp.changed.connect(lambda: (s.translate_changed.emit(), s.update()))
-        s.tp.refresh(); s.tp.place(s); s.tp.show(); s.update()
+        s.tp.refresh(); s.tp.place(s); s.tp.show(); pop_in(s.tp, 12, 190); s.update()
     def _outside(s):
         if not (s.lp and s.lp.isVisible() or s.tp and s.tp.isVisible()): return
         if _lmb_down():
@@ -220,13 +258,14 @@ class Toolbar(QWidget):
             if s.dragging: s.move((e.globalPosition() - s.drag).toPoint())
             return
         h = s._hit(e.position().toPoint())
-        if h != s.hover: s.hover = h; s.update()
-    def leaveEvent(s, e): s.hover = None; s.update()
+        if h != s.hover: s.hover = h; s.fx.start(16); s.update()
+    def leaveEvent(s, e): s.hover = None; s.fx.start(16); s.update()
     def mousePressEvent(s, e):
         if e.button() != Qt.MouseButton.LeftButton: return
         s.pc = s._hit(e.position().toPoint()) or "handle"; s.p0 = e.globalPosition(); s.drag = e.globalPosition() - QPointF(s.pos()); s.dragging = False
+        s.ripples.append((s.pc, e.position(), time.time())); s.fx.start(16); s.update()
     def mouseReleaseEvent(s, e):
-        n, s.pc = s.pc, None
+        n, s.pc = s.pc, None; s.update()
         if e.button() != Qt.MouseButton.LeftButton or n is None: return
         if s.dragging: s.dragging = False; s.moved.emit(); return
         if n == "lang": s._toggle_lang()

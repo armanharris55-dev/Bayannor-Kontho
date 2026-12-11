@@ -1,27 +1,27 @@
-﻿#define MyAppName "Kotha"
-#define MyAppVersion "1.2"
+﻿#define MyAppName "July 36"
+#define MyAppVersion "1.3"
 #define MyPublisher "Possify 360"
 #define MyWeb "https://possify360.com"
 #define MyFB "https://facebook.com/YOUR_PAGE"
 #define MyIG "https://instagram.com/YOUR_PAGE"
 
 [Setup]
-AppId={{B7C1E0A4-5D2F-4C8E-9A31-0A1B2C3D4E5F}
+AppId={{3F9A6C21-7B84-4E0D-A2C5-91D6E8B04F73}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyPublisher}
 AppPublisherURL={#MyWeb}
 AppSupportURL={#MyWeb}
-DefaultDirName={autopf}\Kotha
-DefaultGroupName=Kotha
+DefaultDirName={autopf}\July36
+DefaultGroupName=July36
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-SetupIconFile=kotha.ico
-UninstallDisplayIcon={app}\Kotha.exe
+SetupIconFile=july36.ico
+UninstallDisplayIcon={app}\July36.exe
 OutputDir=installer
-OutputBaseFilename=Kotha-Windows-Setup-x64
+OutputBaseFilename=July36-Windows-Setup-x64
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -37,15 +37,15 @@ WelcomeLabel2=This will install [name/ver] on your computer.%n%nPowered by Possi
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: checkedonce
 
 [Files]
-Source: "dist\Kotha\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "dist\July36\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{autodesktop}\Kotha"; Filename: "{app}\Kotha.exe"; Tasks: desktopicon
-Name: "{group}\Kotha"; Filename: "{app}\Kotha.exe"
-Name: "{group}\Uninstall Kotha"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\July 36"; Filename: "{app}\July36.exe"; Tasks: desktopicon
+Name: "{group}\July 36"; Filename: "{app}\July36.exe"
+Name: "{group}\Uninstall July 36"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "{app}\Kotha.exe"; Description: "Launch Kotha"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\July36.exe"; Description: "Launch July 36"; Flags: nowait postinstall skipifsilent
 
 [Code]
 var P: TWizardPage;
@@ -70,7 +70,7 @@ var T: TNewStaticText;
 begin
   P := CreateCustomPage(wpWelcome, 'Powered by Possify 360', 'Visit us and follow for updates');
   T := TNewStaticText.Create(P);
-  T.Parent := P.Surface; T.Caption := 'Kotha is made by Possify 360.'; T.Top := 0; T.Left := 0;
+  T.Parent := P.Surface; T.Caption := 'July 36 is made by Possify 360.'; T.Top := 0; T.Left := 0;
   AddLink(ScaleY(32), 'Website: possify360.com', '{#MyWeb}');
   // আসল Facebook/Instagram লিংক না বসানো পর্যন্ত বোতাম দেখানো হবে না
   if Pos('YOUR_PAGE', '{#MyFB}') = 0 then AddLink(ScaleY(56), 'Facebook', '{#MyFB}');

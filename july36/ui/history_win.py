@@ -8,7 +8,7 @@ KIND = {"voice": "Voice", "voice+translate": "Voice → translated", "selection+
 
 class HistoryWindow(QWidget):
     def __init__(s):
-        super().__init__(); s.setWindowTitle("Kotha — History (ইতিহাস)"); s.setWindowIcon(app_icon()[0]); s.setStyleSheet(CSS); s.resize(640, 560); s.items = []
+        super().__init__(); s.setWindowTitle("জুলাই 36 — History (ইতিহাস)"); s.setWindowIcon(app_icon()[0]); s.setStyleSheet(CSS); s.resize(640, 560); s.items = []
         v = QVBoxLayout(s); v.addWidget(QLabel("Everything you dictated or translated (stored only on this PC). Click an entry to see it; copy it with the buttons."))
         s.lst = QListWidget(); s.lst.currentRowChanged.connect(s._show); v.addWidget(s.lst, 3)
         s.det = QTextEdit(); s.det.setReadOnly(True); v.addWidget(s.det, 2)

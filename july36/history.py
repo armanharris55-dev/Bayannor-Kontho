@@ -1,4 +1,4 @@
-"""Dictation / translation history (kept on this PC only): %APPDATA%\\Kotha\\history.json"""
+"""Dictation / translation history (kept on this PC only): %APPDATA%\\July36\\history.json"""
 import json, os, threading, time
 from . import settings
 _lock = threading.Lock(); MAX = 300

@@ -7,10 +7,10 @@ import hashlib, json, os, re, subprocess, sys, tempfile, time, urllib.error, url
 from . import VERSION
 
 REPO = "armanharris55-dev/july36"
-ASSET_NAME = "Kotha-Windows-Setup-x64.exe"          # must match OutputBaseFilename in setup.iss
+ASSET_NAME = "July36-Windows-Setup-x64.exe"          # must match OutputBaseFilename in setup.iss
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"
-UPDATE_DIR = os.path.join(tempfile.gettempdir(), "Kotha-update")
+UPDATE_DIR = os.path.join(tempfile.gettempdir(), "July36-update")
 CHECK_EVERY = 6 * 3600                               # automatic checks at most every 6 hours
 
 
@@ -42,7 +42,7 @@ def is_newer(remote, local=VERSION):
 
 
 def _open(url, accept=None, timeout=20):
-    h = {"User-Agent": f"Kotha/{VERSION}"}
+    h = {"User-Agent": f"July36/{VERSION}"}
     if accept: h["Accept"] = accept
     return urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=timeout)
 
@@ -66,7 +66,7 @@ def check(current=VERSION, api_url=None):
     asset = next((a for a in rel.get("assets", []) if a.get("name") == ASSET_NAME), None)
     if not asset: raise UpdateError(f"Release {tag} has no file named {ASSET_NAME}.")
     url = asset.get("browser_download_url") or ""
-    if not url.startswith(DOWNLOAD_PREFIX) and not os.environ.get("KOTHA_UPDATE_TEST"):      # only ever download from our own repo
+    if not url.startswith(DOWNLOAD_PREFIX) and not os.environ.get("JULY36_UPDATE_TEST"):      # only ever download from our own repo
         raise UpdateError("The update file is not hosted in the official repository.")
     digest = asset.get("digest") or ""                                                       # GitHub adds "sha256:<hex>" to release assets
     sha = digest.split(":", 1)[1].lower() if digest.lower().startswith("sha256:") else ""
@@ -115,17 +115,17 @@ def _rm(p):
 
 
 def install_and_restart(installer, app_exe=None):
-    """Start the installer detached, so it keeps running after Kotha exits, then start Kotha again.
+    """Start the installer detached, so it keeps running after July 36 exits, then start July 36 again.
     The caller must quit the app right after this returns. Windows only."""
     if os.name != "nt": raise UpdateError("Installing updates is only supported on Windows.")
     app_exe = app_exe if app_exe is not None else (sys.executable if getattr(sys, "frozen", False) else None)
     bat = os.path.join(os.path.dirname(installer), "run_update.bat")
     lines = ["@echo off", "chcp 65001 >nul",                                              # UTF-8, so non-English user names in paths work
-             "ping -n 3 127.0.0.1 >nul",                                                   # let Kotha finish exiting
-             # /SILENT = progress window only; /CLOSEAPPLICATIONS closes a still-running Kotha
+             "ping -n 3 127.0.0.1 >nul",                                                   # let July 36 finish exiting
+             # /SILENT = progress window only; /CLOSEAPPLICATIONS closes a still-running July 36
              f'start /wait "" "{installer}" /SILENT /SP- /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS',
              ]
-    if app_exe: lines.append(f'start "" "{app_exe}"')          # also after a failed install, so the user is never left without Kotha
+    if app_exe: lines.append(f'start "" "{app_exe}"')          # also after a failed install, so the user is never left without July 36
     lines += [f'del "{installer}" 2>nul', '(goto) 2>nul & del "%~f0"']
     try:
         with open(bat, "w", encoding="utf-8", newline="") as f: f.write("\r\n".join(lines) + "\r\n")

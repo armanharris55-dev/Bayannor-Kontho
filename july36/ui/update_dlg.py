@@ -12,14 +12,14 @@ class UpdateDialog(QWidget):
 
     def __init__(s, app, upd):
         super().__init__(); s.app, s.upd, s.cancel, s.busy = app, upd, False, False
-        s.setWindowTitle("Kotha — Update available"); s.setWindowIcon(app_icon()[0]); s.setStyleSheet(CSS); s.resize(500, 420)
+        s.setWindowTitle("জুলাই 36 — Update available"); s.setWindowIcon(app_icon()[0]); s.setStyleSheet(CSS); s.resize(500, 420)
         v = QVBoxLayout(s); v.setContentsMargins(20, 18, 20, 18); v.setSpacing(10)
-        t = QLabel(f"<span style='font-size:20px;font-weight:bold'>Kotha {upd.version} is available</span><br>"
+        t = QLabel(f"<span style='font-size:20px;font-weight:bold'>জুলাই 36 {upd.version} is available</span><br>"
                    f"<span style='color:#4a6650'>You have version {VERSION}.</span>"); t.setTextFormat(Qt.TextFormat.RichText); v.addWidget(t)
         if upd.notes:
             n = QTextEdit(); n.setReadOnly(True); n.setMarkdown(upd.notes[:4000]); v.addWidget(n, 1)
         else: v.addStretch(1)
-        s.msg = QLabel("Kotha will close, install the update and start again by itself."); s.msg.setWordWrap(True); v.addWidget(s.msg)
+        s.msg = QLabel("জুলাই 36 will close, install the update and start again by itself."); s.msg.setWordWrap(True); v.addWidget(s.msg)
         s.bar = QProgressBar(); s.bar.setRange(0, 100); s.bar.setVisible(False); v.addWidget(s.bar)
         h = QHBoxLayout(); s.go, s.later, s.skip = QPushButton("Update now"), QPushButton("Later"), QPushButton("Skip this version")
         s.go.clicked.connect(s.start); s.later.clicked.connect(s.close); s.skip.clicked.connect(s._skip)
@@ -41,7 +41,7 @@ class UpdateDialog(QWidget):
         else: s.bar.setRange(0, 0); s.msg.setText(f"Downloading… {done / 1048576:.0f} MB")
 
     def _done(s, path):
-        s.msg.setText("Installing… Kotha will restart in a moment."); s.bar.setRange(0, 100); s.bar.setValue(100)
+        s.msg.setText("Installing… জুলাই 36 will restart in a moment."); s.bar.setRange(0, 100); s.bar.setValue(100)
         try: s.app.install_update(path)
         except updater.UpdateError as e: s._failed(str(e))
 

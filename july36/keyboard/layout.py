@@ -51,7 +51,7 @@ ROWS = [("`1234567890-=", [0x29] + list(range(0x02, 0x0E))), ("qwertyuiop[]\\", 
 SC_BY_CHAR = {ch: sc for chars, scs in ROWS for ch, sc in zip(chars, scs)}
 
 def effective(path=None):
-    """National layout + the user's own changes from %APPDATA%\\Kotha\\layout.json, e.g. {"f": ["া", "অ", "", ""]}
+    """National layout + the user's own changes from %APPDATA%\\July36\\layout.json, e.g. {"f": ["া", "অ", "", ""]}
     (US key -> [normal, shift, AltGr, AltGr+shift]). Keys starting with _ are ignored (comments)."""
     import json
     lay = dict(NATIONAL)

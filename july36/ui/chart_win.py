@@ -9,7 +9,7 @@ from ..settings import DATA
 class LayoutChart(QWidget):
     """Shows what every key types in Unicode Bangla mode (normal / Shift / Right-Alt)."""
     def __init__(s):
-        super().__init__(); s.setWindowTitle("Kotha — Bangla keyboard chart (Unicode mode)"); s.setWindowIcon(app_icon()[0]); s.resize(980, 430); s.lay = effective(os.path.join(DATA, "layout.json"))
+        super().__init__(); s.setWindowTitle("জুলাই 36 — Bangla keyboard chart (Unicode mode)"); s.setWindowIcon(app_icon()[0]); s.resize(980, 430); s.lay = effective(os.path.join(DATA, "layout.json"))
     def showEvent(s, e): s.lay = effective(os.path.join(DATA, "layout.json")); super().showEvent(e)
     def paintEvent(s, e):
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.fillRect(s.rect(), QColor("#f4f7ec")); K = 66

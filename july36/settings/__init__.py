@@ -8,10 +8,10 @@ ASSETS = os.path.join(getattr(sys, "_MEIPASS", BASE), "assets")
 if not os.path.isdir(ASSETS): ASSETS = os.path.join(BASE, "assets")
 _ROOT = os.getenv("APPDATA") or os.path.expanduser("~")
 DATA = os.path.join(_ROOT, APP_NAME)
-LEGACY = os.path.join(_ROOT, "Katha")             # interim test build: models downloaded there are re-used
+LEGACY = [os.path.join(_ROOT, "Kotha"), os.path.join(_ROOT, "Katha")]       # earlier test builds: models downloaded there are re-used
 CFG = os.path.join(DATA, "config.json")
 LOGF = os.path.join(DATA, "log.txt")
-MODEL_DIRS = [os.path.join(DATA, "models"), os.path.join(LEGACY, "models"), os.path.join(BASE, "models")]
+MODEL_DIRS = [os.path.join(DATA, "models")] + [os.path.join(l, "models") for l in LEGACY] + [os.path.join(BASE, "models")]
 
 DEFAULTS = {
     "lang": "uni",                 # "uni" = Unicode Bangla, "en" = English

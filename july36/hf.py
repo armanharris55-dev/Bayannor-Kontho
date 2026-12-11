@@ -3,7 +3,7 @@ import json, os, shutil, time, urllib.error, urllib.parse, urllib.request
 HF = "https://huggingface.co"
 
 def _open(url, headers=None, timeout=30):
-    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Kotha/1.0", **(headers or {})}), timeout=timeout)
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "July36/1.0", **(headers or {})}), timeout=timeout)
 
 def hf_list(repo, only=None):
     with _open(f"{HF}/api/models/{repo}/tree/main?recursive=true") as r: items = json.load(r)
