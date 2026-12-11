@@ -1,0 +1,66 @@
+"""Bangla (Bangladesh) National Standard layout, BDS 1738 (BCC / BSTI).
+Generated from the X11 xkb "bd" layout (author: Jamil Ahmed). Keys are PHYSICAL keys (Windows scan codes).
+Each entry: (normal, shift, AltGr, AltGr+Shift). Empty string = leave the key alone (ASCII punctuation passes through)."""
+NATIONAL = {
+    0x02: ('১', '', '৴', ''),  # AE01
+    0x03: ('২', '', '৵', ''),  # AE02
+    0x04: ('৩', '', '৶', ''),  # AE03
+    0x05: ('৪', '', '৳', '৲'),  # AE04
+    0x06: ('৫', '', '৷', ''),  # AE05
+    0x07: ('৬', '', '৸', ''),  # AE06
+    0x08: ('৭', '', '', ''),  # AE07
+    0x09: ('৮', '', '', ''),  # AE08
+    0x0A: ('৯', '', '', ''),  # AE09
+    0x0B: ('০', '', '৹', ''),  # AE10
+    0x0C: ('', '', '\u200c', ''),  # AE11
+    0x0D: ('', '', '\u200d', ''),  # AE12
+    0x10: ('ঙ', 'ং', 'ৢ', 'ৣ'),  # AD01
+    0x11: ('য', 'য়', '', ''),  # AD02
+    0x12: ('ড', 'ঢ', 'ৄ', ''),  # AD03
+    0x13: ('প', 'ফ', '', ''),  # AD04
+    0x14: ('ট', 'ঠ', '', ''),  # AD05
+    0x15: ('চ', 'ছ', '', ''),  # AD06
+    0x16: ('জ', 'ঝ', '', ''),  # AD07
+    0x17: ('হ', 'ঞ', 'ঽ', ''),  # AD08
+    0x18: ('গ', 'ঘ', '', ''),  # AD09
+    0x19: ('ড়', 'ঢ়', '', ''),  # AD10
+    0x1E: ('ৃ', 'ৗ', 'ঋ', 'ৠ'),  # AC01
+    0x1F: ('ু', 'ূ', 'উ', 'ঊ'),  # AC02
+    0x20: ('ি', 'ী', 'ই', 'ঈ'),  # AC03
+    0x21: ('ব', 'ভ', 'ৰ', 'ৱ'),  # AC04
+    0x22: ('্', '।', '॥', ''),  # AC05
+    0x23: ('া', 'অ', 'আ', ''),  # AC06
+    0x24: ('ক', 'খ', '', ''),  # AC07
+    0x25: ('ত', 'থ', 'ৎ', ''),  # AC08
+    0x26: ('দ', 'ধ', 'ঌ', 'ৡ'),  # AC09
+    0x2C: ('ঁ', 'ঃ', '৺', ''),  # AB01
+    0x2D: ('ো', 'ৌ', 'ও', 'ঔ'),  # AB02
+    0x2E: ('ে', 'ৈ', 'এ', 'ঐ'),  # AB03
+    0x2F: ('র', 'ল', '', ''),  # AB04
+    0x30: ('ন', 'ণ', '', ''),  # AB05
+    0x31: ('স', 'ষ', '', ''),  # AB06
+    0x32: ('ম', 'শ', '', ''),  # AB07
+    0x34: ('', '', '়', ''),  # AB09
+}
+LAYOUTS = {"national": NATIONAL}
+
+
+# Physical rows: (US key labels, scan codes). Used by the chart and by the user override file.
+ROWS = [("`1234567890-=", [0x29] + list(range(0x02, 0x0E))), ("qwertyuiop[]\\", list(range(0x10, 0x1C)) + [0x2B]),
+        ("asdfghjkl;'", list(range(0x1E, 0x29))), ("zxcvbnm,./", list(range(0x2C, 0x36)))]
+SC_BY_CHAR = {ch: sc for chars, scs in ROWS for ch, sc in zip(chars, scs)}
+
+def effective(path=None):
+    """National layout + the user's own changes from %APPDATA%\\Kotha\\layout.json, e.g. {"f": ["া", "অ", "", ""]}
+    (US key -> [normal, shift, AltGr, AltGr+shift]). Keys starting with _ are ignored (comments)."""
+    import json
+    lay = dict(NATIONAL)
+    if path:
+        try:
+            with open(path, encoding="utf-8") as f: ov = json.load(f)
+            for ch, v in ov.items():
+                sc = SC_BY_CHAR.get(ch)
+                if sc is not None and isinstance(v, list): lay[sc] = tuple((list(map(str, v)) + ["", "", "", ""])[:4])
+        except FileNotFoundError: pass
+        except Exception: pass
+    return lay

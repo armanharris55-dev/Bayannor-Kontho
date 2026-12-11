@@ -1,0 +1,25 @@
+name: Build installers
+on: [workflow_dispatch]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: choco install innosetup -y
+      - run: .\make_installer.bat nopause
+        shell: cmd
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: installer/*.exe }
+  mac:
+    strategy:
+      matrix: { os: [macos-14, macos-13] }   # 14 = Apple Silicon, 13 = Intel
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: ./build_mac.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: mac-${{ matrix.os }}, path: installer/*.dmg }

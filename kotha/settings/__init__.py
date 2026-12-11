@@ -1,0 +1,60 @@
+"""Paths, config file, log, autostart."""
+import json, os, sys, time, traceback
+from .. import APP_NAME
+
+IS_WIN = sys.platform == "win32"
+BASE = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ASSETS = os.path.join(getattr(sys, "_MEIPASS", BASE), "assets")
+if not os.path.isdir(ASSETS): ASSETS = os.path.join(BASE, "assets")
+_ROOT = os.getenv("APPDATA") or os.path.expanduser("~")
+DATA = os.path.join(_ROOT, APP_NAME)
+LEGACY = os.path.join(_ROOT, "Katha")             # interim test build: models downloaded there are re-used
+CFG = os.path.join(DATA, "config.json")
+LOGF = os.path.join(DATA, "log.txt")
+MODEL_DIRS = [os.path.join(DATA, "models"), os.path.join(LEGACY, "models"), os.path.join(BASE, "models")]
+
+DEFAULTS = {
+    "lang": "uni",                 # "uni" = Unicode Bangla, "en" = English
+    "ptt": "lalt",                 # push-to-talk chord
+    "hk_lang": "ctrl+shift+l",     # switch language
+    "hk_translate": "ctrl+shift+t",  # translate the selected text
+    "mic": "",                     # input device name ("" = Windows default)
+    "model_en": "small",           # small | medium (English / other-language speech)
+    "device": "auto",              # auto | cpu | cuda
+    "autostart": False, "first_run": True, "splash": True,
+    "pos": None, "collapsed": False, "ui_scale": 78,
+    "tr_from": "bn", "tr_to": "en", "tr_voice": False, "tr_online": True,
+    "auto_update": True, "skip_version": "", "last_update_check": 0,
+    "auto_punct": True, "auto_download": True, "prefer_headset": True, "kar_order": "visual",
+}
+
+def load():
+    c = dict(DEFAULTS)
+    try:
+        with open(CFG, encoding="utf-8") as f: c.update(json.load(f))
+    except Exception: pass
+    return c
+
+def save(c):
+    try:
+        os.makedirs(DATA, exist_ok=True)
+        tmp = CFG + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f: json.dump(c, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, CFG)
+    except Exception: log(traceback.format_exc())
+
+def log(msg):
+    try:
+        os.makedirs(DATA, exist_ok=True)
+        with open(LOGF, "a", encoding="utf-8") as f: f.write(time.strftime("%H:%M:%S ") + str(msg) + "\n")
+    except Exception: pass
+
+def set_autostart(on):
+    if not IS_WIN: return
+    import winreg
+    cmd = f'"{sys.executable}"' if getattr(sys, "frozen", False) else f'"{sys.executable}" "{os.path.join(BASE, "main.py")}"'
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_SET_VALUE) as k:
+        if on: winreg.SetValueEx(k, APP_NAME, 0, winreg.REG_SZ, cmd)
+        else:
+            try: winreg.DeleteValue(k, APP_NAME)
+            except FileNotFoundError: pass

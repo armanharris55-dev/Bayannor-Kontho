@@ -1,0 +1,17 @@
+{
+  "_help": "Edit this file (before building, or after install in the Kotha folder\\_internal\\assets) to fill the About page. Empty fields are hidden.",
+  "company": "Possify 360",
+  "tagline": "",
+  "about": "",
+  "owner_name": "",
+  "owner_title": "",
+  "bio": "",
+  "portfolio_url": "",
+  "website_url": "",
+  "email": "",
+  "copyright": "© 2026 Possify 360. All rights reserved.",
+  "links": [
+    {"title": "Privacy Policy", "url": ""},
+    {"title": "Terms of Use", "url": ""}
+  ]
+}
