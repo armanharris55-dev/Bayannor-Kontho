@@ -1,5 +1,5 @@
 ﻿#define MyAppName "Kotha"
-#define MyAppVersion "1.1"
+#define MyAppVersion "1.2"
 #define MyPublisher "Possify 360"
 #define MyWeb "https://possify360.com"
 #define MyFB "https://facebook.com/YOUR_PAGE"
