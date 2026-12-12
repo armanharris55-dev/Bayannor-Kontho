@@ -20,6 +20,15 @@ A **Translate** button next to the language cell translates your voice, or any t
 July36 opens in a couple of seconds with a small centred splash. The voice model (Bangla ~1.5 GB) **downloads in the background**; progress shows in the mic cell (`↓ 42%`) and in Settings ▸ Speech models.
 Until it finishes you can already **type Unicode Bangla** and **translate selected text**; voice starts working the moment the download completes. In Settings you choose which models to download.
 
+## Cloud / Offline mode
+The toolbar has a **Mode** button (click = switch; also Settings > Gemini AI > Mode).
+* **Cloud**: voice typing and translation use the **Gemini API** (needs the free key). Gemini decides the punctuation from what is said: a question ends with `?` (not `।`), a statement with `।`, and commas where a reader pauses. If Gemini is unreachable the offline engines take over when they are installed.
+* **Offline**: everything runs on this computer, the internet is never used, so it is as fast as possible.
+* Old settings files: a saved Gemini key means Cloud, otherwise Offline.
+
+## Updates at start-up
+Every start July 36 asks GitHub for a newer release while the start-up screen is showing. If there is one, it is downloaded right there (progress on the splash), verified (size, SHA-256, MZ header) and installed silently; the app restarts by itself. **Esc** on the splash skips it (you are asked later). No internet or any error: the app just starts. Turn off in Settings > General > Updates. While running, it re-checks every 6 hours.
+
 ## Name, logo, About links
 * Display name: **July 36**. Technical name: `July36` (exe, folders, `July36-Windows-Setup-x64.exe`). To rename again: `july36/__init__.py` (APP_NAME / BRAND) + the installer scripts.
 * Logo: `assets\logo.png` (green badge, red disc, "36", paint drips; made by `python tools\make_logo.py`). Replace it with your own artwork any time.

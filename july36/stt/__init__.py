@@ -18,7 +18,9 @@ def mpath(key):
 def model_key(lang, cfg):
     return "bn" if lang == "bn" else cfg.get("model_en", "small")
 
-def clean(t, lang="bn", punct=True):
+def clean(t, lang="bn", punct=True, gemini=False):
+    if gemini:                                    # Gemini already punctuated the text (? for questions, । for statements): only tidy the spaces
+        return re.sub(r"[ \t]+", " ", t).strip()
     out = []
     for x in t.split():
         if len(out) >= 2 and out[-1] == x and out[-2] == x: continue     # whisper stutter loops

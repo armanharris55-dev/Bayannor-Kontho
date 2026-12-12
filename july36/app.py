@@ -23,7 +23,7 @@ class Bridge(QObject):
     ptt_start = pyqtSignal(); ptt_stop = pyqtSignal(bool); hotkey = pyqtSignal(str); captured = pyqtSignal(str)
     level = pyqtSignal(float); msg = pyqtSignal(str, str, int); state = pyqtSignal(str)
     progress = pyqtSignal(int, str); ready = pyqtSignal(); dl = pyqtSignal(str, int, str); models_changed = pyqtSignal()
-    upd_found = pyqtSignal(object); upd_msg = pyqtSignal(str)
+    upd_found = pyqtSignal(object); upd_msg = pyqtSignal(str); upd_install = pyqtSignal(str)
 
 class HookCB:
     def __init__(s, b): s.b = b
@@ -47,8 +47,8 @@ class July36:
         b.ptt_start.connect(s.on_ptt_start); b.ptt_stop.connect(s.on_ptt_stop); b.hotkey.connect(s.on_hotkey); b.captured.connect(s.on_captured)
         b.level.connect(s.tb.push_level); b.msg.connect(lambda t, k, ms: s.tb.say(t, k, ms)); b.state.connect(s.tb.set_state)
         b.progress.connect(s.on_progress); b.ready.connect(s.on_ready); b.dl.connect(s.on_dl); b.models_changed.connect(s.refresh_note)
-        b.upd_found.connect(s.show_update); b.upd_msg.connect(lambda m: QMessageBox.information(None, "July 36 - Updates", m))
-        s.tb.lang_changed.connect(s.set_lang); s.tb.translate_changed.connect(s.save); s.tb.settings_req.connect(s.open_settings)
+        b.upd_found.connect(s.show_update); b.upd_install.connect(s.boot_install); b.upd_msg.connect(lambda m: QMessageBox.information(None, "July 36 - Updates", m))
+        s.tb.lang_changed.connect(s.set_lang); s.tb.mode_changed.connect(s.set_mode); s.tb.translate_changed.connect(s.save); s.tb.settings_req.connect(s.open_settings)
         s.tb.history_req.connect(s.open_history); s.tb.moved.connect(s.save); s.tb.quit_req.connect(s.quit); s.tb.cancel_req.connect(s.cancel_recording)
         s.tray()
 
@@ -56,7 +56,28 @@ class July36:
     def start(s):
         s.hook.start(); first = s.cfg.get("first_run", True)
         if s.cfg.get("splash", True): s.splash = Splash(first_run=first); s.splash.skipped.connect(s.on_ready)
+        s._upd, s._upd_evt = None, threading.Event()
+        if s.cfg.get("auto_update", True): threading.Thread(target=s._boot_check, daemon=True).start()      # ask GitHub right away, while the start-up screen is showing
+        else: s._upd_evt.set()
         threading.Thread(target=s._warmup, args=(3.8 if first else 1.3,), daemon=True).start()
+    def _boot_check(s):
+        try: s._upd = updater.check(); s.cfg["last_update_check"] = time.time()
+        except Exception as e: log("start-up update check: " + str(e)[:160])
+        finally: s._upd_evt.set()
+    def _boot_update(s):
+        """Runs in the start-up thread. A new version found at start is downloaded while the start-up screen is showing, then installed
+        (the app restarts by itself). Esc on the start-up screen, no internet or any error: the app simply starts as normal."""
+        s.b.progress.emit(80, "Checking for updates…"); s._upd_evt.wait(5); u = s._upd
+        if not u or u.version == s.cfg.get("skip_version"): return
+        if not (s.splash and s.cfg.get("auto_install", True)): s.b.upd_found.emit(u); return          # no start-up screen to show progress on: ask instead
+        try:
+            def prog(d, t): s.b.progress.emit(int(d * 100 / t) if t else 50, f"Downloading update {u.version}… {d >> 20} / {t >> 20} MB" if t else f"Downloading update {u.version}…")
+            path = updater.download(u, prog, lambda: s.ready); s.b.progress.emit(100, "Installing the update…"); time.sleep(0.4); s.b.upd_install.emit(path); return True
+        except updater.Cancelled: s.b.upd_found.emit(u)                                              # user pressed Esc: offer it later
+        except Exception as e: log("start-up update failed: " + str(e)[:200])
+    def boot_install(s, path):
+        try: s.install_update(path)
+        except Exception as e: log("start-up install failed: " + str(e)[:200]); s.on_ready()
     def _warmup(s, min_seconds):
         """Short start-up only. The big voice model is NOT waited for. The first launch shows a longer welcome animation."""
         t0 = time.time()
@@ -64,6 +85,9 @@ class July36:
             s.b.progress.emit(15, "Starting…"); import numpy
             s.b.progress.emit(40, "Starting…"); import ctranslate2
             s.b.progress.emit(75, "Starting…"); import faster_whisper
+        except Exception: log(traceback.format_exc())
+        try:
+            if s._boot_update(): return                       # installing an update: the app is about to restart
         except Exception: log(traceback.format_exc())
         s.b.progress.emit(92, "Almost ready…")
         left = min_seconds - (time.time() - t0)
@@ -77,7 +101,8 @@ class July36:
         if s.splash: sp, s.splash = s.splash, None; sp.finish()
         p = s.cfg.get("pos"); s.tb.move(QPoint(*p) if p and s._on_screen(p) else s.tb.default_pos()); s.tb.show(); s.tb.fade_in()
         s.ensure_model(s.cur_key())
-        if s.cfg.get("auto_update", True) and updater.due(s.cfg): QTimer.singleShot(10000, s.check_updates)      # quietly, a few seconds after start
+        if s.cfg.get("auto_update", True):                                                          # the start-up check already ran; keep checking while the app stays open all day
+            s._upd_timer = QTimer(); s._upd_timer.timeout.connect(lambda: s.cfg.get("auto_update", True) and s.check_updates()); s._upd_timer.start(updater.CHECK_EVERY * 1000)
         if s.cfg.get("first_run", True):
             s.cfg["first_run"] = False; s.save(); s.perm = PermissionDialog(s); s.perm.show()
     def _on_screen(s, p): return any(sc.geometry().contains(QPoint(p[0] + 40, p[1] + 20)) for sc in QGuiApplication.screens())
@@ -191,11 +216,11 @@ class July36:
         threading.Thread(target=s._process, args=(audio,), daemon=True).start()
     def _process(s, audio):
         try:
-            lang = s.asr_lang(); t0 = time.time(); text = s._asr(audio, lang)
+            s._via = "offline"; lang = s.asr_lang(); t0 = time.time(); text = s._asr(audio, lang)
             log(f"{lang} {len(audio) / 16000:.1f}s audio -> {time.time() - t0:.1f}s: {text!r}")
             if text is None: s.b.msg.emit("No sound from the microphone. See Settings, Microphone, Test.", "err", 6000); return
             if not text: s.b.msg.emit("Didn't catch that", "info", 1800); return
-            text = clean(text, lang, s.cfg.get("auto_punct", True)); orig, kind = "", "voice"
+            text = clean(text, lang, s.cfg.get("auto_punct", True), gemini=(s._via == "gemini")); orig, kind = "", "voice"
             if s.cfg.get("tr_voice"):
                 s.b.msg.emit("Translating…", "proc", 0); src = s.cfg["tr_from"] if s.cfg["tr_from"] != "auto" else (lang if lang in langs.BY else "en")
                 orig = text; text, mode = s.translator.translate(text, src, s.cfg["tr_to"]); kind = "voice+translate"; log("translated via " + mode)
@@ -204,18 +229,29 @@ class July36:
         except inject.Blocked: s.b.msg.emit("Can't type into an administrator window. Run July 36 as administrator.", "err", 7000)
         except Exception as e: log(traceback.format_exc()); s.b.msg.emit("Error: " + (str(e) or e.__class__.__name__)[:80], "err", 6000)
         finally: s.b.state.emit("idle"); s.state = "idle"
-    def gemini_on(s): return bool(s.cfg.get("gemini_key")) and s.cfg.get("gemini_voice", True)
+    def cloud(s): return s.cfg.get("mode") == "cloud"
+    def gemini_on(s): return s.cloud() and bool(s.cfg.get("gemini_key"))
+    def set_mode(s, mode):
+        """Cloud (Gemini API) or Offline (this computer only). Offline = no internet used for voice or translation."""
+        if mode not in ("cloud", "offline"): return
+        s.cfg["mode"] = mode; s.save(); s.tb.update()
+        if mode == "offline": s.ensure_model(s.cur_key())                               # make sure the local voice model is (being) loaded
+        elif not s.cfg.get("gemini_key"): s.tb.say("Cloud mode needs a Gemini key. Settings, Gemini AI.", "err", 6000); return
+        s.tb.say("Cloud mode (Gemini)" if mode == "cloud" else "Offline mode", "info", 1600)
+        if s.settings_win: s.settings_win.sync_mode()
     def _asr(s, audio, lang):
-        """Gemini first (when a key is set and the internet works), otherwise the offline Whisper model."""
-        if s.gemini_on():
-            try:
-                from . import gemini
-                t = gemini.transcribe(audio, lang, s.cfg["gemini_key"], s.cfg.get("gemini_model", "")); log("asr via gemini"); return t
-            except Exception as e:
-                log("gemini asr failed: " + repr(e)[:200])
-                if getattr(e, "fatal", False): s.b.msg.emit(str(e), "err", 6000)
+        """Cloud mode: Gemini (if it fails, the offline model takes over when it is ready). Offline mode: the Whisper model only, no internet."""
+        if s.cloud():
+            if not s.cfg.get("gemini_key"): s.b.msg.emit("Cloud mode needs a Gemini key. Settings, Gemini AI.", "err", 6000)
+            else:
+                try:
+                    from . import gemini
+                    t = gemini.transcribe(audio, lang, s.cfg["gemini_key"], s.cfg.get("gemini_model", "")); log("asr via gemini"); s._via = "gemini"; return t
+                except Exception as e:
+                    log("gemini asr failed: " + repr(e)[:200])
+                    if getattr(e, "fatal", False): s.b.msg.emit(str(e), "err", 6000)
         key = model_key(lang, s.cfg)
-        if key not in s.engine.models: raise TranslateError("Gemini is not reachable and the offline voice model is not ready. See Settings, Voice models.")
+        if key not in s.engine.models: raise TranslateError("Gemini is not reachable and the offline voice model is not ready. See Settings, Voice models." if s.cloud() else "The offline voice model is not ready yet. See Settings, Voice models.")
         return s.engine.transcribe(audio, lang)
     def _insert(s, text):
         if inject.foreground_blocked(): raise inject.Blocked()

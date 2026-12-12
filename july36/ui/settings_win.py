@@ -123,8 +123,9 @@ class SettingsWindow(QWidget):
         s.ca = secs((3, 4, 5, 6, 8, 10, 15, 20, 30, 60), int(s.cfg.get("collapse_after", 6)), True); s.ca.activated.connect(lambda: s._set("collapse_after", s.ca.currentData())); v2.addWidget(row("Then collapse to the logo after", s.ca))
         n = QLabel("A faded toolbar is see-through, like a watermark, and ignores clicks. Double-click it to bring it back. When it is collapsed, click the logo to open it."); n.setWordWrap(True); n.setObjectName("sub"); v2.addWidget(n)
         rp = btn("Reset toolbar position", "rotate-ccw"); rp.clicked.connect(lambda: s.app.reset_pos()); v2.addWidget(rp, 0, Qt.AlignmentFlag.AlignLeft)
-        c3, v3 = card("Updates", f"You have version {VERSION}. {BRAND} looks for a new version on GitHub (at most every 6 hours) and always asks before installing.", "refresh-cw")
+        c3, v3 = card("Updates", f"You have version {VERSION}. {BRAND} looks for a new version on GitHub every time it starts (and every 6 hours while it runs).", "refresh-cw")
         s.ua = QCheckBox("Check for updates automatically"); s.ua.setChecked(s.cfg.get("auto_update", True)); s.ua.toggled.connect(lambda x: s._set("auto_update", x)); v3.addWidget(s.ua)
+        s.ai = QCheckBox("Install a new version at start-up by itself (while the start-up screen is showing)"); s.ai.setChecked(s.cfg.get("auto_install", True)); s.ai.toggled.connect(lambda x: s._set("auto_install", x)); v3.addWidget(s.ai)
         ub = btn("Check for updates now", "refresh-cw"); ub.clicked.connect(lambda: s.app.check_updates(True)); v3.addWidget(ub, 0, Qt.AlignmentFlag.AlignLeft)
         return page("General", "The basics.", c, c2, c3)
     def _hotkeys(s):
@@ -159,7 +160,10 @@ class SettingsWindow(QWidget):
         return page("Voice models", "Speech recognition runs on this computer.", c, c2)
     def _gemini(s):
         from .. import gemini
-        c, v = card("Gemini API key", "Add a free Google Gemini key for more accurate voice typing and translation. Without a key, July 36 keeps working with the offline voice model.", "sparkles")
+        cm, vm = card("Mode", "Cloud = Gemini API (best spelling, ? and । chosen by the meaning of what you say). Offline = everything stays on this computer and no internet is used, so it is very fast. You can also click the Mode button on the toolbar.", "cpu")
+        s.md = QComboBox(); s.md.addItem("Cloud (Gemini API)", "cloud"); s.md.addItem("Offline (this computer only)", "offline"); s.md.setCurrentIndex(s.md.findData(s.cfg.get("mode", "offline")))
+        s.md.activated.connect(lambda: s.app.set_mode(s.md.currentData())); vm.addWidget(row("Voice typing and translation", s.md))
+        c, v = card("Gemini API key", "Used in Cloud mode: add a free Google Gemini key. In Offline mode the key is not used.", "sparkles")
         s.gk = QLineEdit(s.cfg.get("gemini_key", "")); s.gk.setEchoMode(QLineEdit.EchoMode.Password); s.gk.setPlaceholderText("Paste your key here (it starts with AIza)"); s.gk.setClearButtonEnabled(True)
         s.gk.editingFinished.connect(lambda: s._set("gemini_key", s.gk.text().strip()))
         eye = btn("", "eye-off"); eye.setCheckable(True); eye.setToolTip("Show or hide the key"); eye.setFixedWidth(42); eye.toggled.connect(lambda on: s.gk.setEchoMode(QLineEdit.EchoMode.Normal if on else QLineEdit.EchoMode.Password))
@@ -167,8 +171,6 @@ class SettingsWindow(QWidget):
         w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(8); h.addWidget(s.gk, 1); h.addWidget(eye); h.addWidget(gf); v.addWidget(w)
         tb = btn("Test the key", "circle-check"); tb.clicked.connect(s._gtest); s.gs = QLabel(""); s.gs.setWordWrap(True); s.gs.setTextFormat(Qt.TextFormat.RichText)
         r = QWidget(); rh = QHBoxLayout(r); rh.setContentsMargins(0, 0, 0, 0); rh.addWidget(tb); rh.addWidget(s.gs, 1); v.addWidget(r)
-        s.gv = QCheckBox("Use Gemini for voice typing when the internet works (more accurate)"); s.gv.setChecked(s.cfg.get("gemini_voice", True)); s.gv.toggled.connect(lambda x: s._set("gemini_voice", x)); v.addWidget(s.gv)
-        s.gt = QCheckBox("Use Gemini for translation"); s.gt.setChecked(s.cfg.get("gemini_translate", True)); s.gt.toggled.connect(lambda x: s._set("gemini_translate", x)); v.addWidget(s.gt)
         c2, v2 = card("How to get the free key", icon="info")
         for t in ("1.  Click Get free key. Google AI Studio opens in your browser.", "2.  Sign in with a Google account and click Create API key.", "3.  Copy the key, paste it above, then click Test the key."):
             l = QLabel(t); l.setObjectName("sub"); v2.addWidget(l)
@@ -177,7 +179,9 @@ class SettingsWindow(QWidget):
                   "With Gemini on, your voice recording or text is sent to Google to be processed. On the free tier Google may use it to improve its products, so do not use it for private material. Turn Gemini off to stay fully offline.",
                   "The key stays on this computer in your settings file. Every person should use their own free key."):
             l = QLabel(t); l.setWordWrap(True); l.setObjectName("sub"); v3.addWidget(l)
-        return page("Gemini AI", "Better accuracy when you are online.", c, c2, c3)
+        return page("Gemini AI", "Choose Cloud or Offline mode.", cm, c, c2, c3)
+    def sync_mode(s):
+        if hasattr(s, "md"): s.md.setCurrentIndex(s.md.findData(s.cfg.get("mode", "offline")))
     def _gtest(s):
         from .. import gemini
         key = s.gk.text().strip(); s._set("gemini_key", key); s.gs.setText(st("info", "Testing…"))

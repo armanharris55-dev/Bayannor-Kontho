@@ -24,6 +24,8 @@ DEFAULTS = {
     "autostart": False, "first_run": True, "splash": True,
     "pos": None, "collapsed": False, "ui_scale": 90,
     "autohide": True, "hide_after": 4, "collapse_after": 6,   # toolbar: fade to a watermark after N s idle, collapse to the logo N s later (0 = never)
+    "mode": "",                    # "cloud" = Gemini API, "offline" = everything on this computer (no internet used); "" = decide on first start
+    "auto_install": True,          # at start-up: download and install a new version by itself
     "gemini_key": "", "gemini_voice": True, "gemini_translate": True, "gemini_model": "",   # optional free Gemini API key (Google AI Studio)
     "ui_lang": "", "sounds": True,   # app language: "" = ask / follow Windows, "en", "bn"; soft sounds when recording starts and ends
     "layout": "bijoy",             # bijoy | national
@@ -37,6 +39,7 @@ def load():
     try:
         with open(CFG, encoding="utf-8") as f: c.update(json.load(f))
     except Exception: pass
+    if c.get("mode") not in ("cloud", "offline"): c["mode"] = "cloud" if c.get("gemini_key") else "offline"      # old configs: a saved key means cloud
     return c
 
 def save(c):

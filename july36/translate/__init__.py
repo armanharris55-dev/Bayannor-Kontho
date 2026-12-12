@@ -75,16 +75,22 @@ class Translator:
     def translate(s, text, src, tgt):
         """src may be 'auto'. Returns (translated_text, mode) with mode 'online' or 'offline'."""
         if not text.strip() or src == tgt: return text, "none"
-        err = None
-        if s.cfg.get("gemini_key") and s.cfg.get("gemini_translate", True):
+        def offline():
+            try: return s.off.run(text, src, tgt), "offline"
+            except TranslateError: raise
+            except Exception: log(traceback.format_exc()); raise TranslateError("Offline translation failed (see log.txt)")
+        if s.cfg.get("mode") != "cloud":                                   # OFFLINE mode: this computer only, the internet is never touched
+            if not nllb_path(): raise TranslateError("Offline mode: the offline translation pack is not installed (Settings > Translation).")
+            return offline()
+        err = None                                                         # CLOUD mode: Gemini; if it is unreachable, fall back
+        if not s.cfg.get("gemini_key"): err = "Cloud mode needs a Gemini key (Settings > Gemini AI)."
+        else:
             try:
                 from .. import gemini
                 return gemini.translate(text, src, tgt, s.cfg["gemini_key"], s.cfg.get("gemini_model", "")), "gemini"
-            except Exception as e: log("gemini translate failed: " + repr(e)[:200])
+            except Exception as e: err = str(e) or "Gemini failed"; log("gemini translate failed: " + repr(e)[:200])
+        if nllb_path(): return offline()
         if s.cfg.get("tr_online", True):
             try: return online(text, src, tgt), "online"
-            except Exception as e: err = e; log("online translate failed: " + repr(e))
-        if nllb_path():
-            try: return s.off.run(text, src, tgt), "offline"
-            except Exception: log(traceback.format_exc()); raise TranslateError("Offline translation failed (see log.txt)")
-        raise TranslateError("No internet, and the offline pack is not installed (Settings > Translation)." if err else "Translation is off online and no offline pack is installed.")
+            except Exception as e: log("online translate failed: " + repr(e))
+        raise TranslateError(err)
