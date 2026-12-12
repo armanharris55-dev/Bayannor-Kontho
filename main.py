@@ -3,8 +3,6 @@ import os, sys, tempfile, traceback
 if getattr(sys, "frozen", False) and sys.stdout is None: sys.stdout = sys.stderr = open(os.devnull, "w")
 os.environ.setdefault("QT_LOGGING_RULES", "qt.text.font.db=false")
 
-sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "stubs"))
-
 def main():
     from PyQt6.QtCore import QLockFile, Qt
     from PyQt6.QtWidgets import QApplication, QMessageBox

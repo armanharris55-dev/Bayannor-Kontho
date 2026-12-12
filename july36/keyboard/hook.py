@@ -4,7 +4,8 @@ Ctrl / Alt / Win shortcuts are never touched (the left Alt is only *observed* fo
 import sys, threading, time, traceback
 from . import inject
 import os
-from .layout import effective
+from .layout import effective, ROWS
+from .phonetic import transliterate
 from ..settings import log, DATA
 IS_WIN = sys.platform == "win32"
 WM_KEYDOWN, WM_SYSKEYDOWN, LLKHF_EXT = 0x0100, 0x0104, 0x01
@@ -30,18 +31,23 @@ NAV_VK = {0x08, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2E}      # bac
 def is_cons(c): return len(c) == 1 and ("\u0995" <= c <= "\u09b9" or c in "\u09dc\u09dd\u09df\u09ce\u09f0\u09f1")
 def is_word(c): return bool(c) and "\u0980" <= c <= "\u09ff" and not ("\u09e6" <= c <= "\u09ef") and c != "\u09f3"
 
+PH_NORMAL = ["`1234567890-=", "qwertyuiop[]\\", "asdfghjkl;'", "zxcvbnm,./"]
+PH_SHIFT = ["~!@#$%^&*()_+", "QWERTYUIOP{}|", 'ASDFGHJKL:"', "ZXCVBNM<>?"]
+
 class Hook:
     """cb must provide: ptt_start(), ptt_stop(cancel), hotkey(name), captured(chord)."""
     def __init__(s, cb, cfg):
         s.cb, s.cfg, s.mode = cb, cfg, cfg.get("lang", "uni")
         s.keys, s.supp, s.rec, s.lock, s.fired = set(), set(), False, False, set()
         s.capturing, s.cap_all, s.cap_t, s.used_l3, s.ok, s.err = False, [], 0, False, False, ""
+        s.pbuf, s.pout = "", ""                                 # Banglish: Latin letters of this word / what is typed for them
         s.ks, s.kar, s.ws, s.lc = "idle", "", "start", ""      # kar state, waiting kar, word state (start|in|unk), last typed char
         s.reload(); s.thread = None
     def reload(s):
         s.ptt = parse(s.cfg.get("ptt", "lalt"))
         s.hot = {"lang": parse(s.cfg.get("hk_lang", "")), "translate": parse(s.cfg.get("hk_translate", ""))}
         s.mode = s.cfg.get("lang", "uni"); s.visual = s.cfg.get("kar_order", "visual") == "visual"; s.ks = "idle"
+        s.banglish = s.cfg.get("layout", "bijoy") == "banglish"; s.pbuf = s.pout = ""
         s.layout = effective(os.path.join(DATA, "layout.json"), s.cfg.get("layout", "bijoy"))
         s.l3 = not any("ralt" in r for r in s.ptt)           # Right Alt (AltGr) = 3rd layer, unless it is the push-to-talk key
     def capture(s):
@@ -77,7 +83,7 @@ class Hook:
         elif s.ks == "hasanta":
             try: s._out(s.kar)
             except Exception: pass
-        s.ks = "idle"; s.ws = "unk" if unk else "start"; s.lc = ""
+        s.ks = "idle"; s.ws = "unk" if unk else "start"; s.lc = ""; s.pbuf = s.pout = ""
     def _type(s, ch):
         """Type one Bangla character. Visual order: ি ে ৈ typed first are placed after the consonant (cluster)."""
         if ch in KAR_VOWEL and s.lc == "্" and s.ks == "idle":
@@ -99,6 +105,38 @@ class Hook:
         if ch == "\u09be" and s.lc == "\u0985" and s.ws == "in": s._bs(); s._out("\u0986"); return   # অ + া = আ
         if ch in KAR_VOWEL and s.ws == "start": s._out(KAR_VOWEL[ch]); return                 # kar at the start of a word = the whole vowel
         s._out(ch)
+
+    # ---- Banglish: type English letters, get Bangla (ami -> আমি). Only the changed tail is re-typed. ----
+    def _render(s):
+        new = transliterate(s.pbuf); old = s.pout; n = 0
+        while n < min(len(old), len(new)) and old[n] == new[n]: n += 1
+        for _ in range(len(old) - n): s._bs()
+        if new[n:]: s._out(new[n:])
+        s.pout = new
+    def _caps(s):
+        if not IS_WIN: return False
+        try:
+            import ctypes; return bool(ctypes.windll.user32.GetKeyState(0x14) & 1)
+        except Exception: return False
+    def _phon(s, name, vk, sc):
+        shift = bool(s.keys & {"lshift", "rshift"}); ch = ""
+        for r, (chars, scs) in enumerate(ROWS):
+            if sc in scs: ch = (PH_SHIFT if shift else PH_NORMAL)[r][scs.index(sc)]
+        if ch.isalpha() and s._caps(): ch = ch.swapcase()
+        if ch and (ch.isalpha() or ch in ",^") or (ch == "`" and s.pbuf[-1:] in ("t", "`")):
+            if len(s.pbuf) > 40: s.pbuf = s.pout = ""
+            s.pbuf += ch; s._render(); s.supp.add((vk, sc)); return True
+        if vk == 0x08:
+            if s.pbuf: s.pbuf = s.pbuf[:-1]; s._render(); s.supp.add((vk, sc)); return True
+            return False
+        was = s.pbuf; s.pbuf = s.pout = ""
+        if ch.isdigit() and not shift:
+            s._out(transliterate(ch)); s.supp.add((vk, sc)); return True
+        if ch == "$": s._out("৳"); s.supp.add((vk, sc)); return True
+        if ch == "." and not shift and not s.lc.isdigit():
+            s._out("।"); s.supp.add((vk, sc)); return True
+        s.lc = ch if ch.isdigit() else ""
+        return False
 
     # ---- the event handler (pure logic, testable) ----
     def handle(s, vk, sc, flags, down):
@@ -141,6 +179,9 @@ class Hook:
             if s.keys & {"lctrl", "rctrl", "lalt", "lwin", "rwin"}:
                 if name not in MODS: s._flush()
                 return False                                                                   # shortcuts pass through untouched
+            if s.banglish and name not in MODS:
+                try: return s._phon(name, vk, sc)
+                except Exception: log(traceback.format_exc()); s.pbuf = s.pout = ""; return False
             if "ralt" in s.keys and not s.l3: return False
             e = s.layout.get(sc); lvl = (1 if s.keys & {"lshift", "rshift"} else 0) + (2 if "ralt" in s.keys else 0); ch = e[lvl] if e else ""
             if ch:
@@ -185,7 +226,7 @@ class Hook:
             except Exception: log("hook: " + traceback.format_exc())
             return user32.CallNextHookEx(None, n, w, l)
         def mproc(n, w, l):
-            if n >= 0 and w in (0x0201, 0x0204, 0x0207): s.ks, s.ws, s.lc = "idle", "start", ""
+            if n >= 0 and w in (0x0201, 0x0204, 0x0207): s.ks, s.ws, s.lc, s.pbuf, s.pout = "idle", "start", "", "", ""
             return user32.CallNextHookEx(None, n, w, l)
         s._mproc = PROC(mproc)
         s._proc = PROC(proc); s.tid = kernel32.GetCurrentThreadId()

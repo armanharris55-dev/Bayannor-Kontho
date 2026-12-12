@@ -216,14 +216,15 @@ class SettingsWindow(QWidget):
         return page("Translation", "Online first; the offline pack works without internet. Pick the languages with the Translate button on the toolbar.", c)
     def _typing(s):
         c, v = card("Unicode Bangla keyboard", "Type with your physical keyboard; Bangla appears in every app. Switch to Bangla with the Language button or the language hotkey.", "type")
-        s.ly = QComboBox(); s.ly.addItem("Bijoy", "bijoy"); s.ly.addItem("Bangla national layout (BDS 1738)", "national"); s.ly.setCurrentIndex(max(0, s.ly.findData(s.cfg.get("layout", "bijoy"))))
+        s.ly = QComboBox(); s.ly.addItem("Bijoy 52 (Unicode)", "bijoy"); s.ly.addItem("Banglish: type ami, get আমি", "banglish"); s.ly.addItem("Bangla national layout (BDS 1738)", "national"); s.ly.setCurrentIndex(max(0, s.ly.findData(s.cfg.get("layout", "bijoy"))))
         s.ly.activated.connect(lambda: s._set("layout", s.ly.currentData())); v.addWidget(row("Keyboard layout", s.ly))
         s.ko = QComboBox(); s.ko.addItem("Bijoy style: type ি ে ৈ BEFORE the consonant", "visual"); s.ko.addItem("Unicode order: type ি ে ৈ AFTER the consonant", "unicode"); s.ko.setCurrentIndex(s.ko.findData(s.cfg.get("kar_order", "visual")))
         s.ko.activated.connect(lambda: s._set("kar_order", s.ko.currentData())); v.addWidget(row("Kar typing order", s.ko))
         cb = btn("Show the keyboard chart (what each key types)", "keyboard"); cb.clicked.connect(s.app.open_chart); eb = btn("Edit the key layout file (advanced: change single keys)", "file-text"); eb.clicked.connect(s.app.edit_layout)
         v.addWidget(cb, 0, Qt.AlignmentFlag.AlignLeft); v.addWidget(eb, 0, Qt.AlignmentFlag.AlignLeft)
         c2, v2 = card("Good to know", icon="info")
-        for t in ("Shift types the second letter on a key (for example F = া, Shift+F = অ). Right Alt (AltGr) adds independent vowels: AltGr+D = ই, AltGr+S = উ, AltGr+C = এ.",
+        for t in ("Banglish: choose \"Banglish\" above, then type English letters. ami = আমি, bangla = বাংলা, kothay = কথায়. Small o is silent inside a word (kolom = কলম) and ো at the end (bhalo = ভালো); capital O always gives ো. Capitals: T ট, D ড, N ণ, S শ, R ড়. ng = ং, ^ = ঁ, ,, = ্ (hasanta). Space or a click ends the word; Backspace edits it.",
+                  "Shift types the second letter on a key (for example F = া, Shift+F = অ). Right Alt (AltGr) adds independent vowels: AltGr+D = ই, AltGr+S = উ, AltGr+C = এ.",
                   "A kar typed where no consonant comes before it becomes the whole vowel: ি at the start of a word is ই, ে is এ. Shift+F then F gives আ.",
                   "Conjuncts: consonant, then ্ (the G key), then consonant. Reph: Shift+A (র্) before the consonant. Ra-phala: Z. Ya-phala: Shift+Z."):
             l = QLabel(t); l.setWordWrap(True); l.setObjectName("sub"); v2.addWidget(l)
