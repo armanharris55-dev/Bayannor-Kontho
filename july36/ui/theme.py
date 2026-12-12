@@ -6,7 +6,7 @@ BG, DARK, LIGHT, WHITE = QColor("#dfe6d0"), QColor("#123d1e"), QColor("#d9eec3")
 CREAM, RED, MUSTARD, MUTED = QColor("#f3e8cb"), QColor("#b5432a"), QColor("#c99a2e"), QColor("#4a6650")
 SERIF = ["Georgia", "Palatino Linotype", "DejaVu Serif", "serif"]
 MONO = ["Consolas", "Courier New", "DejaVu Sans Mono", "monospace"]
-SANS = ["Nirmala UI", "Segoe UI", "FreeSans", "DejaVu Sans", "sans-serif"]
+SANS = ["Segoe UI", "Nirmala UI", "FreeSans", "DejaVu Sans", "sans-serif"]       # Latin = Segoe UI, Bangla falls back to Nirmala UI
 
 def font(families, px, bold=False, italic=False, spacing=0.0):
     f = QFont(); f.setFamilies(families); f.setPixelSize(int(px)); f.setBold(bold); f.setItalic(italic)
@@ -17,6 +17,14 @@ def hard_box(p, r, fill, off=5, border=DARK):
     """Square box with the vintage hard offset shadow."""
     p.fillRect(r.translated(off, off), DARK); p.fillRect(r, fill)
     p.setPen(QPen(border, 1)); p.drawRect(r.adjusted(0, 0, -1, -1))
+
+def soft_card(p, r, radius=10, fill=WHITE, border=QColor("#d4ddc9"), blur=9, alpha=46):
+    """Modern rounded card with a soft drop shadow (replaces the old hard offset shadow)."""
+    p.setPen(Qt.PenStyle.NoPen)
+    for i in range(blur, 0, -1):
+        c = QColor(14, 40, 22, int(alpha * (1 - i / (blur + 1)) ** 2 * 0.55)); p.setBrush(c)
+        p.drawRoundedRect(QRectF(r).adjusted(-i, -i + 2, i, i + 2), radius + i, radius + i)
+    p.setBrush(fill); p.setPen(QPen(border, 1)); p.drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
 
 def pen(c, w=2): 
     q = QPen(c, w); q.setCapStyle(Qt.PenCapStyle.RoundCap); q.setJoinStyle(Qt.PenJoinStyle.RoundJoin); return q

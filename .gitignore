@@ -1,0 +1,11 @@
+.venv/
+dist/
+build/
+installer/
+models/
+*.spec
+__pycache__/
+*.pyc
+build_log.txt
+july36.ico
+run_update.bat
