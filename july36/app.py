@@ -16,7 +16,7 @@ from .ui.splash import Splash
 from .ui.toolbar import Toolbar
 from .ui.settings_win import SettingsWindow, PermissionDialog
 from .ui.history_win import HistoryWindow
-from .ui.chart_win import LayoutChart
+from .ui.chart_win import LayoutChart, BanglishGuide, BijoyGuide
 from .ui.update_dlg import UpdateDialog
 
 class Bridge(QObject):
@@ -185,9 +185,17 @@ class July36:
 
     # ---------- language ----------
     def set_lang(s, lang):
-        s.cfg["lang"] = lang; s.save(); s.ensure_model(s.cur_key()); s.refresh_note()
+        if lang == "bl": s.cfg["lang"], s.cfg["layout"] = "uni", "banglish"                       # Banglish = Bangla typing with English letters
+        elif lang == "uni":
+            s.cfg["lang"] = "uni"
+            if s.cfg.get("layout") == "banglish": s.cfg["layout"] = "bijoy"
+        else: s.cfg["lang"] = lang
+        s.save(); s.ensure_model(s.cur_key()); s.refresh_note(); s.tb.update()
     def on_hotkey(s, name):
-        if name == "lang": s.set_lang("en" if s.cfg["lang"] == "uni" else "uni"); s.tb.say("Bangla" if s.cfg["lang"] == "uni" else "English", "info", 1200)
+        if name == "lang":
+            if s.cfg["lang"] == "uni": s.set_lang("en")
+            else: s.cfg["lang"] = "uni"; s.save(); s.ensure_model(s.cur_key()); s.refresh_note(); s.tb.update()        # back to the last Bangla layout (Unicode or Banglish)
+            s.tb.say("English" if s.cfg["lang"] == "en" else ("Banglish" if s.cfg.get("layout") == "banglish" else "Unicode Bangla"), "info", 1200)
         elif name == "translate": threading.Thread(target=s._translate_selection, daemon=True).start()
 
     # ---------- voice ----------
@@ -335,7 +343,8 @@ class July36:
             s.b.captured.connect(lambda c: s.settings_win and s.cap_key and (s.settings_win.captured(s.cap_key, c), setattr(s, "cap_key", None)))
         s.settings_win.show(); s.settings_win.raise_(); s.settings_win.activateWindow()
     def open_chart(s):
-        if not getattr(s, "chart", None): s.chart = LayoutChart(s.cfg)
+        want = BanglishGuide if s.cfg.get("layout") == "banglish" else BijoyGuide
+        if not isinstance(getattr(s, "chart", None), want): s.chart = BanglishGuide() if want is BanglishGuide else BijoyGuide(s.cfg)
         s.chart.show(); s.chart.raise_(); s.chart.activateWindow(); s.chart.update()
     def edit_layout(s):
         path = os.path.join(settings.DATA, "layout.json")

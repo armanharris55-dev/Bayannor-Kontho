@@ -10,7 +10,8 @@ from ..i18n import t as tr, digits
 
 IS_WIN = sys.platform == "win32"
 NOFOCUS = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool | Qt.WindowType.WindowDoesNotAcceptFocus
-LANG_ITEMS = [("uni", "Bangla", "Unicode, Bijoy keyboard"), ("en", "English", "Voice and typing")]
+LANG_ITEMS = [("en", "English", "Voice and typing"), ("uni", "Unicode", "Bijoy keyboard"), ("bl", "Banglish", "Type ami, get আমি")]
+def lang_key(cfg): return "en" if cfg.get("lang") == "en" else ("bl" if cfg.get("layout") == "banglish" else "uni")
 M = 10                                                   # transparent margin around every floating box (room for the soft shadow)
 FADED = 0.2                                              # window opacity of the "watermark" state
 
@@ -45,7 +46,7 @@ class Popup(QWidget):
 class LangPopup(Popup):
     chosen = pyqtSignal(str)
     def __init__(s, cur, k):
-        s.k = k; s.row = int(52 * k); super().__init__(int(236 * k), 2 * s.row + int(12 * k)); s.cur = cur; s.hov = -1; s.setMouseTracking(True)
+        s.k = k; s.row = int(52 * k); super().__init__(int(236 * k), len(LANG_ITEMS) * s.row + int(12 * k)); s.cur = cur; s.hov = -1; s.setMouseTracking(True)
     def draw(s, p):
         k, R = s.k, s.row; pad = int(6 * k)
         for i, (key, main, sub) in enumerate(LANG_ITEMS):
@@ -269,7 +270,7 @@ class Toolbar(QWidget):
         cap, main = font(SANS, 10.5 * k), 14 * k
         r = c["lang"]; s._ic(p, "globe", r.x() + 22 * k, r.center().y(), 20, ACCENT_HEX, 1.9)
         p.setPen(MUTED); p.setFont(cap); p.drawText(QRectF(r.x() + 40 * k, r.y() + 8 * k, 90 * k, 15 * k), Qt.AlignmentFlag.AlignVCenter, tr("Language"))
-        p.setPen(INK); p.setFont(font(SANS, main, True)); p.drawText(QRectF(r.x() + 40 * k, r.y() + 24 * k, 90 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, tr("Bangla") if lang == "uni" else tr("English"))
+        p.setPen(INK); p.setFont(font(SANS, main, True)); p.drawText(QRectF(r.x() + 40 * k, r.y() + 24 * k, 90 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, tr({"en": "English", "uni": "Unicode", "bl": "Banglish"}[lang_key(s.cfg)]))
         s._ic(p, "chevron-up" if (s.lp and s.lp.isVisible()) else "chevron-down", r.right() - 17 * k, r.center().y(), 15, MUTED_HEX, 2.4)
         r = c["mode"]; cl = s.cfg.get("mode") == "cloud"; s._ic(p, "sparkles" if cl else "cpu", r.x() + 22 * k, r.center().y(), 20, ACCENT_HEX if cl else MUTED_HEX, 1.9)
         p.setPen(MUTED); p.setFont(cap); p.drawText(QRectF(r.x() + 40 * k, r.y() + 8 * k, 74 * k, 15 * k), Qt.AlignmentFlag.AlignVCenter, tr("Mode"))
@@ -316,7 +317,7 @@ class Toolbar(QWidget):
         s.update()
     def _toggle_lang(s):
         if s.lp and s.lp.isVisible(): s.lp.hide(); s.update(); return
-        s._close_popups(); s.lp = LangPopup(s.cfg["lang"], s.k); s.lp.chosen.connect(s._picked)
+        s._close_popups(); s.lp = LangPopup(lang_key(s.cfg), s.k); s.lp.chosen.connect(s._picked)
         s.lp.place(s, 8, s.cells()["lang"].x()); s.lp.show(); pop_in(s.lp); s.update()
     def _picked(s, key): s.lp.hide(); s.lang_changed.emit(key); s.update()
     def _toggle_tr(s):

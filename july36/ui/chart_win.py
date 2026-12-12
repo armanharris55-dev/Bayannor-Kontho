@@ -1,7 +1,7 @@
 import os
 from PyQt6.QtCore import Qt, QRectF, QRect
 from PyQt6.QtGui import QPainter, QColor, QPen
-from PyQt6.QtWidgets import QWidget
+from PyQt6.QtWidgets import QWidget, QTextBrowser
 from .theme import *
 from ..keyboard.layout import ROWS, effective
 from ..settings import DATA
@@ -43,3 +43,104 @@ class LayoutChart(QWidget):
         p.setPen(INK); p.setFont(font(SANS, 13)); p.drawText(QRectF(18, 48 + 4 * (K + 8) + 4, 960, 70), Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
             "Bijoy order: type ি ে ৈ before the consonant. Conjunct = consonant + ্ (the G key) + consonant. Reph = Shift+A (র্) before the consonant. A kar at the start of a word becomes the whole vowel (ি = ই). "
             "Ctrl and Alt shortcuts are never touched. Want a key somewhere else? Settings, Typing, Edit the key layout file.")
+
+
+# ------------------------------------------------------------------ Banglish guide (what to type for every letter)
+def _t(w):
+    from ..keyboard.phonetic import transliterate
+    return transliterate(w)
+VOWELS = [("a", "আ  ·  া", "aam", "kal"), ("i", "ই  ·  ি", "iccha", "din"), ("ii  /  ee  /  I", "ঈ  ·  ী", "Ishwor", "jiibon"), ("u", "উ  ·  ু", "upay", "mukh"),
+          ("uu  /  U", "ঊ  ·  ূ", "Urmi", "mUl"), ("e", "এ  ·  ে", "ek", "kemon"), ("oi", "ঐ  ·  ৈ", "oi", "koi"), ("ou", "ঔ  ·  ৌ", "ou", "gour"),
+          ("O", "ও  ·  ো", "Ostad", "tOmar"), ("o", "অ  ·  (কিছু না)", "onek", "kolom"), ("rri", "ঋ  ·  ৃ", "rriShi", "krriShi"), ("A", "অ্যা  ·  ্যা", "bAng", "kAT")]
+CONS = [("k", "ক", "kaj"), ("kh", "খ", "khabar"), ("g", "গ", "goru"), ("gh", "ঘ", "ghor"), ("Ng", "ঙ", "biNgo"), ("c", "চ", "cha"), ("ch", "ছ", "chele"), ("j", "জ", "jol"), ("jh", "ঝ", "jhar"),
+        ("NG", "ঞ", "miNGa"), ("T", "ট", "Taka"), ("Th", "ঠ", "Thik"), ("D", "ড", "Dim"), ("Dh", "ঢ", "Dhaka"), ("N", "ণ", "goNesh"), ("t", "ত", "tumi"), ("th", "থ", "kotha"),
+        ("d", "দ", "dim"), ("dh", "ধ", "dhan"), ("n", "ন", "nam"), ("p", "প", "pani"), ("ph / f", "ফ", "phul"), ("b", "ব", "bari"), ("bh / v", "ভ", "bhat"), ("m", "ম", "ma"),
+        ("z", "য", "zaoa"), ("r", "র", "ram"), ("l", "ল", "lal"), ("sh  /  S", "শ", "shobuj"), ("Sh", "ষ", "ShaT"), ("s", "স", "sob"), ("h", "হ", "hat"),
+        ("R", "ড়", "baRi"), ("Rh", "ঢ়", "gaRho"), ("y", "য়", "kothay"), ("w", "ও / ্ব", "swadhin"), ("x", "ক্স", "bax"), ("q", "ক", "qaf")]
+SIGNS = [("ng", "ং", "bangla"), ("^", "ঁ", "ca^d"), ("H", "ঃ", "duHkh"), ("t``", "ৎ", "bidyut``"), (",,", "্ (হসন্ত)", "k,,ta"), (".", "।", "ami.")]
+CONJ = [("kk", "ক্ক"), ("kt", "ক্ত"), ("kkh", "ক্ষ"), ("kSh", "ক্ষ"), ("GG", "জ্ঞ"), ("ngk", "ঙ্ক"), ("ngg", "ঙ্গ"), ("nt", "ন্ত"), ("nd", "ন্দ"), ("ndh", "ন্ধ"), ("nn", "ন্ন"), ("mb", "ম্ব"), ("mp", "ম্প"), ("mm", "ম্ম"),
+        ("st", "স্ত"), ("sth", "স্থ"), ("sk", "স্ক"), ("sp", "স্প"), ("shch", "শ্ছ"), ("tt", "ত্ত"), ("tr", "ত্র"), ("pr", "প্র"), ("kr", "ক্র"), ("gr", "গ্র"), ("bl", "ব্ল"), ("ky", "ক্য"), ("ty", "ত্য"), ("dy", "দ্য"), ("sw", "স্ব"), ("rm", "র্ম"), ("rth", "র্থ"), ("nch", "ঞ্ছ"), ("nj", "ঞ্জ"), ("lp", "ল্প")]
+FIXES = [("বই", "bo_i", "_ is an invisible break: it stops o + i joining into ৈ"), ("কই", "ko_i", "same"), ("দুঃখ (o at the end)", "duHkho_", "a break after o keeps it silent"), ("খ (no ো at the end)", "kho_", "o before a break is silent"),
+         ("ক্ত (joined)", "kt", "consonants typed together join automatically"), ("ক্ + ত (not joined)", "k,,ta", ",, = hasanta, then the next letter follows"), ("তোমার (o = ো in the middle)", "tOmar", "capital O is always ো"), ("ঠিক", "Thik", "capital T = ট, Th = ঠ"),
+         ("ঈশ্বর", "Ishwor", "I = ঈ, sh + w = শ্ব"), ("ড়  ঢ়", "R  Rh", "ড় ঢ় never take a hasanta: poRte = পড়তে")]
+WORDS = ["ami", "tumi", "se", "amra", "tara", "ke", "ki", "keno", "kothay", "kokhon", "kivabe", "ekhane", "okhane", "ache", "nei", "hobe", "korbo", "korechi", "jabo", "ashbo", "dekhbo", "bolbo", "lekha", "poRa", "kaj", "bari", "Taka", "dam", "ghonTa", "din", "raat", "shokal", "dupur", "bikel", "ajke", "kal", "ekTu", "onek", "kom", "beshi", "shuvo", "dhonnobad", "kShoma", "sagotom"]
+EX = ["ami tumake bhalobashi", "amar sonar bangla", "kemon acho?", "ami bhalo achi", "tomar nam ki?", "Aj amar ma-er jonmodin", "kitab poRte bhalo lage", "dhonnobad", "shikkha sobar odhikar", "20 Taka, 3.5 Taka"]
+def banglish_html():
+    css = "body{font-family:'Segoe UI','Nirmala UI',sans-serif;color:#14251a;background:#f6f9f7} h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;color:#0b7a35;margin:18px 0 6px;border-bottom:1px solid #d5ded8} td,th{padding:4px 14px 4px 0;font-size:13px;text-align:left} th{color:#5d6f63;font-weight:600} .b{font-size:17px;font-weight:700} .k{font-family:Consolas,monospace;font-weight:700;background:#e7f4eb;padding:1px 6px} .m{color:#5d6f63;font-size:12px}"
+    h = [f"<style>{css}</style><h1>Banglish: type English letters, Bangla appears</h1><div class='m'>Everything below is produced by the same engine that types for you, so the examples are exact. Small and capital letters are different keys: <b>T</b> = ট but <b>t</b> = ত.</div>"]
+    h.append("<h2>1. Vowels</h2><table><tr><th>Type</th><th>Alone / at word start · after a consonant</th><th>Example</th><th>Example</th></tr>")
+    for k, bn, e1, e2 in VOWELS: h.append(f"<tr><td><span class='k'>{k}</span></td><td class='b'>{bn}</td><td>{e1} → <span class='b'>{_t(e1)}</span></td><td>{e2} → <span class='b'>{_t(e2)}</span></td></tr>")
+    h.append("</table><div class='m'>Small <b>o</b>: silent inside a word (kolom → কলম), ো at the end after one consonant (bhalo → ভালো), অ at the start (onek → অনেক). Capital <b>O</b> always gives ো / ও.</div>")
+    h.append("<h2>2. Consonants</h2><table><tr><th>Type</th><th>Letter</th><th>Example</th><th>Type</th><th>Letter</th><th>Example</th></tr>"); half = (len(CONS) + 1) // 2
+    for i in range(half):
+        row = ""
+        for c in (CONS[i], CONS[i + half] if i + half < len(CONS) else None):
+            row += "<td></td><td></td><td></td>" if c is None else f"<td><span class='k'>{c[0]}</span></td><td class='b'>{c[1]}</td><td>{c[2]} → <span class='b'>{_t(c[2])}</span></td>"
+        h.append(f"<tr>{row}</tr>")
+    h.append("</table>")
+    h.append("<h2>3. Signs and punctuation</h2><table><tr><th>Type</th><th>Result</th><th>Example</th></tr>")
+    for k, bn, e in SIGNS: h.append(f"<tr><td><span class='k'>{k}</span></td><td class='b'>{bn}</td><td>{e} → <span class='b'>{_t(e)}</span></td></tr>")
+    h.append("<tr><td><span class='k'>$</span></td><td class='b'>৳</td><td></td></tr><tr><td><span class='k'>0 1 2 … 9</span></td><td class='b'>০ ১ ২ … ৯</td><td>2026 → <span class='b'>২০২৬</span></td></tr></table>")
+    h.append("<h2>4. Conjuncts (juktakkhor): just type the letters together</h2><table>")
+    cells = [f"<td><span class='k'>{a}</span></td><td class='b'>{_t(a)}</td>" for a, _ in CONJ]
+    for i in range(0, len(cells), 4): h.append("<tr>" + "".join(cells[i:i + 4]) + "</tr>")
+    h.append("</table><div class='m'>To stop two consonants joining, put a silent o between them or press <b>,,</b>: e.g. <span class='k'>k,,ta</span> → ক্তা.</div>")
+    h.append("<h2>5. Whole words</h2><table>")
+    for e in EX: h.append(f"<tr><td><span class='k'>{e}</span></td><td class='b'>{_t(e)}</td></tr>" if " " not in e else f"<tr><td colspan='2'>{e} &nbsp;→&nbsp; <span class='b'>{' '.join(_t(w.rstrip('?,.')) + w[len(w.rstrip('?,.')):].replace('.', '।') for w in e.split())}</span></td></tr>")
+    h.append("</table><h2>6. Fixing a word that came out wrong</h2><table><tr><th>You want</th><th>Type</th><th>Why</th></tr>")
+    for want, typed, why in FIXES: h.append(f"<tr><td class='b'>{want}</td><td><span class='k'>{typed}</span> → <span class='b'>{_t(typed)}</span></td><td class='m'>{why}</td></tr>")
+    h.append("</table><h2>7. Everyday words</h2><table>"); cells = [f"<td><span class='k'>{w}</span></td><td class='b'>{_t(w)}</td>" for w in WORDS]
+    for i in range(0, len(cells), 4): h.append("<tr>" + "".join(cells[i:i + 4]) + "</tr>")
+    h.append("</table><h2>8. Good to know</h2><ul class='m'><li>The letters change while you type (a → আ, then am → আম, ami → আমি). Space, Enter, a mouse click or an arrow key ends the word; <b>Backspace</b> removes the last English letter and the Bangla updates.</li>"
+             "<li>A word typed completely in CAPITALS (or with Caps Lock on) is read as small letters: AMI → আমি. Use mixed case (aTa, Dhaka) when you need ট ড ণ ষ.</li>"
+             "<li>Ctrl, Alt and Windows shortcuts are never touched. English mode (toolbar → Language → English) types normally.</li>"
+             "<li>Office work: it types into Word, Excel, Outlook, PowerPoint, browsers, Notepad and chat apps. Choose a Unicode Bangla font (Nirmala UI, Kalpurush, Noto Sans Bengali, Siyam Rupali). In Excel formulas, passwords and web addresses switch to English first (toolbar → Language → English, or your language hotkey).</li>"
+             "<li>A few very common words are fixed so they come out right: tomar → তোমার, tomake → তোমাকে, bhalobashi → ভালোবাসি, thik → ঠিক, dhonnobad → ধন্যবাদ.</li></ul>")
+    return "".join(h)
+class BanglishGuide(QTextBrowser):
+    def __init__(s):
+        super().__init__(); s.setWindowTitle("July 36 - Banglish guide"); s.setWindowIcon(app_icon()[0]); s.resize(900, 640); s.setHtml(banglish_html())
+    def showEvent(s, e): s.setHtml(banglish_html()); super().showEvent(e)
+
+
+# ------------------------------------------------------------------ Bijoy / Unicode keyboard guide
+KEYNAME = {0x29: "`", 0x2B: "\\"}
+def _kc(sc):
+    for chars, scs in ROWS:
+        if sc in scs: return chars[scs.index(sc)]
+    return "?"
+BJ_SEQ = [("H  F  ⇧Q  V  F", "বাংলা", "ব া ং ল া – ⇧ = Shift"), ("D  J", "কি", "ি is typed BEFORE the consonant (as in Bijoy)"), ("J  ⇧D", "কী", "ী (Shift+D) is typed after"), ("C  J  F", "কো", "ে + ক + া join into ো"),
+          ("J  Z", "ক্র", "Z = ্র (ra-phala)"), ("J  ⇧Z", "ক্য", "Shift+Z = ্য (ya-phala)"), ("J  G  ⇧N", "ক্ষ", "consonant + G (hasanta) + consonant"), ("J  ⇧A  M", "কর্ম", "Shift+A = র্ (reph) is typed before the consonant it sits on"),
+          ("⇧F  F", "আ", "Shift+F = অ, then া joins into আ"), ("AltGr+F", "আ", "independent vowels: AltGr+D = ই, AltGr+S = উ, AltGr+C = এ, AltGr+A = ঋ"), ("D", "ই", "a kar alone at the start of a word becomes the whole vowel"), ("X  J", "ওক", "X = ও"),
+          ("J  ⇧F", "কঅ", "Shift+F = অ"), ("J  ⇧W", "কয়", "Shift+W = য়")]
+OFFICE = ["Works in Word, Excel, PowerPoint, Outlook, browsers, Notepad, WhatsApp, Facebook and every other Windows app. The result is real Unicode, not ANSI Bijoy.",
+          "Pick a Unicode Bangla font: Nirmala UI (comes with Windows), Kalpurush, Noto Sans Bengali, Siyam Rupali. Old fonts such as SutonnyMJ show garbage with Unicode text.",
+          "Excel: typing in a cell works normally. Use English mode for formulas, sheet names and numbers you want to calculate with; Bangla digits (১২৩) are text, not numbers.",
+          "Passwords, web addresses, file names and e-mail addresses: switch to English first (toolbar → Language → English, or the language hotkey).",
+          "Ctrl, Alt and Windows shortcuts (Ctrl+C, Ctrl+S, Alt+Tab, Win+D) are never touched. AltGr is used for the extra vowels.",
+          "Copy and paste between apps keeps the text as it is. To send Bangla to people using old Bijoy ANSI software, convert it with a Unicode-to-ANSI converter first.",
+          "Mistake? Backspace removes one character. After Backspace the app starts a new word, so type the kar again before the consonant."]
+def bijoy_html(lay_name="bijoy", lay=None):
+    css = "body{font-family:'Segoe UI','Nirmala UI',sans-serif;color:#14251a;background:#f6f9f7} h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;color:#0b7a35;margin:18px 0 6px;border-bottom:1px solid #d5ded8} td,th{padding:4px 16px 4px 0;font-size:13px;text-align:left} th{color:#5d6f63;font-weight:600} .b{font-size:18px;font-weight:700} .k{font-family:Consolas,monospace;font-weight:700;background:#e7f4eb;padding:1px 6px} .m{color:#5d6f63;font-size:12px}"
+    names = {"bijoy": "Bijoy 52 (Unicode)", "national": "Bangla national layout (BDS 1738)"}
+    h = [f"<style>{css}</style><h1>{names.get(lay_name, lay_name)} – what every key types</h1><div class='m'>Left to right: the key as printed on your keyboard, plain, with Shift, with Right Alt (AltGr), with AltGr + Shift. Keys that are not listed type normally.</div>"]
+    rows = ["Number row", "Top row (Q W E R T Y …)", "Home row (A S D F G …)", "Bottom row (Z X C V B …)"]
+    for r, (chars, scs) in enumerate(ROWS):
+        h.append(f"<h2>{rows[r]}</h2><table><tr><th>Key</th><th>Plain</th><th>Shift</th><th>AltGr</th><th>AltGr + Shift</th></tr>")
+        for ch, sc in zip(chars, scs):
+            e = lay.get(sc)
+            if not e or not any(e): continue
+            vis = lambda x: "<span class='m'>–</span>" if not x else (f"<span class='b'>{'ZWNJ' if x == chr(0x200c) else 'ZWJ' if x == chr(0x200d) else x}</span>")
+            h.append(f"<tr><td><span class='k'>{ch.upper() if ch.isalpha() else ch}</span></td>" + "".join(f"<td>{vis(x)}</td>" for x in e) + "</tr>")
+        h.append("</table>")
+    if lay_name == "bijoy":
+        h.append("<h2>How to type (Bijoy order)</h2><table><tr><th>Press</th><th>You get</th><th>Note</th></tr>")
+        for a, b, n in BJ_SEQ: h.append(f"<tr><td><span class='k'>{a}</span></td><td class='b'>{b}</td><td class='m'>{n}</td></tr>")
+        h.append("</table><div class='m'>Kar order: ি ে ৈ are typed BEFORE the consonant (visual order, like Bijoy); া ী ু ূ ৃ ো are typed after. If you prefer Unicode order, change it in Settings → Typing → Kar typing order.</div>")
+    h.append("<h2>Using it in the office</h2><ul class='m'>" + "".join(f"<li>{t}</li>" for t in OFFICE) + "</ul>")
+    return "".join(h)
+class BijoyGuide(QTextBrowser):
+    def __init__(s, cfg=None):
+        super().__init__(); s.cfg = cfg or {}; s.setWindowTitle("July 36 - Keyboard guide"); s.setWindowIcon(app_icon()[0]); s.resize(900, 680)
+    def showEvent(s, e):
+        name = s.cfg.get("layout", "bijoy"); s.setHtml(bijoy_html(name, effective(os.path.join(DATA, "layout.json"), name))); super().showEvent(e)

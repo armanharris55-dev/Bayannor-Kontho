@@ -1,9 +1,0 @@
-numpy
-sounddevice
-pyperclip
-PyQt6
-ctranslate2
-tokenizers
-sentencepiece
-huggingface_hub
-pyinstaller

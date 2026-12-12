@@ -123,7 +123,7 @@ class Hook:
         for r, (chars, scs) in enumerate(ROWS):
             if sc in scs: ch = (PH_SHIFT if shift else PH_NORMAL)[r][scs.index(sc)]
         if ch.isalpha() and s._caps(): ch = ch.swapcase()
-        if ch and (ch.isalpha() or ch in ",^") or (ch == "`" and s.pbuf[-1:] in ("t", "`")):
+        if ch and (ch.isalpha() or ch in ",^_") or (ch == "`" and s.pbuf[-1:] in ("t", "`")):
             if len(s.pbuf) > 40: s.pbuf = s.pout = ""
             s.pbuf += ch; s._render(); s.supp.add((vk, sc)); return True
         if vk == 0x08:
