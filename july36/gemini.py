@@ -6,28 +6,60 @@ from .translate import langs
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
 KEY_URL = "https://aistudio.google.com/api-keys"
-MODELS = ["gemini-flash-latest", "gemini-2.5-flash"]          # "-latest" is an alias Google keeps pointing at the current Flash model
+MODELS = ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]          # "-latest" is an alias Google keeps pointing at the current Flash model
 
 class GeminiError(Exception):
     def __init__(s, msg, fatal=False): super().__init__(msg); s.fatal = fatal           # fatal = tell the user (bad key, quota), not just fall back silently
 
 def _name(code): return langs.BY[code][1] if code in langs.BY else code
 
+import os, shutil, subprocess, tempfile
+_use_curl = False
+
+def _curl(url, body, key, timeout):
+    exe = shutil.which("curl")
+    if not exe: raise OSError("curl not found")
+    fd, path = tempfile.mkstemp(suffix=".json")
+    try:
+        with os.fdopen(fd, "wb") as f: f.write(body)
+        cfg = 'header = "Content-Type: application/json"\nheader = "x-goog-api-key: %s"\n' % "".join(c for c in key if c.isalnum() or c in "._-")
+        r = subprocess.run([exe, "-sS", "--connect-timeout", "10", "--max-time", str(timeout), "--data-binary", "@" + path,
+                            "-w", "\n%{http_code}", "-K", "-", url], input=cfg.encode("utf-8"), capture_output=True,
+                           timeout=timeout + 5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if r.returncode: raise OSError(r.stderr.decode("utf-8", "replace").strip()[:100])
+        out, code = r.stdout.rsplit(b"\n", 1)
+        return int(code), out
+    finally: os.remove(path)
+
+def _post(url, body, key, timeout):
+    global _use_curl
+    first = None
+    if not _use_curl:
+        req = urllib.request.Request(url, data=body, method="POST", headers={"Content-Type": "application/json", "x-goog-api-key": key})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r: return 200, r.read()
+        except urllib.error.HTTPError as e: return e.code, e.read()
+        except (urllib.error.URLError, OSError) as e: first = str(getattr(e, "reason", e))[:100]
+    try: res = _curl(url, body, key, timeout)
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        _use_curl = False
+        raise GeminiError("No connection to Gemini: " + (first or str(e)[:100]))
+    _use_curl = True
+    return res
+
 def _call(key, model, parts, timeout=30):
     if not key: raise GeminiError("No Gemini API key", True)
     body = json.dumps({"contents": [{"parts": parts}], "generationConfig": {"temperature": 0.0}}).encode("utf-8"); last = None
     for m in dict.fromkeys([model] + MODELS if model else MODELS):
-        req = urllib.request.Request(URL.format(m), data=body, method="POST", headers={"Content-Type": "application/json", "x-goog-api-key": key})
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as r: d = json.loads(r.read().decode("utf-8"))
-        except urllib.error.HTTPError as e:
-            try: msg = json.loads(e.read().decode("utf-8")).get("error", {}).get("message", "")
+        code, raw = _post(URL.format(m), body, key, timeout)
+        if code != 200:
+            try: msg = json.loads(raw.decode("utf-8")).get("error", {}).get("message", "")
             except Exception: msg = ""
-            if e.code == 404: last = GeminiError("Model not found: " + m); continue
-            if e.code in (400, 401, 403) and ("API key" in msg or e.code in (401, 403)): raise GeminiError("The Gemini API key is not valid. Check it in Settings, Gemini AI.", True)
-            if e.code == 429: raise GeminiError("The free Gemini limit is used up for now. Try again in a minute, or later today.", True)
-            raise GeminiError(f"Gemini error {e.code}: {msg[:120]}")
-        except (urllib.error.URLError, OSError, TimeoutError): raise GeminiError("No internet connection to Gemini")
+            if code in (404, 500, 503): last = GeminiError(f"Gemini is busy or unavailable ({code}). Try again in a minute."); continue
+            if code in (400, 401, 403) and ("API key" in msg or code in (401, 403)): raise GeminiError("The Gemini API key is not valid. Check it in Settings, Gemini AI.", True)
+            if code == 429: raise GeminiError("The free Gemini limit is used up for now. Try again in a minute, or later today.", True)
+            raise GeminiError(f"Gemini error {code}: {msg[:120]}")
+        d = json.loads(raw.decode("utf-8"))
         try: return "".join(p.get("text", "") for p in d["candidates"][0]["content"]["parts"]).strip()
         except (KeyError, IndexError): return ""                                          # blocked or empty answer
     raise last or GeminiError("Gemini is not reachable")
