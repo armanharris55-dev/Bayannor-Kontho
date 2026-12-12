@@ -80,6 +80,9 @@ class Hook:
         s.ks = "idle"; s.ws = "unk" if unk else "start"; s.lc = ""
     def _type(s, ch):
         """Type one Bangla character. Visual order: ি ে ৈ typed first are placed after the consonant (cluster)."""
+        if ch in KAR_VOWEL and s.lc == "্" and s.ks == "idle":
+            # Hasanta (G key) then a kar key = the whole independent vowel, the way Bijoy users type it: ্+ি -> ই, ্+ী -> ঈ, ্+ু -> উ, ্+ে -> এ ...
+            s._bs(); s._out(KAR_VOWEL[ch]); return
         if s.visual:
             st = s.ks
             if st == "wait":

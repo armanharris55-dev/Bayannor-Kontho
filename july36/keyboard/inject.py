@@ -79,20 +79,20 @@ def _clip():
     import pyperclip; return pyperclip
 
 def paste(text, restore=True):
-    """Put text at the cursor via the clipboard (fast, handles any script), then restore the user's clipboard."""
+    """Put text at the cursor via the clipboard (fast, handles any script). The user's clipboard is restored in the BACKGROUND,
+    so the caller (and the "Done" message) is not held up for half a second."""
+    import threading
     pc = _clip(); old = None
     try: old = pc.paste()
     except Exception: pass
-    pc.copy(text); time.sleep(0.05)
-    try:
-        ctrl_v(); time.sleep(0.15)
-    except Blocked:
-        raise
-    finally:
-        if restore and old is not None:
-            time.sleep(0.45)
+    pc.copy(text); time.sleep(0.03)
+    ctrl_v()
+    if restore and old is not None:
+        def back():
+            time.sleep(0.5)
             try: pc.copy(old)
             except Exception: pass
+        threading.Thread(target=back, daemon=True).start()
 
 def copy_selection(timeout=0.7):
     """Copy the selected text of the focused app. Returns (text, old_clipboard)."""

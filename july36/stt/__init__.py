@@ -84,6 +84,8 @@ class Engine:
             except Exception:
                 if not s.gpu: raise
                 s.gpu = False; m = WhisperModel(p, device="cpu", compute_type="int8", cpu_threads=th)
+            try: list(m.transcribe(np.zeros(16000, dtype="float32"), language="bn" if key == "bn" else "en", beam_size=1, without_timestamps=True, vad_filter=False)[0])    # warm-up: the first real sentence is not slower than the rest
+            except Exception: pass
             s.models[key] = m; return m
 
     def _devanagari_ids(s, m):
@@ -109,7 +111,7 @@ class Engine:
         audio = trim_silence((audio / peak * 0.9).astype("float32")); dur = len(audio) / 16000
         m = s.load(model_key(lang, s.cfg))
         sup = [-1] + (s._devanagari_ids(m) if lang == "bn" else [])
-        segs, _ = m.transcribe(audio, language=lang, task="transcribe", beam_size=5 if s.gpu else 3, suppress_tokens=sup,
+        segs, _ = m.transcribe(audio, language=lang, task="transcribe", beam_size=2 if s.gpu else 1, suppress_tokens=sup,
                                temperature=[0.0, 0.2, 0.4], compression_ratio_threshold=2.0, log_prob_threshold=-1.0,
                                no_speech_threshold=0.6, vad_filter=False, without_timestamps=True, condition_on_previous_text=False, repetition_penalty=1.1,
                                no_repeat_ngram_size=4, max_new_tokens=int(min(220, max(30, dur * 12))))

@@ -55,7 +55,9 @@ class July36:
     # ---------- start / stop ----------
     def start(s):
         s.hook.start(); first = s.cfg.get("first_run", True)
-        if s.cfg.get("splash", True): s.splash = Splash(first_run=first); s.splash.skipped.connect(s.on_ready)
+        if s.gemini_on(): from . import gemini; gemini.warm(s.cfg["gemini_key"])           # open the Gemini connection now: the first sentence is already fast
+        s._need_update = False
+        if s.cfg.get("splash", True): s.splash = Splash(first_run=first); s.splash.skipped.connect(lambda: None if s._need_update else s.on_ready())      # Esc skips the start-up screen, never a required update
         s._upd, s._upd_evt = None, threading.Event()
         if s.cfg.get("auto_update", True): threading.Thread(target=s._boot_check, daemon=True).start()      # ask GitHub right away, while the start-up screen is showing
         else: s._upd_evt.set()
@@ -67,17 +69,21 @@ class July36:
     def _boot_update(s):
         """Runs in the start-up thread. A new version found at start is downloaded while the start-up screen is showing, then installed
         (the app restarts by itself). Esc on the start-up screen, no internet or any error: the app simply starts as normal."""
-        s.b.progress.emit(80, "Checking for updates…"); s._upd_evt.wait(5); u = s._upd
-        if not u or u.version == s.cfg.get("skip_version"): return
-        if not (s.splash and s.cfg.get("auto_install", True)): s.b.upd_found.emit(u); return          # no start-up screen to show progress on: ask instead
-        try:
-            def prog(d, t): s.b.progress.emit(int(d * 100 / t) if t else 50, f"Downloading update {u.version}… {d >> 20} / {t >> 20} MB" if t else f"Downloading update {u.version}…")
-            path = updater.download(u, prog, lambda: s.ready); s.b.progress.emit(100, "Installing the update…"); time.sleep(0.4); s.b.upd_install.emit(path); return True
-        except updater.Cancelled: s.b.upd_found.emit(u)                                              # user pressed Esc: offer it later
-        except Exception as e: log("start-up update failed: " + str(e)[:200])
+        s.b.progress.emit(80, "Checking for updates…"); s._upd_evt.wait(8); u = s._upd
+        if not u: return                                                                              # no new version (or no internet): start normally
+        s._need_update = True                                                                         # REQUIRED update: the old version does not start until this one is installed
+        if not s.splash: s.b.upd_found.emit(u); return True
+        for attempt in range(3):
+            try:
+                def prog(d, t): s.b.progress.emit(int(d * 100 / t) if t else 50, f"Updating to {u.version}… {d >> 20} / {t >> 20} MB" if t else f"Updating to {u.version}…")
+                path = updater.download(u, prog, lambda: False); s.b.progress.emit(100, "Installing the update…"); time.sleep(0.4); s.b.upd_install.emit(path); return True
+            except Exception as e: log(f"start-up update failed ({attempt + 1}/3): " + str(e)[:200]); time.sleep(1.5)
+        s.b.upd_found.emit(u); return True                                                             # could not download: the update window stays (Try again), the app does not start
     def boot_install(s, path):
         try: s.install_update(path)
-        except Exception as e: log("start-up install failed: " + str(e)[:200]); s.on_ready()
+        except Exception as e:
+            log("start-up install failed: " + str(e)[:200])
+            if getattr(s, "_upd", None): s.show_update(s._upd)                                      # installer could not start: ask again, still required
     def _warmup(s, min_seconds):
         """Short start-up only. The big voice model is NOT waited for. The first launch shows a longer welcome animation."""
         t0 = time.time()
@@ -89,6 +95,7 @@ class July36:
         try:
             if s._boot_update(): return                       # installing an update: the app is about to restart
         except Exception: log(traceback.format_exc())
+        threading.Thread(target=s.translator.off.preload, daemon=True).start()            # offline translation model: loaded in the background, ready before the first use
         s.b.progress.emit(92, "Almost ready…")
         left = min_seconds - (time.time() - t0)
         if left > 0: time.sleep(left)
@@ -104,7 +111,10 @@ class July36:
         if s.cfg.get("auto_update", True):                                                          # the start-up check already ran; keep checking while the app stays open all day
             s._upd_timer = QTimer(); s._upd_timer.timeout.connect(lambda: s.cfg.get("auto_update", True) and s.check_updates()); s._upd_timer.start(updater.CHECK_EVERY * 1000)
         if s.cfg.get("first_run", True):
-            s.cfg["first_run"] = False; s.save(); s.perm = PermissionDialog(s); s.perm.show()
+            s.cfg["first_run"] = False; s.cfg["autostart"] = True
+            try: settings.set_autostart(True)                                                         # start with Windows: ON by default (can be turned off in Settings)
+            except Exception: log(traceback.format_exc())
+            s.save(); s.perm = PermissionDialog(s); s.perm.show()
     def _on_screen(s, p): return any(sc.geometry().contains(QPoint(p[0] + 40, p[1] + 20)) for sc in QGuiApplication.screens())
     def reset_pos(s): s.cfg["pos"] = None; s.tb.move(s.tb.default_pos()); s.save()
     def save(s):
@@ -216,6 +226,21 @@ class July36:
         threading.Thread(target=s._process, args=(audio,), daemon=True).start()
     def _process(s, audio):
         try:
+            if s.cfg.get("tr_voice") and s.gemini_on():                       # FAST PATH: Gemini listens and translates in ONE request
+                t0 = time.time()
+                try:
+                    from . import gemini
+                    s.b.msg.emit("Translating…", "proc", 0)
+                    out = gemini.transcribe_translate(audio, s.cfg["tr_from"], s.cfg["tr_to"], s.cfg["gemini_key"], s.cfg.get("gemini_model", ""))
+                    log(f"voice+translate via gemini {len(audio) / 16000:.1f}s audio -> {time.time() - t0:.1f}s: {out!r}")
+                    if out is None: s.b.msg.emit("No sound from the microphone. See Settings, Microphone, Test.", "err", 6000); return
+                    if not out: s.b.msg.emit("Didn't catch that", "info", 1800); return
+                    out = clean(out, s.cfg["tr_to"], False, gemini=True); s._insert(out)
+                    history.add("voice+translate", out, "", s.cfg["tr_from"], s.cfg["tr_to"]); return
+                except inject.Blocked: raise
+                except Exception as e:
+                    log("gemini one-step voice translate failed: " + repr(e)[:200])
+                    if getattr(e, "fatal", False): s.b.msg.emit(str(e), "err", 6000)               # then the normal two-step path below (Gemini or offline)
             s._via = "offline"; lang = s.asr_lang(); t0 = time.time(); text = s._asr(audio, lang)
             log(f"{lang} {len(audio) / 16000:.1f}s audio -> {time.time() - t0:.1f}s: {text!r}")
             if text is None: s.b.msg.emit("No sound from the microphone. See Settings, Microphone, Test.", "err", 6000); return
@@ -237,6 +262,7 @@ class July36:
         s.cfg["mode"] = mode; s.save(); s.tb.update()
         if mode == "offline": s.ensure_model(s.cur_key())                               # make sure the local voice model is (being) loaded
         elif not s.cfg.get("gemini_key"): s.tb.say("Cloud mode needs a Gemini key. Settings, Gemini AI.", "err", 6000); return
+        else: from . import gemini; gemini.warm(s.cfg["gemini_key"])
         s.tb.say("Cloud mode (Gemini)" if mode == "cloud" else "Offline mode", "info", 1600)
         if s.settings_win: s.settings_win.sync_mode()
     def _asr(s, audio, lang):
@@ -282,7 +308,7 @@ class July36:
         def run():
             try:
                 u = updater.check(); s.cfg["last_update_check"] = time.time(); settings.save(s.cfg)
-                if u and (manual or u.version != s.cfg.get("skip_version")): s.b.upd_found.emit(u)
+                if u: s.b.upd_found.emit(u)
                 elif manual: s.b.upd_msg.emit(f"You already have the latest version ({updater.VERSION}).")
             except updater.UpdateError as e:
                 log("update check: " + str(e))
@@ -292,7 +318,9 @@ class July36:
         threading.Thread(target=run, daemon=True).start()
     def show_update(s, u):
         if s.upd_win: s.upd_win.raise_(); return
-        s.upd_win = UpdateDialog(s, u); s.upd_win.show(); s.upd_win.raise_(); s.upd_win.activateWindow()
+        s._need_update = True; s.tb.hide()                                                            # an old version must not be used while a new one is waiting
+        if s.splash: sp, s.splash = s.splash, None; sp.finish()
+        s.upd_win = UpdateDialog(s, u, required=True); s.upd_win.show(); s.upd_win.raise_(); s.upd_win.activateWindow()
     def install_update(s, path):
         """Called by the update window once the installer is downloaded and verified: start it, then close July 36."""
         updater.install_and_restart(path); log("update installer started: " + path); s.quit()

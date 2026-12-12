@@ -60,13 +60,18 @@ class Offline:
             except Exception: gpu = False
             s.t = ctranslate2.Translator(p, device="cuda" if gpu else "cpu", compute_type="float16" if gpu else "int8", inter_threads=1, intra_threads=min(8, os.cpu_count() or 4))
             s.sp = sentencepiece.SentencePieceProcessor(); s.sp.load(os.path.join(p, "sentencepiece.bpe.model"))
+    def preload(s):
+        """Load the offline translation model in the background at start-up, so the first translation is instant. Also primes it with a tiny sentence."""
+        try:
+            if nllb_path(): s._load(); s.run("Hello", "en", "bn")
+        except Exception: log(traceback.format_exc())
     def run(s, text, src, tgt):
         s._load()
         if src == "auto": src = detect(text)
         a, b = langs.BY[src][4], langs.BY[tgt][4]; out = []
         for ch in _chunks(text, 400):
             toks = [a] + s.sp.encode(ch, out_type=str) + ["</s>"]
-            r = s.t.translate_batch([toks], target_prefix=[[b]], beam_size=2, max_decoding_length=400)
+            r = s.t.translate_batch([toks], target_prefix=[[b]], beam_size=1, max_decoding_length=400)
             out.append(s.sp.decode(r[0].hypotheses[0][1:]))
         return " ".join(out).strip()
 

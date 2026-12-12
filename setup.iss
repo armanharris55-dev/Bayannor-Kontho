@@ -1,5 +1,5 @@
 ﻿#define MyAppName "July 36"
-#define MyAppVersion "2.1"
+#define MyAppVersion "2.2"
 #define MyPublisher "Possify 360"
 #define MyWeb "https://possify360.com"
 #define MyFB "https://facebook.com/YOUR_PAGE"

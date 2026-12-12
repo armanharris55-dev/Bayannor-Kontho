@@ -21,7 +21,7 @@ DEFAULTS = {
     "mic": "",                     # input device name ("" = Windows default)
     "model_en": "small",           # small | medium (English / other-language speech)
     "device": "auto",              # auto | cpu | cuda
-    "autostart": False, "first_run": True, "splash": True,
+    "autostart": True, "first_run": True, "splash": True,
     "pos": None, "collapsed": False, "ui_scale": 90,
     "autohide": True, "hide_after": 4, "collapse_after": 6,   # toolbar: fade to a watermark after N s idle, collapse to the logo N s later (0 = never)
     "mode": "",                    # "cloud" = Gemini API, "offline" = everything on this computer (no internet used); "" = decide on first start
@@ -39,7 +39,8 @@ def load():
     try:
         with open(CFG, encoding="utf-8") as f: c.update(json.load(f))
     except Exception: pass
-    if c.get("mode") not in ("cloud", "offline"): c["mode"] = "cloud" if c.get("gemini_key") else "offline"      # old configs: a saved key means cloud
+    if c.get("mode") not in ("cloud", "offline"): c["mode"] = "offline"                          # first start: Offline mode; the user switches to Cloud when they want
+    c["auto_update"] = c["auto_install"] = True                                                    # updates are required: always checked, always installed
     return c
 
 def save(c):

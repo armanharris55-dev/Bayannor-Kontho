@@ -110,7 +110,7 @@ class SettingsWindow(QWidget):
         s.lg.activated.connect(lambda: s.app.set_lang(s.lg.currentData())); v.addWidget(row("Typing and voice language", s.lg))
         s.ul = QComboBox(); s.ul.setProperty("nolocalize", True); s.ul.addItem("English", "en"); s.ul.addItem("বাংলা", "bn"); s.ul.setCurrentIndex(s.ul.findData(s.cfg.get("ui_lang") or i18n.lang))
         s.ul.activated.connect(lambda: s.app.set_ui_lang(s.ul.currentData())); v.addWidget(row("App language", s.ul))
-        s.au = QCheckBox(f"Start {BRAND} when Windows starts"); s.au.setChecked(s.cfg.get("autostart", False)); s.au.toggled.connect(s._auto); v.addWidget(s.au)
+        s.au = QCheckBox(f"Start {BRAND} when Windows starts"); s.au.setChecked(s.cfg.get("autostart", True)); s.au.toggled.connect(s._auto); v.addWidget(s.au)
         s.ap = QCheckBox("Add punctuation and capital letters automatically"); s.ap.setChecked(s.cfg.get("auto_punct", True)); s.ap.toggled.connect(lambda x: s._set("auto_punct", x)); v.addWidget(s.ap)
         s.sn = QCheckBox("Play a soft sound when recording starts and ends"); s.sn.setChecked(s.cfg.get("sounds", True)); s.sn.toggled.connect(lambda x: s._set("sounds", x)); v.addWidget(s.sn)
         s.sp = QCheckBox("Show the start-up screen"); s.sp.setChecked(s.cfg.get("splash", True)); s.sp.toggled.connect(lambda x: s._set("splash", x)); v.addWidget(s.sp)
@@ -124,8 +124,7 @@ class SettingsWindow(QWidget):
         n = QLabel("A faded toolbar is see-through, like a watermark, and ignores clicks. Double-click it to bring it back. When it is collapsed, click the logo to open it."); n.setWordWrap(True); n.setObjectName("sub"); v2.addWidget(n)
         rp = btn("Reset toolbar position", "rotate-ccw"); rp.clicked.connect(lambda: s.app.reset_pos()); v2.addWidget(rp, 0, Qt.AlignmentFlag.AlignLeft)
         c3, v3 = card("Updates", f"You have version {VERSION}. {BRAND} looks for a new version on GitHub every time it starts (and every 6 hours while it runs).", "refresh-cw")
-        s.ua = QCheckBox("Check for updates automatically"); s.ua.setChecked(s.cfg.get("auto_update", True)); s.ua.toggled.connect(lambda x: s._set("auto_update", x)); v3.addWidget(s.ua)
-        s.ai = QCheckBox("Install a new version at start-up by itself (while the start-up screen is showing)"); s.ai.setChecked(s.cfg.get("auto_install", True)); s.ai.toggled.connect(lambda x: s._set("auto_install", x)); v3.addWidget(s.ai)
+        un = QLabel("Updates are required: when a new version exists and the internet works, it is installed first and the old version does not start."); un.setWordWrap(True); un.setObjectName("sub"); v3.addWidget(un)
         ub = btn("Check for updates now", "refresh-cw"); ub.clicked.connect(lambda: s.app.check_updates(True)); v3.addWidget(ub, 0, Qt.AlignmentFlag.AlignLeft)
         return page("General", "The basics.", c, c2, c3)
     def _hotkeys(s):
@@ -174,12 +173,32 @@ class SettingsWindow(QWidget):
         c2, v2 = card("How to get the free key", icon="info")
         for t in ("1.  Click Get free key. Google AI Studio opens in your browser.", "2.  Sign in with a Google account and click Create API key.", "3.  Copy the key, paste it above, then click Test the key."):
             l = QLabel(t); l.setObjectName("sub"); v2.addWidget(l)
+        cv = s._help_video()
         c3, v3 = card("Good to know", icon="shield-check")
         for t in ("The free key has daily limits. When it runs out, July 36 switches back to the offline model by itself.",
                   "With Gemini on, your voice recording or text is sent to Google to be processed. On the free tier Google may use it to improve its products, so do not use it for private material. Turn Gemini off to stay fully offline.",
                   "The key stays on this computer in your settings file. Every person should use their own free key."):
             l = QLabel(t); l.setWordWrap(True); l.setObjectName("sub"); v3.addWidget(l)
-        return page("Gemini AI", "Choose Cloud or Offline mode.", cm, c, c2, c3)
+        return page("Gemini AI", "Choose Cloud or Offline mode.", *([cm, c, c2] + ([cv] if cv else []) + [c3]))
+    def _help_video(s):
+        """Card with the how-to-get-the-key video, shown INSIDE the app (YouTube link in assets/help.json -> "gemini_video"). Empty link = no card."""
+        import re
+        try:
+            with open(asset("help.json"), encoding="utf-8") as f: url = (json.load(f).get("gemini_video") or "").strip()
+        except Exception: url = ""
+        if not url: return None
+        m = re.search(r"(?:youtu\.be/|v=|/embed/|/shorts/|/live/)([A-Za-z0-9_-]{11})", url); vid = m.group(1) if m else None
+        c, v = card("Video: how to get the free key", "Watch it here, step by step.", "audio-lines")
+        holder = QVBoxLayout(); v.addLayout(holder)
+        play = btn("▶   Play the video", None, "primary", "#ffffff"); play.setMinimumHeight(54); holder.addWidget(play)
+        def go():
+            if not vid: QDesktopServices.openUrl(QUrl(url)); return
+            try: from PyQt6.QtWebEngineWidgets import QWebEngineView
+            except Exception: QDesktopServices.openUrl(QUrl(url)); return             # no embedded browser in this build: open the video in the normal browser
+            play.hide(); w = QWebEngineView(); w.setMinimumHeight(330); w.setMaximumHeight(380)
+            w.setHtml(f'<html><body style="margin:0;background:#000"><iframe width="100%" height="100%" style="border:0;position:absolute;inset:0" src="https://www.youtube.com/embed/{vid}?rel=0&modestbranding=1&autoplay=1" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></body></html>', QUrl("https://www.youtube.com/"))
+            holder.addWidget(w); s._vid = w
+        play.clicked.connect(go); return c
     def sync_mode(s):
         if hasattr(s, "md"): s.md.setCurrentIndex(s.md.findData(s.cfg.get("mode", "offline")))
     def _gtest(s):
