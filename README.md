@@ -1,4 +1,4 @@
-# July 36 (জুলাই 36) — offline voice typing + Unicode Bangla keyboard (Windows)
+# July 36 — offline voice typing + Unicode Bangla keyboard (Windows)
 
 Pick **Unicode (বাংলা)** or **English** once. Then speak (hold **Alt**) or type; the text appears at the cursor in any app.
 A **Translate** button next to the language cell translates your voice, or any text you select.
@@ -9,7 +9,7 @@ A **Translate** button next to the language cell translates your voice, or any t
 2. Quick test without building an installer: after RUN_ME.bat has created `.venv`, double-click **run_app.bat**.
 3. Optional (works offline from first launch): `.venv\Scripts\python.exe fetch_models.py` before building; the models in `.\models` are copied into the installer.
    Otherwise the Bangla model (~1.5 GB) downloads on first launch, with progress on the splash screen.
-4. `assets\splash.jpg` is the start-up picture: replace it with your own artwork of the same layout (see "Look & feel").
+4. `assets\background.jpg` is the splash background: replace it with your own picture (same file name).
 
 ## Installer size
 * `RUN_ME.bat` builds a **lean** installer: the heavy `av` (28 MB) and `onnxruntime` (16 MB) packages are left out (a stub + a small silence-trimmer replace them), unused Qt files are deleted. Expected size: roughly **40-50 MB** (measured floor for Python + Qt + CTranslate2 + NumPy is ~40 MB, so a single <20 MB installer is not possible with this stack).
@@ -21,17 +21,10 @@ July36 opens in a couple of seconds with a small centred splash. The voice model
 Until it finishes you can already **type Unicode Bangla** and **translate selected text**; voice starts working the moment the download completes. In Settings you choose which models to download.
 
 ## Name, logo, About links
-* Display name: **জুলাই 36** (in the app) / **July 36** (installer, shortcuts). Technical name: `July36` (exe, folders, `July36-Windows-Setup-x64.exe`). To rename again: `july36/__init__.py` (APP_NAME / BRAND) + the installer scripts.
+* Display name: **July 36**. Technical name: `July36` (exe, folders, `July36-Windows-Setup-x64.exe`). To rename again: `july36/__init__.py` (APP_NAME / BRAND) + the installer scripts.
 * Logo: `assets\logo.png` (green badge, red disc, "36", paint drips; made by `python tools\make_logo.py`). Replace it with your own artwork any time.
 * About page content and links (website, Instagram, Facebook, custom website order, developer portfolio) live in `assets\about.json`.
 * Auto-update: push a git tag such as `v1.1`; GitHub Actions builds and attaches `July36-Windows-Setup-x64.exe` to the release; the app offers the update.
-
-## Look & feel (v1.3)
-* Start-up window = your illustration `assets/splash.jpg` (live progress bar and version are drawn on top). To change it, replace the file with a picture of the same layout.
-* Modern capsule toolbar with soft shadow, line icons (no emoji), touch ripples. The mic cell is compact (just the key) and widens only while recording.
-* **Right-click the toolbar**: Hide now / Auto-hide after 3, 4, 5 or 10 s / History / Settings / Quit. Auto-hide fades it to a see-through watermark (single clicks are ignored); after ~6 more seconds it shrinks to the logo tab; **double-click** brings it back. The arrow at the right end hides it to the logo tab manually; click the logo tab to expand.
-* Settings has an **Interface language** (English / বাংলা). Labels are English only by default.
-* Settings buttons and About use proper line icons.
 
 ## Branding (your logo, About page)
 * **Logo:** put your logo at `assets\logo.png` (square, transparent PNG, at least 256x256) BEFORE building. It is shown in the toolbar (hover = arrow to hide the toolbar), in Settings, in About, as the tray icon and as the app icon. Without it a default mark is used.

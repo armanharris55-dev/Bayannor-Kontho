@@ -22,7 +22,11 @@ DEFAULTS = {
     "model_en": "small",           # small | medium (English / other-language speech)
     "device": "auto",              # auto | cpu | cuda
     "autostart": False, "first_run": True, "splash": True,
-    "pos": None, "collapsed": False, "ui_scale": 78,
+    "pos": None, "collapsed": False, "ui_scale": 90,
+    "autohide": True, "hide_after": 4, "collapse_after": 6,   # toolbar: fade to a watermark after N s idle, collapse to the logo N s later (0 = never)
+    "gemini_key": "", "gemini_voice": True, "gemini_translate": True, "gemini_model": "",   # optional free Gemini API key (Google AI Studio)
+    "ui_lang": "", "sounds": True,   # app language: "" = ask / follow Windows, "en", "bn"; soft sounds when recording starts and ends
+    "layout": "bijoy",             # bijoy | national
     "tr_from": "bn", "tr_to": "en", "tr_voice": False, "tr_online": True,
     "auto_update": True, "skip_version": "", "last_update_check": 0,
     "auto_punct": True, "auto_download": True, "prefer_headset": True, "kar_order": "visual",

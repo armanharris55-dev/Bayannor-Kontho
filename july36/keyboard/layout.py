@@ -1,6 +1,41 @@
-"""Bangla (Bangladesh) National Standard layout, BDS 1738 (BCC / BSTI).
-Generated from the X11 xkb "bd" layout (author: Jamil Ahmed). Keys are PHYSICAL keys (Windows scan codes).
-Each entry: (normal, shift, AltGr, AltGr+Shift). Empty string = leave the key alone (ASCII punctuation passes through)."""
+"""Unicode Bangla keyboard layouts. Default: BIJOY (the classic Bijoy key positions). Also available: the Bangla national layout (BDS 1738).
+Keys are PHYSICAL keys (Windows scan codes). Each entry: (normal, shift, AltGr, AltGr+Shift). Empty string = leave the key alone
+(ASCII punctuation passes through). An entry may hold several characters (e.g. the reph key types র + ্)."""
+BIJOY = {
+    0x29: ('ঁ', '', '', ''),                                   # `
+    0x02: ('১', '', '', ''), 0x03: ('২', '', '', ''), 0x04: ('৩', '', '', ''), 0x05: ('৪', '৳', '৳', ''), 0x06: ('৫', '', '', ''),
+    0x07: ('৬', '', '', ''), 0x08: ('৭', '', '', ''), 0x09: ('৮', '', '', ''), 0x0A: ('৯', '', '', ''), 0x0B: ('০', '', '', ''),
+    0x0C: ('', '', '\u200c', ''), 0x0D: ('', '', '\u200d', ''),    # AltGr + - = ZWNJ, AltGr + = = ZWJ
+    0x10: ('ঙ', 'ং', '', ''),      # Q
+    0x11: ('য', 'য়', '', ''),      # W
+    0x12: ('ড', 'ঢ', '', ''),      # E
+    0x13: ('প', 'ফ', '', ''),      # R
+    0x14: ('ট', 'ঠ', '', ''),      # T
+    0x15: ('চ', 'ছ', '', ''),      # Y
+    0x16: ('জ', 'ঝ', '', ''),      # U
+    0x17: ('হ', 'ঞ', '', ''),      # I
+    0x18: ('গ', 'ঘ', '', ''),      # O
+    0x19: ('ড়', 'ঢ়', '', ''),      # P
+    0x2B: ('ৎ', 'ঃ', '', ''),      # \
+    0x1E: ('ৃ', 'র্', 'ঋ', 'ৠ'),    # A   (Shift = reph)
+    0x1F: ('ু', 'ূ', 'উ', 'ঊ'),     # S
+    0x20: ('ি', 'ী', 'ই', 'ঈ'),     # D
+    0x21: ('া', 'অ', 'আ', ''),      # F
+    0x22: ('্', '।', '', ''),       # G   (hasanta / danda)
+    0x23: ('ব', 'ভ', '', ''),      # H
+    0x24: ('ক', 'খ', '', ''),      # J
+    0x25: ('ত', 'থ', 'ৎ', ''),      # K
+    0x26: ('দ', 'ধ', '', ''),      # L
+    0x2C: ('্র', '্য', '', ''),     # Z   (ra-phala / ya-phala)
+    0x2D: ('ও', 'ৌ', '', 'ঔ'),      # X
+    0x2E: ('ে', 'ৈ', 'এ', 'ঐ'),     # C
+    0x2F: ('র', 'ল', '', ''),      # V
+    0x30: ('ন', 'ণ', '', ''),      # B
+    0x31: ('স', 'ষ', '', ''),      # N
+    0x32: ('ম', 'শ', '', ''),      # M
+    0x34: ('', '', '়', ''),        # AltGr + . = nukta
+}
+
 NATIONAL = {
     0x02: ('১', '', '৴', ''),  # AE01
     0x03: ('২', '', '৵', ''),  # AE02
@@ -42,7 +77,7 @@ NATIONAL = {
     0x32: ('ম', 'শ', '', ''),  # AB07
     0x34: ('', '', '়', ''),  # AB09
 }
-LAYOUTS = {"national": NATIONAL}
+LAYOUTS = {"bijoy": BIJOY, "national": NATIONAL}
 
 
 # Physical rows: (US key labels, scan codes). Used by the chart and by the user override file.
@@ -50,11 +85,11 @@ ROWS = [("`1234567890-=", [0x29] + list(range(0x02, 0x0E))), ("qwertyuiop[]\\", 
         ("asdfghjkl;'", list(range(0x1E, 0x29))), ("zxcvbnm,./", list(range(0x2C, 0x36)))]
 SC_BY_CHAR = {ch: sc for chars, scs in ROWS for ch, sc in zip(chars, scs)}
 
-def effective(path=None):
-    """National layout + the user's own changes from %APPDATA%\\July36\\layout.json, e.g. {"f": ["া", "অ", "", ""]}
+def effective(path=None, name="bijoy"):
+    """The chosen layout + the user's own changes from %APPDATA%\\July36\\layout.json, e.g. {"f": ["া", "অ", "", ""]}
     (US key -> [normal, shift, AltGr, AltGr+shift]). Keys starting with _ are ignored (comments)."""
     import json
-    lay = dict(NATIONAL)
+    lay = dict(LAYOUTS.get(name, BIJOY))
     if path:
         try:
             with open(path, encoding="utf-8") as f: ov = json.load(f)

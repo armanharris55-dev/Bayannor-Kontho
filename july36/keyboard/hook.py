@@ -23,7 +23,12 @@ def parse(chord):
 def nice(chord): return "+".join(NICE.get(p, p.upper() if len(p) > 1 else p.upper()) for p in chord.split("+") if p)
 
 PRE_KAR = "\u09bf\u09c7\u09c8"            # ি ে ৈ are written BEFORE the consonant in Bijoy-style (visual) typing
+# a kar typed where no consonant comes before it stands for the whole vowel: ি->ই  ী->ঈ  ু->উ  ূ->ঊ  ৃ->ঋ  ে->এ  ৈ->ঐ  া->আ  ো->ও  ৌ->ঔ
+KAR_VOWEL = {"\u09bf": "\u0987", "\u09c0": "\u0988", "\u09c1": "\u0989", "\u09c2": "\u098a", "\u09c3": "\u098b", "\u09c7": "\u098f",
+             "\u09c8": "\u0990", "\u09be": "\u0986", "\u09cb": "\u0993", "\u09cc": "\u0994"}
+NAV_VK = {0x08, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2E}      # backspace, page/home/end, arrows, delete: cursor context becomes unknown
 def is_cons(c): return len(c) == 1 and ("\u0995" <= c <= "\u09b9" or c in "\u09dc\u09dd\u09df\u09ce\u09f0\u09f1")
+def is_word(c): return bool(c) and "\u0980" <= c <= "\u09ff" and not ("\u09e6" <= c <= "\u09ef") and c != "\u09f3"
 
 class Hook:
     """cb must provide: ptt_start(), ptt_stop(cancel), hotkey(name), captured(chord)."""
@@ -31,13 +36,13 @@ class Hook:
         s.cb, s.cfg, s.mode = cb, cfg, cfg.get("lang", "uni")
         s.keys, s.supp, s.rec, s.lock, s.fired = set(), set(), False, False, set()
         s.capturing, s.cap_all, s.cap_t, s.used_l3, s.ok, s.err = False, [], 0, False, False, ""
-        s.ks, s.kar = "idle", ""
+        s.ks, s.kar, s.ws, s.lc = "idle", "", "start", ""      # kar state, waiting kar, word state (start|in|unk), last typed char
         s.reload(); s.thread = None
     def reload(s):
         s.ptt = parse(s.cfg.get("ptt", "lalt"))
         s.hot = {"lang": parse(s.cfg.get("hk_lang", "")), "translate": parse(s.cfg.get("hk_translate", ""))}
         s.mode = s.cfg.get("lang", "uni"); s.visual = s.cfg.get("kar_order", "visual") == "visual"; s.ks = "idle"
-        s.layout = effective(os.path.join(DATA, "layout.json"))
+        s.layout = effective(os.path.join(DATA, "layout.json"), s.cfg.get("layout", "bijoy"))
         s.l3 = not any("ralt" in r for r in s.ptt)           # Right Alt (AltGr) = 3rd layer, unless it is the push-to-talk key
     def capture(s):
         s.capturing, s.cap_all, s.cap_t = True, [], time.time()
@@ -58,21 +63,28 @@ class Hook:
             s.cb.ptt_stop(cancel)
 
     # ---- Unicode Bangla output with Bijoy-style visual kar order ----
-    def _out(s, text): inject.send_unicode(text)
+    def _out(s, text):
+        inject.send_unicode(text); s.lc = text[-1] if text else s.lc; s.ws = "in" if is_word(s.lc) else "start"
     def _bs(s): inject.tap(0x08)
-    def _flush(s):
+    def _emit_kar(s):
+        """A kar that no consonant followed: at the start of a word it is the full vowel (ই এ ঐ), otherwise the bare sign."""
+        k = s.kar; s._out((KAR_VOWEL.get(k) or k) if s.ws == "start" else k)
+    def _flush(s, unk=False):
         """Any key that is not part of a syllable ends the syllable: emit a kar that is still waiting."""
-        if s.ks == "wait" or s.ks == "hasanta": 
+        if s.ks == "wait":
+            try: s._emit_kar()
+            except Exception: pass
+        elif s.ks == "hasanta":
             try: s._out(s.kar)
             except Exception: pass
-        s.ks = "idle"
+        s.ks = "idle"; s.ws = "unk" if unk else "start"; s.lc = ""
     def _type(s, ch):
         """Type one Bangla character. Visual order: ি ে ৈ typed first are placed after the consonant (cluster)."""
         if s.visual:
             st = s.ks
             if st == "wait":
                 if is_cons(ch): s._out(ch + s.kar); s.ks = "cons"; return
-                s._out(s.kar); s.ks = "idle"
+                s._emit_kar(); s.ks = "idle"
             elif st == "cons":
                 if ch == "\u09cd": s._bs(); s._out(ch); s.ks = "hasanta"; return              # conjunct: move the kar behind the cluster
                 if s.kar == "\u09c7" and ch in ("\u09be", "\u09d7"): s._bs(); s._out("\u09cb" if ch == "\u09be" else "\u09cc"); s.ks = "idle"; return   # ে + া = ো, ে + ৗ = ৌ
@@ -81,6 +93,8 @@ class Hook:
                 if is_cons(ch): s._out(ch + s.kar); s.ks = "cons"; return
                 s._out(s.kar); s.ks = "idle"
             if ch in PRE_KAR: s.kar = ch; s.ks = "wait"; return                                 # shown only once the consonant is typed
+        if ch == "\u09be" and s.lc == "\u0985" and s.ws == "in": s._bs(); s._out("\u0986"); return   # অ + া = আ
+        if ch in KAR_VOWEL and s.ws == "start": s._out(KAR_VOWEL[ch]); return                 # kar at the start of a word = the whole vowel
         s._out(ch)
 
     # ---- the event handler (pure logic, testable) ----
@@ -128,7 +142,8 @@ class Hook:
             e = s.layout.get(sc); lvl = (1 if s.keys & {"lshift", "rshift"} else 0) + (2 if "ralt" in s.keys else 0); ch = e[lvl] if e else ""
             if ch:
                 if lvl >= 2: s.used_l3 = True
-                try: s._type(ch)
+                try:
+                    for c in ch: s._type(c)                      # a key may hold several characters (reph = র + ্)
                 except Exception: log(traceback.format_exc()); return False
                 s.supp.add(ident); return True
             if name == "backspace" or vk == 0x08:
@@ -137,8 +152,8 @@ class Hook:
                     try: s._bs(); s._out(s.kar)
                     except Exception: pass
                     s.ks = "cons"; s.supp.add(ident); return True
-                s.ks = "idle"; return False
-            if name not in MODS: s._flush()
+                s.ks = "idle"; s.ws = "unk"; s.lc = ""; return False
+            if name not in MODS: s._flush(vk in NAV_VK)
         elif name not in MODS and s.ks != "idle": s.ks = "idle"
         return False
 
@@ -167,7 +182,7 @@ class Hook:
             except Exception: log("hook: " + traceback.format_exc())
             return user32.CallNextHookEx(None, n, w, l)
         def mproc(n, w, l):
-            if n >= 0 and w in (0x0201, 0x0204, 0x0207): s.ks = "idle"
+            if n >= 0 and w in (0x0201, 0x0204, 0x0207): s.ks, s.ws, s.lc = "idle", "start", ""
             return user32.CallNextHookEx(None, n, w, l)
         s._mproc = PROC(mproc)
         s._proc = PROC(proc); s.tid = kernel32.GetCurrentThreadId()

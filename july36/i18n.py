@@ -1,65 +1,149 @@
-"""Interface language: English (default) or Bangla. t("English text") returns the Bangla text when the interface is set to Bangla.
-Add or fix a translation in BN below; anything missing simply stays English."""
-_lang = "en"
+"""App language (English / বাংলা). Strings are written in English in the code; t() / localize() swap in the Bangla text when the
+interface language is Bangla. Missing entries simply stay in English."""
+import re
 
-def set_lang(code): global _lang; _lang = "bn" if code == "bn" else "en"
-def lang(): return _lang
-def t(s): return BN.get(s, EN.get(s, s)) if _lang == "bn" else EN.get(s, s)
-
-# long English texts that are referenced by a short key
-EN = {
- "CHART_FOOT": "Order: type the consonant first, then the kar sign (Unicode order), or kar first in Bijoy-style. Conjunct = consonant + ্ (the G key) + consonant. Reph = র + ্ + consonant. Ctrl / Alt shortcuts are never touched. Keys in other places than you are used to? Settings > Unicode typing > Edit key layout file.",
- "LICENCES_TEXT": "This app uses these open-source components:\n - OpenAI Whisper models (MIT) and faster-whisper (MIT)\n - CTranslate2 (MIT), SentencePiece (Apache-2.0), Tokenizers (Apache-2.0), NumPy (BSD-3), sounddevice (MIT), pyperclip (BSD)\n - PyQt6 (GPL v3 / Riverbank commercial licence)\n - Offline translation pack: NLLB-200 by Meta (CC-BY-NC 4.0, non-commercial)\n - The Bangla speech model is a community fine-tune of Whisper; see its Hugging Face page for its licence.\nPlease review these licences before any commercial distribution.",
- "PERM_TEXT": "This app needs your <b>microphone</b> to type what you say, and a <b>keyboard hook</b> to type Unicode Bangla in any app. Nothing is sent anywhere: speech recognition runs on this computer.",
-}
+lang = "en"
+def set_lang(l): global lang; lang = l if l in ("en", "bn") else "en"
+def is_bn(): return lang == "bn"
+_DG = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
+def digits(s): return str(s).translate(_DG) if lang == "bn" else str(s)
 
 BN = {
- "10 seconds": "১০ সেকেন্ড", "3 seconds": "৩ সেকেন্ড", "4 seconds": "৪ সেকেন্ড", "5 seconds": "৫ সেকেন্ড", "Never": "কখনো না",
- "About": "পরিচিতি", "About the developer": "ডেভেলপার সম্পর্কে", "Legal": "আইনি তথ্য", "Version": "ভার্সন", "by": "তৈরি করেছে", "Website": "ওয়েবসাইট",
- "Developer portfolio": "ডেভেলপারের পোর্টফোলিও", "Order a custom website": "নিজের ওয়েবসাইট অর্ডার করুন", "Open-source licences": "ওপেন-সোর্স লাইসেন্স",
- "Offline voice typing & Unicode Bangla keyboard": "অফলাইন ভয়েস টাইপিং ও ইউনিকোড বাংলা কীবোর্ড",
- "General": "সাধারণ", "Hotkeys": "হটকি", "Microphone": "মাইক্রোফোন", "Voice models": "ভয়েস মডেল", "Translation": "অনুবাদ", "Unicode typing": "ইউনিকোড টাইপিং", "Settings": "সেটিংস",
- "Language & behaviour": "ভাষা ও আচরণ", "Typing & voice language": "টাইপিং ও ভয়েসের ভাষা", "Interface language": "ইন্টারফেসের ভাষা", "Start with Windows": "Windows চালু হলে সাথে চালু করুন",
- "Add punctuation and a capital letter automatically": "স্বয়ংক্রিয়ভাবে যতিচিহ্ন ও বড় হাতের অক্ষর বসান", "Show the start-up screen": "শুরুর স্ক্রিন দেখান", "The basics.": "মূল বিষয়গুলো।",
- "Toolbar": "টুলবার", "Drag it from anywhere. Right-click it for Hide and Auto-hide. When hidden, double-click it to bring it back.": "যেকোনো জায়গা ধরে টেনে সরান। লুকাতে ও অটো-হাইড ঠিক করতে ডান-ক্লিক করুন। লুকানো থাকলে ডাবল-ক্লিক করলে ফিরে আসবে।",
- "Size": "আকার", "Auto-hide after": "এত সময় পর অটো-হাইড", "Reset toolbar position": "টুলবারের অবস্থান আগের মতো করুন", "Hide now": "এখনই লুকান",
- "Updates": "আপডেট", "Check for updates automatically": "স্বয়ংক্রিয়ভাবে আপডেট খুঁজুন", "Check for updates now": "এখনই আপডেট খুঁজুন", "Check for updates": "আপডেট খুঁজুন",
- "Keyboard shortcuts": "কীবোর্ড শর্টকাট", "Click a button, then press the keys you want (for example Alt, F8 or Ctrl+Shift+L). Esc cancels.": "একটি বাটনে ক্লিক করে পছন্দের কী চাপুন (যেমন Alt, F8 বা Ctrl+Shift+L)। Esc চাপলে বাতিল।",
- "Push-to-talk (hold, speak, release)": "বলার কী (ধরে রাখুন, বলুন, ছাড়ুন)", "Switch language": "ভাষা বদলান", "Translate selected text": "নির্বাচিত লেখা অনুবাদ করুন", "Everything can be changed.": "সবকিছু বদলানো যায়।", "Press keys…": "কী চাপুন…",
- "Input device": "ইনপুট ডিভাইস", "Automatic = a connected headset or Bluetooth headphones are used at once; when you remove them the app goes back to the Windows default microphone.": "অটোমেটিক = হেডসেট বা ব্লুটুথ হেডফোন লাগালেই সেটার মাইক ব্যবহার হবে; খুলে ফেললে আবার Windows-এর ডিফল্ট মাইকে ফিরবে।",
- "Automatic (headset if connected, else Windows default)": "অটোমেটিক (হেডসেট থাকলে সেটা, নইলে Windows ডিফল্ট)", "Prefer a headset / headphones microphone when one is connected": "হেডসেট বা হেডফোন লাগানো থাকলে তার মাইককে অগ্রাধিকার দিন",
- "Test": "পরীক্ষা", "Test microphone (speak for 2 seconds)": "মাইক পরীক্ষা করুন (২ সেকেন্ড বলুন)", "Speak now…": "এখন বলুন…", "Choose how the app listens.": "অ্যাপ কীভাবে শুনবে তা ঠিক করুন।",
- "Permissions & status": "অনুমতি ও অবস্থা", "Open Windows microphone privacy settings": "Windows-এর মাইক প্রাইভেসি সেটিংস খুলুন", "Keyboard hook:": "কীবোর্ড হুক:", "Keyboard hook: running": "কীবোর্ড হুক: চলছে", "not running": "চলছে না",
- "Window access: normal": "উইন্ডো অ্যাক্সেস: স্বাভাবিক", "The focused app runs as administrator: start this app as administrator to type into it.": "যে অ্যাপে লিখছেন সেটা অ্যাডমিনিস্ট্রেটর হিসেবে চলছে: সেখানে লিখতে এই অ্যাপও অ্যাডমিনিস্ট্রেটর হিসেবে চালান।",
- "Could not open the microphone:": "মাইক খোলা যায়নি:", "Check Windows > Privacy > Microphone.": "Windows > Privacy > Microphone দেখুন।", "Could not open the microphone. Allow it in Windows settings.": "মাইক খোলা যায়নি। Windows সেটিংসে অনুমতি দিন।",
- "This microphone is SILENT. Fix it in Windows > Sound > Input (right device, volume 100, not muted, driver installed), or choose another device above.": "এই মাইক সম্পূর্ণ নীরব। Windows > Sound > Input-এ ঠিক করুন (সঠিক ডিভাইস, ভলিউম ১০০, মিউট নয়, ড্রাইভার ইনস্টল), অথবা ওপর থেকে অন্য ডিভাইস বাছুন।",
- "Very quiet. Raise the microphone volume in Windows or speak closer.": "খুব আস্তে। Windows-এ মাইকের ভলিউম বাড়ান বা কাছে এসে বলুন।", "The microphone works.": "মাইক ঠিকমতো কাজ করছে।", "Silent. Check Windows > Sound > Input.": "নীরব। Windows > Sound > Input দেখুন।",
- "Voice models": "ভয়েস মডেল", "Models download in the background. Until one is ready you can already type Unicode Bangla and translate selected text; voice starts the moment the download finishes.": "মডেল পেছনে ডাউনলোড হয়। তৈরি না হওয়া পর্যন্ত ইউনিকোড বাংলা টাইপ ও নির্বাচিত লেখা অনুবাদ চলবে; ডাউনলোড শেষ হলেই ভয়েস চালু হবে।",
- "Download the model of the selected language automatically": "নির্বাচিত ভাষার মডেল স্বয়ংক্রিয়ভাবে ডাউনলোড করুন", "Bangla (~1.5 GB)": "বাংলা (~১.৫ GB)", "English small (~0.5 GB, faster)": "ইংরেজি ছোট (~০.৫ GB, দ্রুত)", "English medium (~1.5 GB, more accurate)": "ইংরেজি মাঝারি (~১.৫ GB, বেশি নির্ভুল)",
- "Download": "ডাউনলোড", "Options": "অপশন", "English model to use": "ইংরেজির জন্য মডেল", "Small (faster)": "ছোট (দ্রুত)", "Medium (more accurate)": "মাঝারি (বেশি নির্ভুল)", "Run on (after restart)": "যেটাতে চলবে (রিস্টার্টের পর)",
- "Automatic (GPU if available)": "অটোমেটিক (GPU থাকলে সেটা)", "CPU only": "শুধু CPU", "GPU (CUDA)": "GPU (CUDA)", "Speech recognition runs on this computer.": "বলা কথা চেনার কাজ এই কম্পিউটারেই হয়।",
- "Installed and ready": "ইনস্টল করা ও প্রস্তুত", "Installed (loads when needed)": "ইনস্টল করা (দরকারে লোড হবে)", "Not installed": "ইনস্টল করা নেই", "Downloading {p}%": "ডাউনলোড হচ্ছে {p}%", "Loading…": "লোড হচ্ছে…",
- "Translation engine": "অনুবাদের ইঞ্জিন", "Use online translation when the internet works": "ইন্টারনেট থাকলে অনলাইন অনুবাদ ব্যবহার করুন", "Download offline pack (~2.5 GB, non-commercial licence)": "অফলাইন প্যাক ডাউনলোড (~২.৫ GB, অবাণিজ্যিক লাইসেন্স)",
- "Offline translation pack:": "অফলাইন অনুবাদ প্যাক:", "installed": "ইনস্টল করা আছে", "not installed (online translation only)": "ইনস্টল করা নেই (শুধু অনলাইন অনুবাদ)",
- "Online first; the offline pack works without internet. Pick the languages with the Translate button on the toolbar.": "আগে অনলাইন; অফলাইন প্যাক ইন্টারনেট ছাড়া চলে। ভাষা বাছতে টুলবারের Translate বাটন ব্যবহার করুন।",
- "Unicode Bangla keyboard": "ইউনিকোড বাংলা কীবোর্ড", "Type with your physical keyboard; Bangla appears in every app.": "আপনার কীবোর্ড দিয়ে টাইপ করুন; সব অ্যাপে বাংলা আসবে।", "Kar typing order": "কার টাইপের ক্রম",
- "Bijoy-style: type ি ে ৈ BEFORE the consonant": "বিজয়-স্টাইল: ি ে ৈ ব্যঞ্জনের আগে টাইপ করুন", "Unicode order: type ি ে ৈ AFTER the consonant": "ইউনিকোড ক্রম: ি ে ৈ ব্যঞ্জনের পরে টাইপ করুন",
- "Show the Bangla keyboard chart (what each key types)": "বাংলা কীবোর্ড চার্ট দেখুন (কোন কী কী টাইপ করে)", "Edit key layout file (advanced: change single keys)": "কী-লেআউট ফাইল সম্পাদনা (উন্নত: আলাদা কী বদলান)",
- "Kar signs, hasanta (্), conjuncts and reph all work in both orders.": "কার, হসন্ত (্), যুক্তাক্ষর ও রেফ দুই ক্রমেই কাজ করে।", "Bangla keyboard chart (Unicode mode)": "বাংলা কীবোর্ড চার্ট (ইউনিকোড মোড)",
- "Big letter = the key, upper-right = Shift, lower-right = Right Alt (AltGr), gray = the English key": "বড় অক্ষর = কী, ওপরে ডানে = Shift, নিচে ডানে = Right Alt (AltGr), ধূসর = ইংরেজি কী",
- "Language": "ভাষা", "Unicode": "ইউনিকোড", "Unicode (Bangla)": "ইউনিকোড (বাংলা)", "English": "English", "Translate": "অনুবাদ", "Translate my voice": "আমার কণ্ঠ অনুবাদ করুন", "From": "যে ভাষা থেকে", "To": "যে ভাষায়", "Auto-detect": "নিজে শনাক্ত",
- "Online when the internet works, otherwise the offline pack (Settings > Translation).": "ইন্টারনেট থাকলে অনলাইন, নইলে অফলাইন প্যাক (Settings > Translation)।", "Typed text: select it, press {key} to replace it with the translation.": "টাইপ করা লেখা: লেখাটি সিলেক্ট করে {key} চাপুন, অনুবাদে বদলে যাবে।",
- "Recording…": "রেকর্ড হচ্ছে…", "Processing…": "প্রক্রিয়াকরণ…", "Translating…": "অনুবাদ হচ্ছে…", "Didn't catch that": "শুনতে পাইনি", "Select some text first, then press the hotkey": "আগে কিছু লেখা সিলেক্ট করুন, তারপর হটকি চাপুন",
- "No sound from the microphone — Settings > Microphone > Test": "মাইক থেকে কোনো শব্দ আসছে না — Settings > Microphone > Test দেখুন", "Microphone error:": "মাইকের সমস্যা:", "Error:": "ত্রুটি:", "Voice engine is loading…": "ভয়েস ইঞ্জিন লোড হচ্ছে…",
- "Voice model not downloaded yet — see Settings > Voice models": "ভয়েস মডেল এখনও ডাউনলোড হয়নি — Settings > Voice models দেখুন", "Voice model not ready — see Settings > Voice models": "ভয়েস মডেল প্রস্তুত নয় — Settings > Voice models দেখুন",
- "Downloading the voice model ({size}) in the background. Typing and translation work meanwhile.": "ভয়েস মডেল ({size}) পেছনে ডাউনলোড হচ্ছে। এর মধ্যে টাইপিং ও অনুবাদ চলবে।", "Voice model downloading {p}% — typing & translation work meanwhile": "ভয়েস মডেল ডাউনলোড হচ্ছে {p}% — এর মধ্যে টাইপিং ও অনুবাদ চলবে",
- "Voice model:": "ভয়েস মডেল:", "retry in Settings": "Settings থেকে আবার চেষ্টা করুন", "Can't type into an administrator window. Run the app as administrator.": "অ্যাডমিনিস্ট্রেটর উইন্ডোতে লেখা যাচ্ছে না। অ্যাপটি অ্যাডমিনিস্ট্রেটর হিসেবে চালান।",
- "Can't reach an administrator window. Run the app as administrator.": "অ্যাডমিনিস্ট্রেটর উইন্ডোতে পৌঁছানো যাচ্ছে না। অ্যাপটি অ্যাডমিনিস্ট্রেটর হিসেবে চালান।", "Speech recognition does not support {lang}. Pick another From language.": "{lang} ভাষার কথা চেনা সম্ভব নয়। অন্য একটি ভাষা বাছুন।",
- "You already have the latest version ({v}).": "আপনার কাছে সর্বশেষ সংস্করণ ({v}) আছে।", "Could not check for updates:": "আপডেট খোঁজা যায়নি:", "Could not check for updates.": "আপডেট খোঁজা যায়নি।",
- "Show": "দেখান", "History": "ইতিহাস", "Quit": "বন্ধ করুন", "Refresh": "রিফ্রেশ", "Clear all": "সব মুছুন", "Copy result": "ফলাফল কপি", "Copy original": "মূল লেখা কপি", "Voice": "ভয়েস", "Voice → translated": "ভয়েস → অনুবাদ", "Selection → translated": "সিলেকশন → অনুবাদ", "original": "মূল",
- "Everything you dictated or translated (stored only on this PC). Click an entry to see it; copy it with the buttons.": "আপনার বলা ও অনুবাদ করা সব লেখা (শুধু এই পিসিতে থাকে)। দেখতে একটিতে ক্লিক করুন, বাটন দিয়ে কপি করুন।", "Nothing yet. Dictate or translate something and it will appear here.": "এখনও কিছু নেই। কিছু বললে বা অনুবাদ করলে এখানে আসবে।",
- "Continue": "চালিয়ে যান", "Allow microphone": "মাইকের অনুমতি", "Welcome to": "স্বাগতম —",
- "CHART_FOOT": "ক্রম: আগে ব্যঞ্জন, তারপর কার (ইউনিকোড ক্রম), অথবা বিজয়-স্টাইলে আগে কার। যুক্তাক্ষর = ব্যঞ্জন + ্ (G কী) + ব্যঞ্জন। রেফ = র + ্ + ব্যঞ্জন। Ctrl / Alt শর্টকাটে হাত পড়ে না। কী অন্য জায়গায়? Settings > ইউনিকোড টাইপিং > কী-লেআউট ফাইল।",
- "PERM_TEXT": "এই অ্যাপের <b>মাইক্রোফোন</b> লাগে আপনার কথা লিখতে, আর <b>কীবোর্ড হুক</b> লাগে যেকোনো অ্যাপে ইউনিকোড বাংলা টাইপ করতে। কিছুই কোথাও পাঠানো হয় না: কথা চেনার কাজ এই কম্পিউটারেই হয়।",
- "LICENCES_TEXT": "এই অ্যাপ নিচের ওপেন-সোর্স উপাদান ব্যবহার করে:\n - OpenAI Whisper মডেল (MIT) ও faster-whisper (MIT)\n - CTranslate2 (MIT), SentencePiece (Apache-2.0), Tokenizers (Apache-2.0), NumPy (BSD-3), sounddevice (MIT), pyperclip (BSD)\n - PyQt6 (GPL v3 / Riverbank বাণিজ্যিক লাইসেন্স)\n - অফলাইন অনুবাদ প্যাক: Meta-র NLLB-200 (CC-BY-NC 4.0, অবাণিজ্যিক)\n - বাংলা ভয়েস মডেলটি Whisper-এর কমিউনিটি ফাইন-টিউন; এর লাইসেন্স Hugging Face পেজে দেখুন।\nবাণিজ্যিকভাবে বিলি করার আগে এই লাইসেন্সগুলো দেখে নিন।",
+ # toolbar / popups / menu
+ "Language": "ভাষা", "Translate": "অনুবাদ", "Voice": "ভয়েস", "Listening": "শুনছি", "Bangla": "বাংলা", "English": "ইংরেজি", "Off": "বন্ধ",
+ "Fade now (double-click to bring back)": "এখনই হালকা করুন (ফেরাতে ডাবল-ক্লিক)", "Open the toolbar": "টুলবার খুলুন", "Collapse to the logo": "লোগোতে গুটিয়ে নিন",
+ "History": "ইতিহাস", "Settings": "সেটিংস", "Quit": "বন্ধ করুন", "Cancel recording": "রেকর্ডিং বাতিল", "Show toolbar": "টুলবার দেখান", "Check for updates": "আপডেট দেখুন",
+ "Unicode, Bijoy keyboard": "ইউনিকোড, বিজয় কিবোর্ড", "Voice and typing": "ভয়েস ও টাইপিং",
+ "Bangla → English": "বাংলা → ইংরেজি", "English → Bangla": "ইংরেজি → বাংলা", "From": "যে ভাষা থেকে", "To": "যে ভাষায়", "Auto-detect": "নিজে থেকে চিনুন",
+ "Translate my voice as I speak": "কথা বলার সময় আমার ভয়েস অনুবাদ করুন",
+ # bubbles / messages
+ "Typing…": "লিখছি…", "Translating…": "অনুবাদ হচ্ছে…", "Done": "হয়েছে", "Didn't catch that": "বুঝতে পারিনি", "Loading…": "লোড হচ্ছে…", "Model error": "মডেলে সমস্যা",
+ "Voice engine is loading…": "ভয়েস ইঞ্জিন লোড হচ্ছে…", "Voice model not ready. See Settings, Voice models.": "ভয়েস মডেল তৈরি নয়। সেটিংস > ভয়েস মডেল দেখুন।",
+ "No sound from the microphone. See Settings, Microphone, Test.": "মাইক্রোফোন থেকে কোনো শব্দ আসছে না। সেটিংস > মাইক্রোফোন > টেস্ট দেখুন।",
+ "Select some text first, then press the hotkey": "আগে কিছু লেখা সিলেক্ট করুন, তারপর হটকি চাপুন",
+ # start-up
+ "Starting…": "চালু হচ্ছে…", "Almost ready…": "প্রায় তৈরি…", "Ready": "তৈরি", "VOICE TYPING · EST. 2026": "ভয়েস টাইপিং · ২০২৬",
+ "Speak in any tongue. Watch it type.": "যেকোনো ভাষায় বলুন। লেখা দেখুন।", "Powered by": "পরিচালনায়", "Developed by": "ডেভেলপ করেছেন", "Arman": "আরমান", "Version": "ভার্সন",
+ # settings: shell + nav
+ "General": "সাধারণ", "Hotkeys": "হটকি", "Microphone": "মাইক্রোফোন", "Voice models": "ভয়েস মডেল", "Gemini AI": "জেমিনি এআই", "Typing": "টাইপিং", "About": "সম্পর্কে",
+ "The basics.": "মূল বিষয়গুলো।", "Everything can be changed.": "সবকিছু বদলানো যায়।", "Speech recognition runs on this computer.": "ভয়েস চেনা এই কম্পিউটারেই হয়।",
+ "Better accuracy when you are online.": "অনলাইনে থাকলে আরও নির্ভুল।", "Unicode Bangla, Bijoy style.": "ইউনিকোড বাংলা, বিজয় স্টাইলে।",
+ # general
+ "Language and behaviour": "ভাষা ও আচরণ", "App language": "অ্যাপের ভাষা", "Typing and voice language": "টাইপিং ও ভয়েসের ভাষা", "Bangla (Unicode)": "বাংলা (ইউনিকোড)",
+ "Add punctuation and capital letters automatically": "যতিচিহ্ন ও বড় হাতের অক্ষর নিজে থেকে বসান", "Show the start-up screen": "স্টার্ট-আপ স্ক্রিন দেখান",
+ "Play a soft sound when recording starts and ends": "রেকর্ডিং শুরু ও শেষে হালকা শব্দ বাজান",
+ "Toolbar": "টুলবার", "Drag the toolbar from anywhere to move it. Right-click it for more options.": "যেকোনো জায়গা থেকে টেনে টুলবার সরান। আরও অপশনের জন্য রাইট-ক্লিক করুন।",
+ "Size": "আকার", "Fade the toolbar when I am not using it": "ব্যবহার না করলে টুলবার হালকা হয়ে যাক", "Fade after": "হালকা হবে", "Then collapse to the logo after": "এরপর লোগোতে গুটিয়ে যাবে", "Never": "কখনো না",
+ "A faded toolbar is see-through, like a watermark, and ignores clicks. Double-click it to bring it back. When it is collapsed, click the logo to open it.": "হালকা টুলবার ওয়াটারমার্কের মতো স্বচ্ছ থাকে এবং ক্লিক নেয় না। ফিরিয়ে আনতে ডাবল-ক্লিক করুন। গুটিয়ে গেলে লোগোতে ক্লিক করে খুলুন।",
+ "Reset toolbar position": "টুলবারের জায়গা রিসেট", "Updates": "আপডেট", "Check for updates automatically": "নিজে থেকে আপডেট দেখুন", "Check for updates now": "এখনই আপডেট দেখুন",
+ # hotkeys
+ "Keyboard shortcuts": "কিবোর্ড শর্টকাট", "Click a button, then press the keys you want (for example Alt, F8 or Ctrl+Shift+L). Esc cancels.": "একটি বাটনে ক্লিক করে পছন্দের কী চাপুন (যেমন Alt, F8 বা Ctrl+Shift+L)। Esc চাপলে বাতিল।",
+ "Push-to-talk (hold, speak, release)": "পুশ-টু-টক (ধরে রাখুন, বলুন, ছাড়ুন)", "Switch language": "ভাষা বদলান", "Translate selected text": "সিলেক্ট করা লেখা অনুবাদ", "Press the keys…": "কী চাপুন…",
+ # microphone
+ "Input device": "ইনপুট ডিভাইস", "Automatic (headset if connected, else Windows default)": "অটোমেটিক (হেডসেট থাকলে হেডসেট, নইলে উইন্ডোজ ডিফল্ট)",
+ "Prefer a headset or headphone microphone when one is connected": "হেডসেট বা হেডফোনের মাইক্রোফোন থাকলে সেটিকে প্রাধান্য দিন",
+ "Test": "টেস্ট", "Test microphone (speak for 2 seconds)": "মাইক্রোফোন টেস্ট (২ সেকেন্ড বলুন)", "Permissions and status": "অনুমতি ও অবস্থা", "Open Windows microphone privacy settings": "উইন্ডোজের মাইক্রোফোন প্রাইভেসি সেটিংস খুলুন",
+ "Speak now…": "এখন বলুন…", "Testing…": "পরীক্ষা হচ্ছে…", "Keyboard hook running": "কিবোর্ড হুক চালু আছে", "Window access normal": "উইন্ডো অ্যাক্সেস ঠিক আছে",
+ # models
+ "Download": "ডাউনলোড", "Options": "অপশন", "Download the model of the selected language automatically": "বেছে নেওয়া ভাষার মডেল নিজে থেকে ডাউনলোড হোক",
+ "Bangla (about 1.5 GB)": "বাংলা (প্রায় ১.৫ জিবি)", "English small (about 0.5 GB, faster)": "ইংরেজি স্মল (প্রায় ০.৫ জিবি, দ্রুত)", "English medium (about 1.5 GB, more accurate)": "ইংরেজি মিডিয়াম (প্রায় ১.৫ জিবি, বেশি নির্ভুল)",
+ "English model to use": "ব্যবহারের ইংরেজি মডেল", "Small (faster)": "স্মল (দ্রুত)", "Medium (more accurate)": "মিডিয়াম (বেশি নির্ভুল)", "Run on (after restart)": "যেটিতে চলবে (রিস্টার্টের পর)",
+ "Automatic (GPU if available)": "অটোমেটিক (জিপিইউ থাকলে)", "CPU only": "শুধু সিপিইউ", "GPU (CUDA)": "জিপিইউ (CUDA)",
+ "Installed and ready": "ইনস্টল করা ও তৈরি", "Installed (loads when needed)": "ইনস্টল করা (দরকারে লোড হবে)", "Not installed": "ইনস্টল করা নেই",
+ # gemini
+ "Gemini API key": "জেমিনি এপিআই কী", "Paste your key here (it starts with AIza)": "এখানে কী পেস্ট করুন (AIza দিয়ে শুরু)", "Get free key": "ফ্রি কী নিন", "Test the key": "কী পরীক্ষা করুন",
+ "Use Gemini for voice typing when the internet works (more accurate)": "ইন্টারনেট থাকলে ভয়েস টাইপিংয়ে জেমিনি ব্যবহার করুন (বেশি নির্ভুল)", "Use Gemini for translation": "অনুবাদে জেমিনি ব্যবহার করুন",
+ "How to get the free key": "ফ্রি কী পাবেন যেভাবে", "Good to know": "জেনে রাখুন", "The key works. Gemini is ready.": "কী ঠিক আছে। জেমিনি তৈরি।",
+ "Add a free Google Gemini key for more accurate voice typing and translation. Without a key, July 36 keeps working with the offline voice model.": "আরও নির্ভুল ভয়েস টাইপিং ও অনুবাদের জন্য গুগলের ফ্রি জেমিনি কী যোগ করুন। কী না দিলে July 36 অফলাইন ভয়েস মডেল দিয়েই চলবে।",
+ "1.  Click Get free key. Google AI Studio opens in your browser.": "১।  \"ফ্রি কী নিন\" চাপুন। ব্রাউজারে গুগল এআই স্টুডিও খুলবে।", "2.  Sign in with a Google account and click Create API key.": "২।  গুগল অ্যাকাউন্টে সাইন ইন করে \"Create API key\" চাপুন।",
+ "3.  Copy the key, paste it above, then click Test the key.": "৩।  কী কপি করে উপরে পেস্ট করুন, তারপর \"কী পরীক্ষা করুন\" চাপুন।",
+ "The free key has daily limits. When it runs out, July 36 switches back to the offline model by itself.": "ফ্রি কী-তে দৈনিক সীমা আছে। শেষ হয়ে গেলে July 36 নিজে থেকেই অফলাইন মডেলে ফিরে যায়।",
+ "With Gemini on, your voice recording or text is sent to Google to be processed. On the free tier Google may use it to improve its products, so do not use it for private material. Turn Gemini off to stay fully offline.": "জেমিনি চালু থাকলে আপনার ভয়েস বা লেখা প্রক্রিয়া করার জন্য গুগলে যায়। ফ্রি সংস্করণে গুগল এটি নিজেদের প্রোডাক্ট উন্নত করতে ব্যবহার করতে পারে, তাই গোপন বিষয়ে ব্যবহার করবেন না। পুরোপুরি অফলাইন থাকতে জেমিনি বন্ধ রাখুন।",
+ "The key stays on this computer in your settings file. Every person should use their own free key.": "কী এই কম্পিউটারের সেটিংস ফাইলেই থাকে। প্রত্যেকের নিজের ফ্রি কী ব্যবহার করা উচিত।",
+ # translation
+ "Translation": "অনুবাদ", "Translation engine": "অনুবাদ ইঞ্জিন", "Use online translation when the internet works": "ইন্টারনেট থাকলে অনলাইন অনুবাদ ব্যবহার করুন",
+ "Download offline pack (about 2.5 GB, non-commercial licence)": "অফলাইন প্যাক ডাউনলোড (প্রায় ২.৫ জিবি, অবাণিজ্যিক লাইসেন্স)",
+ "Online first; the offline pack works without internet. Pick the languages with the Translate button on the toolbar.": "আগে অনলাইন; অফলাইন প্যাক ইন্টারনেট ছাড়া চলে। ভাষা বেছে নিন টুলবারের অনুবাদ বাটন থেকে।",
+ "Offline translation pack installed": "অফলাইন অনুবাদ প্যাক ইনস্টল করা আছে", "Offline translation pack not installed (online translation only)": "অফলাইন অনুবাদ প্যাক নেই (শুধু অনলাইন অনুবাদ)",
+ # typing
+ "Unicode Bangla keyboard": "ইউনিকোড বাংলা কিবোর্ড", "Keyboard layout": "কিবোর্ড লেআউট", "Bijoy": "বিজয়", "Bangla national layout (BDS 1738)": "বাংলা জাতীয় লেআউট (BDS 1738)",
+ "Kar typing order": "কার টাইপের ক্রম", "Bijoy style: type ি ে ৈ BEFORE the consonant": "বিজয় স্টাইল: ি ে ৈ ব্যঞ্জনের আগে টাইপ করুন", "Unicode order: type ি ে ৈ AFTER the consonant": "ইউনিকোড ক্রম: ি ে ৈ ব্যঞ্জনের পরে টাইপ করুন",
+ "Show the keyboard chart (what each key types)": "কিবোর্ড চার্ট দেখান (কোন কী কী লেখে)", "Edit the key layout file (advanced: change single keys)": "কী লেআউট ফাইল এডিট (অ্যাডভান্সড: আলাদা কী বদলান)",
+ "Type with your physical keyboard; Bangla appears in every app. Switch to Bangla with the Language button or the language hotkey.": "আপনার কিবোর্ডে টাইপ করুন; বাংলা সব অ্যাপে আসবে। ভাষা বাটন বা ভাষার হটকি দিয়ে বাংলায় যান।",
+ # about
+ "What it does": "যা করে", "Voice typing": "ভয়েস টাইপিং", "Bijoy Unicode keyboard": "বিজয় ইউনিকোড কিবোর্ড", "Private": "গোপনীয়", "Always current": "সবসময় হালনাগাদ",
+ "Hold Alt, speak, release. The text appears at your cursor in any app, in Bangla or English.": "Alt ধরে রাখুন, বলুন, ছাড়ুন। লেখা আপনার কার্সরে বসে যাবে, যেকোনো অ্যাপে, বাংলা বা ইংরেজিতে।",
+ "Type Bangla with the Bijoy layout you already know. The result is real Unicode, so it works everywhere.": "চেনা বিজয় লেআউটে বাংলা লিখুন। ফলাফল আসল ইউনিকোড, তাই সব জায়গায় চলে।",
+ "Translate your voice or any selected text between Bangla, English and many other languages.": "আপনার ভয়েস বা সিলেক্ট করা লেখা বাংলা, ইংরেজি ও আরও অনেক ভাষায় অনুবাদ করুন।",
+ "Speech recognition runs on this computer. Your voice is not uploaded.": "ভয়েস চেনা এই কম্পিউটারেই হয়। আপনার ভয়েস আপলোড হয় না।", "Checks for new versions and asks before installing.": "নতুন সংস্করণ খোঁজে এবং ইনস্টলের আগে জিজ্ঞেস করে।",
+ "Bangla and English": "বাংলা ও ইংরেজি", "Works offline": "অফলাইনেও চলে", "Developer": "ডেভেলপার", "Website": "ওয়েবসাইট", "Portfolio": "পোর্টফোলিও", "Email": "ইমেইল", "Legal": "আইনি", "Open-source licences": "ওপেন-সোর্স লাইসেন্স",
+ "Open-source licences ": "ওপেন-সোর্স লাইসেন্স", "Order a custom website": "নিজের ওয়েবসাইট অর্ডার করুন",
+ # dialogs
+ "Allow the microphone": "মাইক্রোফোনের অনুমতি", "Continue": "চালিয়ে যান", "Open Windows microphone settings": "উইন্ডোজের মাইক্রোফোন সেটিংস খুলুন", "Choose your language": "আপনার ভাষা বেছে নিন",
+ "Silent. Check Windows Sound settings.": "কোনো শব্দ নেই। উইন্ডোজ সাউন্ড সেটিংস দেখুন।", "The microphone works.": "মাইক্রোফোন ঠিক আছে।", "Could not open the microphone. Allow it in Windows settings.": "মাইক্রোফোন চালু করা গেল না। উইন্ডোজ সেটিংসে অনুমতি দিন।",
+ "Update now": "এখনই আপডেট", "Later": "পরে", "Skip this version": "এই সংস্করণ বাদ দিন", "Close": "বন্ধ করুন",
+ "Reset": "রিসেট", "Clear": "মুছুন", "Copy": "কপি", "Search": "খুঁজুন",
 }
+for _n, _b in (("Hindi", "হিন্দি"), ("Urdu", "উর্দু"), ("Arabic", "আরবি"), ("Tamil", "তামিল"), ("Telugu", "তেলুগু"), ("Marathi", "মারাঠি"), ("Gujarati", "গুজরাটি"), ("Kannada", "কন্নড়"), ("Malayalam", "মালয়ালম"),
+               ("Punjabi", "পাঞ্জাবি"), ("Nepali", "নেপালি"), ("Sinhala", "সিংহলি"), ("Assamese", "অসমিয়া"), ("Odia", "ওড়িয়া"), ("French", "ফরাসি"), ("Spanish", "স্প্যানিশ"), ("German", "জার্মান"), ("Italian", "ইতালিয়ান"),
+               ("Portuguese", "পর্তুগিজ"), ("Russian", "রুশ"), ("Chinese (Simplified)", "চীনা (সরলীকৃত)"), ("Chinese (Traditional)", "চীনা (প্রথাগত)"), ("Japanese", "জাপানি"), ("Korean", "কোরিয়ান"), ("Turkish", "তুর্কি"),
+               ("Persian", "ফারসি"), ("Indonesian", "ইন্দোনেশিয়ান"), ("Malay", "মালয়"), ("Thai", "থাই"), ("Vietnamese", "ভিয়েতনামি"), ("Dutch", "ডাচ"), ("Polish", "পোলিশ"), ("Ukrainian", "ইউক্রেনিয়ান"), ("Greek", "গ্রিক"),
+               ("Hebrew", "হিব্রু"), ("Swedish", "সুইডিশ"), ("Danish", "ডেনিশ"), ("Norwegian", "নরওয়েজিয়ান"), ("Finnish", "ফিনিশ"), ("Czech", "চেক"), ("Romanian", "রোমানিয়ান"), ("Hungarian", "হাঙ্গেরিয়ান"), ("Bulgarian", "বুলগেরিয়ান"),
+               ("Serbian", "সার্বিয়ান"), ("Croatian", "ক্রোয়েশিয়ান"), ("Swahili", "সোয়াহিলি"), ("Amharic", "আমহারিক"), ("Filipino", "ফিলিপিনো"), ("Khmer", "খমের"), ("Lao", "লাও"), ("Burmese", "বর্মি"), ("Uzbek", "উজবেক"),
+               ("Kazakh", "কাজাখ"), ("Pashto", "পশতু"), ("Sindhi", "সিন্ধি"), ("Hausa", "হাউসা"), ("Yoruba", "ইওরুবা"), ("Zulu", "জুলু"), ("Afrikaans", "আফ্রিকান্স")): BN[_n] = _b
+
+PATTERNS = [   # (regex, Bangla template using {1} {2}...)
+ (r"Hold (.+)", "{1} ধরে রাখুন"), (r"(\d+) seconds", "{1} সেকেন্ড"), (r"Downloading (\d+)%", "ডাউনলোড হচ্ছে {1}%"), (r"Model (\d+)%", "মডেল {1}%"),
+ (r"Translated to (.+)", "{1} ভাষায় অনুবাদ হয়েছে"), (r"Version (.+)", "ভার্সন {1}"), (r"Settings$", "সেটিংস"),
+ (r"Voice model downloading (\d+)%\. Typing and translation work meanwhile\.", "ভয়েস মডেল ডাউনলোড হচ্ছে {1}%। ততক্ষণ টাইপিং ও অনুবাদ চলবে।"),
+ (r"You have version (.+)\. July 36 looks for a new version on GitHub \(at most every 6 hours\) and always asks before installing\.", "আপনার ভার্সন {1}। July 36 গিটহাবে নতুন সংস্করণ খোঁজে (সর্বোচ্চ ৬ ঘণ্টায় একবার) এবং ইনস্টলের আগে সবসময় জিজ্ঞেস করে।"),
+ (r"Start July 36 when Windows starts", "উইন্ডোজ চালু হলে July 36 চালু হোক"), (r"Powered by (.+)", "{1} দ্বারা পরিচালিত"),
+ (r"To translate typed text: select it and press (.+)\. Works online, or offline after you download the pack in Settings\.", "লেখা অনুবাদ করতে: লেখাটি সিলেক্ট করে {1} চাপুন। অনলাইনে চলে, অথবা সেটিংস থেকে প্যাক নামালে অফলাইনেও।"),
+ (r"Level ([\d.]+): the microphone works\.", "লেভেল {1}: মাইক্রোফোন ঠিক আছে।"),
+ (r"Automatic = a connected headset.*", "অটোমেটিক = হেডসেট বা ব্লুটুথ হেডফোন লাগালে সেটিই ব্যবহার হয়; খুলে নিলে উইন্ডোজের ডিফল্ট মাইক্রোফোনে ফিরে যায়।"),
+ (r"Models download in the background.*", "মডেল ব্যাকগ্রাউন্ডে ডাউনলোড হয়। তৈরি না হওয়া পর্যন্ত ইউনিকোড বাংলা টাইপ ও লেখা অনুবাদ চলবে; ডাউনলোড শেষ হলেই ভয়েস চালু হবে।"),
+]
+_PAT = [(re.compile(p + r"\Z", re.S), t) for p, t in PATTERNS]
+_TAG = re.compile(r"(<[^>]+>)")
+
+def _one(core):
+    if core in BN: return BN[core]
+    for rx, tpl in _PAT:
+        m = rx.match(core)
+        if m:
+            out = tpl
+            for i, g in enumerate(m.groups(), 1): out = out.replace("{%d}" % i, BN.get(g, g) if g in BN else g)
+            return out
+    return None
+
+def t(s):
+    """Translate one plain string or a rich-text (HTML) string. English is returned unchanged."""
+    if lang != "bn" or not s: return s
+    if "<" not in s:
+        core = s.strip(); r = _one(core)
+        return s.replace(core, r, 1) if r else s
+    out = []
+    for seg in _TAG.split(s):
+        if seg.startswith("<") or not seg.strip(): out.append(seg); continue
+        lead = seg[:len(seg) - len(seg.lstrip())]; core = seg.strip().replace("&nbsp;", " ").strip(); r = _one(core)
+        out.append((lead + r) if r else seg)
+    return "".join(out)
+
+def localize(root):
+    """Translate the texts of all widgets under root (labels, buttons, check boxes, combo items, tool tips, window title)."""
+    if lang != "bn": return
+    from PyQt6.QtWidgets import QWidget, QLabel, QAbstractButton, QComboBox, QLineEdit, QListWidget
+    ws = [root] + root.findChildren(QWidget)
+    for w in ws:
+        if w.property("nolocalize"): continue
+        try:
+            if w.windowTitle(): w.setWindowTitle(t(w.windowTitle()))
+            if w.toolTip(): w.setToolTip(t(w.toolTip()))
+            if isinstance(w, QLabel) and w.text(): w.setText(t(w.text()))
+            elif isinstance(w, QAbstractButton) and w.text(): w.setText(t(w.text()))
+            elif isinstance(w, QComboBox):
+                for i in range(w.count()): w.setItemText(i, t(w.itemText(i)))
+            elif isinstance(w, QLineEdit) and w.placeholderText(): w.setPlaceholderText(t(w.placeholderText()))
+            elif isinstance(w, QListWidget):
+                for i in range(w.count()): w.item(i).setText(t(w.item(i).text()))
+        except Exception: pass

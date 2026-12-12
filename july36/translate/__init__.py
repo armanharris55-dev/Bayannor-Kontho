@@ -76,6 +76,11 @@ class Translator:
         """src may be 'auto'. Returns (translated_text, mode) with mode 'online' or 'offline'."""
         if not text.strip() or src == tgt: return text, "none"
         err = None
+        if s.cfg.get("gemini_key") and s.cfg.get("gemini_translate", True):
+            try:
+                from .. import gemini
+                return gemini.translate(text, src, tgt, s.cfg["gemini_key"], s.cfg.get("gemini_model", "")), "gemini"
+            except Exception as e: log("gemini translate failed: " + repr(e)[:200])
         if s.cfg.get("tr_online", True):
             try: return online(text, src, tgt), "online"
             except Exception as e: err = e; log("online translate failed: " + repr(e))

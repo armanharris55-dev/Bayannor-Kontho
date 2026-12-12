@@ -1,4 +1,4 @@
-"""July 36 (জুলাই 36) — offline voice typing + Unicode Bangla keyboard. Entry point."""
+"""July 36 — offline voice typing + Unicode Bangla keyboard. Entry point."""
 import os, sys, tempfile, traceback
 if getattr(sys, "frozen", False) and sys.stdout is None: sys.stdout = sys.stderr = open(os.devnull, "w")
 os.environ.setdefault("QT_LOGGING_RULES", "qt.text.font.db=false")
@@ -14,7 +14,7 @@ def main():
     app.setWindowIcon(app_icon()[0])
     lock = QLockFile(os.path.join(tempfile.gettempdir(), "july36.lock")); lock.setStaleLockTime(0)
     if not lock.tryLock(200):
-        QMessageBox.information(None, "জুলাই 36", "জুলাই 36 is already running (look for the toolbar or the tray icon)."); return 0
+        QMessageBox.information(None, "July 36", "July 36 is already running (look for the toolbar or the tray icon)."); return 0
     from july36.app import July36
     k = July36(app); k.start()
     try: return app.exec()
