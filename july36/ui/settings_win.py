@@ -161,6 +161,13 @@ class SettingsWindow(QWidget):
         s.sz = QSlider(Qt.Orientation.Horizontal); s.sz.setRange(50, 150); s.sz.setValue(s.cfg.get("ui_scale", 90)); s.szl = QLabel(f"{s.sz.value()} %"); s.szl.setFixedWidth(50)
         s.sz.valueChanged.connect(lambda x: s.szl.setText(f"{x} %")); s.sz.sliderReleased.connect(lambda: s._set("ui_scale", s.sz.value()))
         w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.addWidget(s.sz, 1); h.addWidget(s.szl); v2.addWidget(row("Size", w))
+        def dim(key, lo, hi, label):                                           # separate width and height, with the real pixel size shown
+            sl = QSlider(Qt.Orientation.Horizontal); sl.setRange(lo, hi); sl.setValue(int(s.cfg.get(key, 100))); lb = QLabel(); lb.setFixedWidth(120); lb.setObjectName("sub")
+            def txt(x): k = s.cfg.get("ui_scale", 90) / 100; lb.setText(f"{x} %  ({int((527 if key == 'tb_w' else 54) * x / 100 * (k / 0.9 if key == 'tb_w' else k))} px)")
+            sl.valueChanged.connect(txt); sl.sliderReleased.connect(lambda: s._set(key, sl.value())); txt(sl.value())
+            ww = QWidget(); hh = QHBoxLayout(ww); hh.setContentsMargins(0, 0, 0, 0); hh.addWidget(sl, 1); hh.addWidget(lb); v2.addWidget(row(label, ww)); return sl
+        s.tw = dim("tb_w", 60, 140, "Toolbar width"); s.th = dim("tb_h", 70, 140, "Toolbar height")
+        nw = QLabel("Narrower or lower makes the toolbar shorter; the words inside shrink to fit. Wider or taller gives them more room."); nw.setWordWrap(True); nw.setObjectName("sub"); v2.addWidget(nw)
         s.ah = Switch("Fade the toolbar when I am not using it", "Keeps your screen clear while you work."); s.ah.setChecked(s.cfg.get("autohide", True)); s.ah.toggled.connect(lambda x: s._set("autohide", x)); v2.addWidget(s.ah)
         s.ha = secs((2, 3, 4, 5, 6, 8, 10, 15, 20, 30), int(s.cfg.get("hide_after", 4))); s.ha.activated.connect(lambda: s._set("hide_after", s.ha.currentData())); v2.addWidget(row("Fade after", s.ha))
         s.ca = secs((3, 4, 5, 6, 8, 10, 15, 20, 30, 60), int(s.cfg.get("collapse_after", 6)), True); s.ca.activated.connect(lambda: s._set("collapse_after", s.ca.currentData())); v2.addWidget(row("Then collapse to the logo after", s.ca))
@@ -206,7 +213,7 @@ class SettingsWindow(QWidget):
         s.mic.setCurrentIndex(max(0, s.mic.findData(s.cfg.get("mic", ""))))
     def _models(s):
         c, v = card("Voice models", "Models download in the background. Until one is ready you can already type Unicode Bangla and translate selected text; voice starts the moment the download finishes.", "audio-lines")
-        s.au_dl = Switch("Download the model of the selected language automatically"); s.au_dl.setChecked(s.cfg.get("auto_download", True)); s.au_dl.toggled.connect(lambda x: s._set("auto_download", x)); v.addWidget(s.au_dl)
+        s.au_dl = Switch("Download models automatically", "The voice model of your language and the 2.5 GB translation pack download by themselves in the background, once."); s.au_dl.setChecked(s.cfg.get("auto_download", True)); s.au_dl.toggled.connect(lambda x: s._set("auto_download", x)); v.addWidget(s.au_dl)
         s.mrow = {}
         for key, label in (("bn", "Bangla (about 1.5 GB)"), ("small", "English small (about 0.5 GB, faster)"), ("medium", "English medium (about 1.5 GB, more accurate)")):
             lab, b = QLabel(), btn("Download", "download"); lab.setTextFormat(Qt.TextFormat.RichText); b.clicked.connect(lambda _, k=key: s.app.ensure_model(k, manual=True)); s.mrow[key] = (lab, b)
@@ -270,11 +277,19 @@ class SettingsWindow(QWidget):
     def _gdone(s, r): s.gs.setText(st("ok", "The key works. Gemini is ready.") if r == "ok" else st("bad", r))
     def _translation(s):
         c, v = card("Translation engine", icon="languages"); s.on = Switch("Use online translation when the internet works"); s.on.setChecked(s.cfg.get("tr_online", True)); s.on.toggled.connect(lambda x: s._set("tr_online", x)); v.addWidget(s.on)
-        s.pk = QLabel(); s.pk.setTextFormat(Qt.TextFormat.RichText); s.pb = btn("Download offline pack (about 2.5 GB, non-commercial licence)", "cloud-download" if False else "download"); s.pb.clicked.connect(s._pack); s.bar = QProgressBar(); s.bar.setVisible(False)
+        s.pk = QLabel(); s.pk.setWordWrap(True); s.pk.setTextFormat(Qt.TextFormat.RichText); s.pb = btn("Download the offline pack now (about 2.5 GB, non-commercial licence)", "download"); s.pb.clicked.connect(s._pack); s.bar = QProgressBar(); s.bar.setVisible(False)
         [v.addWidget(x) for x in (s.pk, s.pb, s.bar)]; v.setAlignment(s.pb, Qt.AlignmentFlag.AlignLeft); s._pk()
         c0, v0 = card("Selected text", "Select text anywhere and press the translate hotkey.", "pointer")
         s.ts = QComboBox(); s.ts.addItem("Automatic: replace in text boxes, show a card on web pages", "auto"); s.ts.addItem("Always show a card above the text", "popup"); s.ts.addItem("Always replace the selected text", "replace")
         s.ts.setCurrentIndex(max(0, s.ts.findData(s.cfg.get("tr_selection", "auto")))); s.ts.activated.connect(lambda: s._set("tr_selection", s.ts.currentData())); v0.addWidget(row("When I translate selected text", s.ts))
+        s.tsel = QComboBox(); s.tsel.addItem("Show the small Translate button (click it to translate)", "button"); s.tsel.addItem("Translate at once and show the card", "auto"); s.tsel.addItem("Do nothing", "off")
+        s.tsel.setCurrentIndex(max(0, s.tsel.findData(s.cfg.get("tr_select", "button")))); s.tsel.activated.connect(lambda: s._set("tr_select", s.tsel.currentData())); v0.addWidget(row("When I select text and let go of the mouse", s.tsel))
+        def cdim(key, lo, hi, label, auto_txt=None):                                  # size of the translation card; it can also be resized by dragging its corner
+            sl = QSlider(Qt.Orientation.Horizontal); sl.setRange(lo, hi); sl.setValue(int(s.cfg.get(key, 0)) or lo); lb = QLabel(); lb.setFixedWidth(110); lb.setObjectName("sub")
+            sl.valueChanged.connect(lambda x: lb.setText(f"{x} px" if not (auto_txt and x <= lo) else auto_txt)); sl.sliderReleased.connect(lambda: s._set(key, 0 if (auto_txt and sl.value() <= lo) else sl.value())); lb.setText(f"{sl.value()} px" if not (auto_txt and sl.value() <= lo) else auto_txt)
+            ww = QWidget(); hh = QHBoxLayout(ww); hh.setContentsMargins(0, 0, 0, 0); hh.addWidget(sl, 1); hh.addWidget(lb); v0.addWidget(row(label, ww))
+        cdim("card_w", 320, 900, "Translation card width"); cdim("card_h", 120, 700, "Translation card height", "Automatic")
+        nc = QLabel("The card can be moved by dragging it, and resized with the little grip in its bottom-right corner. The words wrap to its width."); nc.setWordWrap(True); nc.setObjectName("sub"); v0.addWidget(nc)
         s.tch = Switch("Show a small Translate button when I right-click", "Select some text, right-click, then click Translate."); s.tch.setChecked(s.cfg.get("tr_chip", True)); s.tch.toggled.connect(lambda x: s._set("tr_chip", x)); v0.addWidget(s.tch)
         sp = btn("Open the Translator pad", "languages"); sp.clicked.connect(lambda: s.app.open_study()); v0.addWidget(sp, 0, Qt.AlignmentFlag.AlignLeft)
         return page("Translation", "Online first; the offline pack works without internet. Pick the languages with the Translate button on the toolbar.", c0, c)
@@ -373,8 +388,10 @@ class SettingsWindow(QWidget):
         except Exception as e: s.mres.setText(st("bad", "Could not change autostart: " + str(e))); return
         s._set("autostart", on)
     def _pk(s):
-        ok = nllb_path() is not None; s.pk.setText(st("ok", "Offline translation pack installed") if ok else st("info", "Offline translation pack not installed (online translation only)")); s.pb.setEnabled(not ok)
-    def _pack(s): s.pb.setEnabled(False); s.bar.setVisible(True); s.bar.setValue(0); s.app.download_pack(s.pack_progress)
+        kind, txt, pct, can = s.app.pack_status(); s.pk.setText(st(kind, txt)); s.pb.setVisible(can); s.pb.setEnabled(can)
+        s.bar.setVisible(pct is not None)
+        if pct is not None: s.bar.setValue(pct)
+    def _pack(s): s.app.download_pack(); s._pk()
     def _pack_prog(s, pct, msg):
         s.bar.setValue(max(0, pct))
         if pct >= 100 or pct < 0:
@@ -383,7 +400,7 @@ class SettingsWindow(QWidget):
     def _status(s):
         for k, (lab, b) in s.mrow.items():
             kind, txt, can = s.app.model_status(k); lab.setText(st(kind, txt)); b.setEnabled(can)
-        s._upd_text(); h = s.app.hook
+        s._upd_text(); s._pk(); h = s.app.hook
         s.st.setText(st("ok", "Keyboard hook running") if h.ok else st("bad", "Keyboard hook: " + (h.err or "not running")))
         s.st.setText(s.st.text() + "<br>" + (st("warn", f"The focused app runs as administrator. Start {BRAND} as administrator to type into it.") if s.app.elevated_issue() else st("ok", "Window access normal")))
     def closeEvent(s, e): s.app.save(); e.accept()

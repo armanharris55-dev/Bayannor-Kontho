@@ -225,8 +225,21 @@ class Hook:
                     if k.extra != inject.MAGIC and s.handle(k.vk, k.sc, k.flags, w in (WM_KEYDOWN, WM_SYSKEYDOWN)): return 1
             except Exception: log("hook: " + traceback.format_exc())
             return user32.CallNextHookEx(None, n, w, l)
+        sel = {"down": None, "up_t": 0.0, "up_p": (0, 0)}           # for "select text, let go of the mouse": where the button went down, when and where it last came up
         def mproc(n, w, l):
             if n >= 0 and w in (0x0201, 0x0204, 0x0207): s.ks, s.ws, s.lc, s.pbuf, s.pout = "idle", "start", "", "", ""
+            if n >= 0 and w in (0x0201, 0x0202) and s.cfg.get("tr_select", "button") != "off":
+                try:
+                    pt = ctypes.cast(l, ctypes.POINTER(wintypes.POINT)).contents; x, y = pt.x, pt.y
+                    if w == 0x0201: sel["down"] = (x, y, time.time(), inject.is_ibeam())          # pressed on text (the pointer is an I-beam)?
+                    else:
+                        d, now = sel["down"], time.time(); sel["down"] = None
+                        if d and d[3]:
+                            dragged = abs(x - d[0]) + abs(y - d[1]) >= 12                                                         # dragged across text = a selection
+                            dbl = now - sel["up_t"] < 0.45 and abs(x - sel["up_p"][0]) + abs(y - sel["up_p"][1]) < 8                  # double-click on a word
+                            if (dragged or dbl) and now - d[2] < 20 and not inject.fg_is_self(): s.cb.select_end(x, y)
+                        sel["up_t"], sel["up_p"] = now, (x, y)
+                except Exception: pass
             if n >= 0 and w == 0x0205 and s.cfg.get("tr_chip", True):                       # right mouse button released: offer the small Translate chip
                 try: pt = ctypes.cast(l, ctypes.POINTER(wintypes.POINT)).contents; s.cb.right_click(pt.x, pt.y)
                 except Exception: pass

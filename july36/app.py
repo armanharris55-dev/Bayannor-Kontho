@@ -25,7 +25,7 @@ class Bridge(QObject):
     ptt_start = pyqtSignal(); ptt_stop = pyqtSignal(bool); hotkey = pyqtSignal(str); captured = pyqtSignal(str)
     level = pyqtSignal(float); msg = pyqtSignal(str, str, int); state = pyqtSignal(str)
     progress = pyqtSignal(int, str); ready = pyqtSignal(); dl = pyqtSignal(str, int, str); models_changed = pyqtSignal()
-    upd_found = pyqtSignal(object); upd_toast = pyqtSignal(object); upd_offer = pyqtSignal(str); upd_msg = pyqtSignal(str); upd_install = pyqtSignal(str); tr_card = pyqtSignal(object); upd_dl = pyqtSignal(); rclick = pyqtSignal(int, int)
+    upd_found = pyqtSignal(object); upd_toast = pyqtSignal(object); upd_offer = pyqtSignal(str); upd_msg = pyqtSignal(str); upd_install = pyqtSignal(str); tr_card = pyqtSignal(object); upd_dl = pyqtSignal(); rclick = pyqtSignal(int, int); sel_end = pyqtSignal(int, int)
 
 class HookCB:
     def __init__(s, b): s.b = b
@@ -34,6 +34,7 @@ class HookCB:
     def hotkey(s, n): s.b.hotkey.emit(n)
     def captured(s, c): s.b.captured.emit(c)
     def right_click(s, x, y): s.b.rclick.emit(x, y)
+    def select_end(s, x, y): s.b.sel_end.emit(x, y)
 
 class July36:
     def __init__(s, qapp):
@@ -52,8 +53,8 @@ class July36:
         b.ptt_start.connect(s.on_ptt_start); b.ptt_stop.connect(s.on_ptt_stop); b.hotkey.connect(s.on_hotkey); b.captured.connect(s.on_captured)
         b.level.connect(s.tb.push_level); b.msg.connect(lambda t, k, ms: s.tb.say(t, k, ms)); b.state.connect(s.tb.set_state)
         b.progress.connect(s.on_progress); b.ready.connect(s.on_ready); b.dl.connect(s.on_dl); b.models_changed.connect(s.refresh_note)
-        b.upd_found.connect(s.show_update); b.tr_card.connect(s.show_tr_card); b.upd_dl.connect(lambda: s.splash and s.splash.begin_download()); b.rclick.connect(s.show_tr_chip); b.upd_toast.connect(s.show_toast); b.upd_offer.connect(s.offer_on_splash); b.upd_install.connect(s.boot_install); b.upd_msg.connect(lambda m: QMessageBox.information(None, "July 36 - Updates", m))
-        s.tb.lang_changed.connect(s.set_lang); s.tb.mode_changed.connect(s.set_mode); s.tb.translate_changed.connect(s.save); s.tb.settings_req.connect(s.open_settings); s.tb.study_req.connect(lambda: s.open_study())
+        b.upd_found.connect(s.show_update); b.tr_card.connect(s.show_tr_card); b.upd_dl.connect(lambda: s.splash and s.splash.begin_download()); b.rclick.connect(s.show_tr_chip); b.sel_end.connect(s.on_select_end); b.upd_toast.connect(s.show_toast); b.upd_offer.connect(s.offer_on_splash); b.upd_install.connect(s.boot_install); b.upd_msg.connect(lambda m: QMessageBox.information(None, "July 36 - Updates", m))
+        s.tb.lang_changed.connect(s.set_lang); s.tb.mode_changed.connect(s.set_mode); s.tb.translate_changed.connect(s.save); s.tb.settings_req.connect(s.open_settings); s.tb.guide_req.connect(s.open_guide); s.tb.study_req.connect(lambda: s.open_study())
         s.tb.history_req.connect(s.open_history); s.tb.moved.connect(s.save); s.tb.quit_req.connect(s.quit); s.tb.cancel_req.connect(s.cancel_recording)
         s.tray()
 
@@ -133,7 +134,7 @@ class July36:
         if m: m.close(); s.mini = None
         if s.splash: sp, s.splash = s.splash, None; sp.finish()
         p = s.cfg.get("pos"); s.tb.move(QPoint(*p) if p and s._on_screen(p) else s.tb.default_pos()); s.tb.show(); s.tb.fade_in()
-        s.ensure_model(s.cur_key())
+        s.ensure_model(s.cur_key()); QTimer.singleShot(8000, s.ensure_pack)                          # 2.5 GB translation pack: starts by itself a few seconds after the app opens
         if s.cfg.get("auto_update", True):                                                          # the start-up check already ran; keep checking while the app stays open all day
             s._upd_timer = QTimer(); s._upd_timer.timeout.connect(lambda: s.cfg.get("auto_update", True) and s.check_updates()); s._upd_timer.start(updater.POLL_EVERY * 1000)
             if s._pending_toast: u, s._pending_toast = s._pending_toast, None; QTimer.singleShot(1500, lambda: s.show_toast(u))                  # declined or timed out on the start-up screen: remind once the app is open
@@ -146,7 +147,8 @@ class July36:
     def reset_pos(s): s.cfg["pos"] = None; s.tb.move(s.tb.default_pos()); s.save()
     def save(s):
         s.cfg["pos"] = [s.tb.x(), s.tb.y()]; settings.save(s.cfg); s.hook.reload()
-        if s.cfg.get("ui_scale", 78) != getattr(s, "_scale", None): s._scale = s.cfg.get("ui_scale", 78); s.tb.apply_scale()      # only rebuild the toolbar when its size changed
+        sz = (s.cfg.get("ui_scale", 78), s.cfg.get("tb_w", 100), s.cfg.get("tb_h", 100))
+        if sz != getattr(s, "_scale", None): s._scale = sz; s.tb.apply_scale()                         # only rebuild the toolbar when its size changed
         s.tb.update()
     def quit(s):
         s.save(); s.hook.stop(); s.tb.hide(); s.qapp.quit()
@@ -154,7 +156,7 @@ class July36:
         s.tr = QSystemTrayIcon(s.icon); s.tr.setToolTip("July 36"); s.tr.show(); s.tray_menu()
     def tray_menu(s):
         from .ui import icons, style; I = lambda n: icons.icon(n, "#14251a", 18); T = i18n.t; m = QMenu(); m.setStyleSheet(style.controls(13))
-        m.addAction(I("panel-left-close"), T("Show toolbar"), lambda: (s.tb.show(), s.tb.wake())); m.addAction(I("languages"), T("Translator pad"), lambda: s.open_study()); m.addAction(I("history"), T("History"), s.open_history); m.addAction(I("settings"), T("Settings"), s.open_settings)
+        m.addAction(I("panel-left-close"), T("Show toolbar"), lambda: (s.tb.show(), s.tb.wake())); m.addAction(I("book-open"), T("How to use July 36"), s.open_guide); m.addAction(I("languages"), T("Translator pad"), lambda: s.open_study()); m.addAction(I("history"), T("History"), s.open_history); m.addAction(I("settings"), T("Settings"), s.open_settings)
         m.addAction(I("refresh-cw"), T("Check for updates"), lambda: s.check_updates(True)); m.addSeparator(); m.addAction(I("power"), T("Quit"), s.quit)
         s.tr.setContextMenu(m); s._menu = m
     def set_ui_lang(s, code):
@@ -164,6 +166,7 @@ class July36:
         page = None
         if s.settings_win: page = s.settings_win.stack.currentIndex(); s.settings_win.close(); s.settings_win = None
         if s.hist_win: s.hist_win.close(); s.hist_win = None
+        if getattr(s, "guide_win", None): s.guide_win.close(); s.guide_win = None
         if page is not None:
             s.open_settings()
             if s.settings_win: s.settings_win.grp.button(page).click()
@@ -352,13 +355,20 @@ class July36:
             if getattr(s, "chip", None): s.chip.close()
         except Exception: pass
         s.chip = TranslateChip(x, y); s.chip.clicked.connect(lambda: threading.Timer(0.25, lambda: threading.Thread(target=s._translate_selection, daemon=True).start()).start())
+    def on_select_end(s, x, y):
+        """The user selected text and let go of the mouse. 'button' (default): the small Translate button appears at once.
+        'auto': the translation card appears by itself. 'off': nothing."""
+        how = s.cfg.get("tr_select", "button")
+        if how == "off" or not s.ready or s.state != "idle": return
+        if how == "auto": threading.Timer(0.2, lambda: threading.Thread(target=s._translate_selection, daemon=True).start()).start()
+        else: s.show_tr_chip(x, y)
     def show_tr_card(s, d):
         text, out, src, tgt, mode, can_replace, rect = d
         if rect is None: pt = QCursor.pos(); rect = (pt.x(), pt.y() - 8, 1, 18)
         if getattr(s, "tr_card_win", None):
             try: s.tr_card_win.close()
             except Exception: pass
-        w = TranslateCard(text, out, src, tgt, mode, can_replace, rect); s.tr_card_win = w
+        w = TranslateCard(text, out, src, tgt, mode, can_replace, rect, s.cfg); s.tr_card_win = w; w.destroyed.connect(lambda *_: s.save())
         w.replace.connect(lambda t: threading.Timer(0.25, lambda: inject.paste(t, restore=False)).start()); w.study.connect(lambda o, a, b: s.open_study(o, a, b))
         w.show(); w.raise_(); w.activateWindow()
     def open_study(s, text=None, src=None, tgt=None):
@@ -402,6 +412,10 @@ class July36:
     def open_history(s):
         if not s.hist_win: s.hist_win = HistoryWindow()
         s.hist_win.show(); s.hist_win.raise_(); s.hist_win.activateWindow()
+    def open_guide(s):
+        from .ui.guide import GuideWindow
+        if not getattr(s, "guide_win", None): s.guide_win = GuideWindow()
+        s.guide_win.show(); s.guide_win.raise_(); s.guide_win.activateWindow()
     def open_settings(s):
         if not s.settings_win:
             s.settings_win = SettingsWindow(s.cfg, s); s.settings_win.changed.connect(s.save)
@@ -428,10 +442,36 @@ class July36:
     def open_mic_settings(s):
         try: os.startfile("ms-settings:privacy-microphone")
         except Exception: QDesktopServices.openUrl(QUrl("ms-settings:privacy-microphone"))
-    def download_pack(s, sig):
+    # ---------- the offline translation pack (about 2.5 GB): downloaded by itself, once ----------
+    def pack_status(s):
+        """(kind, text, percent or None, can_click) for Settings, Translation."""
+        if translate_mod.nllb_path(): return "ok", "Offline translation pack installed. It works without internet.", None, False
+        if getattr(s, "pack_busy", False): return "info", f"Downloading the translation pack… {getattr(s, 'pack_pct', 0)}%. It keeps going in the background; everything else works meanwhile.", getattr(s, "pack_pct", 0), False
+        if getattr(s, "pack_err", ""): return "bad", "Download stopped: " + s.pack_err, None, True
+        return "info", "Offline translation pack not installed yet.", None, True
+    def ensure_pack(s, manual=False):
+        """Download the offline translation pack in the background the first time (resumes if the internet drops, and is never downloaded twice:
+        once model.bin is on disk this does nothing). It waits until the voice model has finished, so the two do not fight for the connection."""
+        if translate_mod.nllb_path() or getattr(s, "pack_busy", False): return
+        if not manual and not s.cfg.get("auto_download", True): return
+        s.pack_busy, s.pack_pct, s.pack_err = True, 0, ""
         def run():
             try:
-                def cb(done, total, name): sig.emit(int(done * 100 / max(1, total)) if done < total else 99, "")
-                download_offline_pack(cb); sig.emit(100, "")
-            except Exception as e: log(traceback.format_exc()); sig.emit(-1, why(e))
+                if not manual:
+                    while s.busy: time.sleep(3)                                   # voice model first
+                s.b.msg.emit("Downloading the translation pack (about 2.5 GB) in the background. You can keep working.", "info", 7000)
+                last = [-1]
+                def cb(done, total, name):
+                    p = int(done * 100 / max(1, total)) if done < total else 99; s.pack_pct = p
+                    if p != last[0] and p % 5 == 0: last[0] = p; s.b.models_changed.emit()
+                err = None
+                for attempt in range(4):                                          # no internet for a moment? wait and continue where it stopped
+                    try: download_offline_pack(cb); err = None; break
+                    except Exception as e: err = e; log(traceback.format_exc()); time.sleep(20)
+                if err: s.pack_err = why(err); s.b.msg.emit("Translation pack: " + why(err) + ". It will try again next time.", "err", 8000)
+                else:
+                    s.b.msg.emit("Translation pack ready. Translating now also works offline.", "info", 5000)
+                    threading.Thread(target=s.translator.off.preload, daemon=True).start()
+            finally: s.pack_busy = False; s.b.models_changed.emit()
         threading.Thread(target=run, daemon=True).start()
+    def download_pack(s, sig=None): s.ensure_pack(manual=True)

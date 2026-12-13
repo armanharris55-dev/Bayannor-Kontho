@@ -151,7 +151,7 @@ class Bubble(Popup):
         p.setPen(RED if s.kind == "err" else INK); p.setFont(font(SANS, 13 * k, s.kind != "info")); p.drawText(QRectF(x0, 0, s.box.width() - x0 - 10 * k, h), Qt.AlignmentFlag.AlignVCenter, s.text)
 
 class Toolbar(QWidget):
-    lang_changed = pyqtSignal(str); study_req = pyqtSignal(); mode_changed = pyqtSignal(str); translate_changed = pyqtSignal(); settings_req = pyqtSignal(); history_req = pyqtSignal(); moved = pyqtSignal(); quit_req = pyqtSignal(); cancel_req = pyqtSignal()
+    lang_changed = pyqtSignal(str); study_req = pyqtSignal(); mode_changed = pyqtSignal(str); translate_changed = pyqtSignal(); settings_req = pyqtSignal(); guide_req = pyqtSignal(); history_req = pyqtSignal(); moved = pyqtSignal(); quit_req = pyqtSignal(); cancel_req = pyqtSignal()
     def __init__(s, cfg):
         super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         s.cfg, s.state, s.levels, s.drag, s.hover, s.note = cfg, "idle", [0.0] * 9, None, None, ""
@@ -165,8 +165,12 @@ class Toolbar(QWidget):
         s.setMouseTracking(True); s.apply_scale()
     # ---- geometry ----
     def apply_scale(s):
-        k = max(0.5, min(1.6, s.cfg.get("ui_scale", 90) / 100)); s.k = k; s.box_h = int(54 * k)
-        s.W = dict(handle=int(18 * k), lang=int(158 * k), mode=int(118 * k), tr=int(118 * k), mic=int(148 * k), hist=int(44 * k), gear=int(44 * k), toggle=int(36 * k), logo=int(48 * k))
+        """Size: overall scale (ui_scale), plus a separate width and height (tb_w, tb_h, in %). Narrower or lower = tighter cells; the text fits itself to the room."""
+        k = max(0.5, min(1.6, s.cfg.get("ui_scale", 90) / 100)); s.k = k; kw = max(0.6, min(1.5, s.cfg.get("tb_w", 100) / 100)); kh = max(0.7, min(1.5, s.cfg.get("tb_h", 100) / 100))
+        s.box_h = int(54 * k * kh)
+        base = dict(handle=14, lang=122, mode=98, tr=106, mic=130, hist=38, gear=38, toggle=30)                      # compact: no wasted space
+        s.W = {n: max(int(26 * k), int(v * k * kw)) for n, v in base.items()}; s.W["logo"] = int(48 * k)
+        s.W["hist"], s.W["gear"], s.W["toggle"] = int(38 * k), int(38 * k), int(30 * k)                                # icon cells keep their size
         s.resize(s.total() + 2 * M, s.box_h + 2 * M)
         for pp in (s.lp, s.tp):
             if pp: pp.hide(); pp.deleteLater()
@@ -268,33 +272,34 @@ class Toolbar(QWidget):
             return
         for n in ("lang", "mode", "tr", "mic"):                                                                      # thin separators
             r = c[n]; p.setPen(QPen(LINE, 1)); p.drawLine(QPointF(r.right() + .5, 14 * k), QPointF(r.right() + .5, s.box_h - 14 * k))
+        ty = (s.box_h - 38 * k) / 2                                                                                       # the two text lines stay centred at any height
         cap, main = font(SANS, 10.5 * k), 14 * k
-        r = c["lang"]; s._ic(p, "globe", r.x() + 22 * k, r.center().y(), 20, ACCENT_HEX, 1.9)
-        p.setPen(MUTED); p.setFont(cap); p.drawText(QRectF(r.x() + 40 * k, r.y() + 8 * k, 90 * k, 15 * k), Qt.AlignmentFlag.AlignVCenter, tr("Language"))
-        p.setPen(INK); p.setFont(font(SANS, main, True)); p.drawText(QRectF(r.x() + 40 * k, r.y() + 24 * k, 90 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, tr({"en": "English", "uni": "Unicode", "bl": "Banglish"}[lang_key(s.cfg)]))
-        s._ic(p, "chevron-up" if (s.lp and s.lp.isVisible()) else "chevron-down", r.right() - 17 * k, r.center().y(), 15, MUTED_HEX, 2.4)
-        r = c["mode"]; cl = s.cfg.get("mode") == "cloud"; s._ic(p, "sparkles" if cl else "cpu", r.x() + 22 * k, r.center().y(), 20, ACCENT_HEX if cl else MUTED_HEX, 1.9)
-        p.setPen(MUTED); p.setFont(cap); p.drawText(QRectF(r.x() + 40 * k, r.y() + 8 * k, 74 * k, 15 * k), Qt.AlignmentFlag.AlignVCenter, tr("Mode"))
-        mt = tr("Cloud") if cl else tr("Offline"); p.setPen(ACCENT_D if cl else INK); p.setFont(s._fit(mt, 74 * k, main, True)); p.drawText(QRectF(r.x() + 40 * k, r.y() + 24 * k, 76 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, mt)
-        r = c["tr"]; on = bool(s.cfg.get("tr_voice")); s._ic(p, "languages", r.x() + 22 * k, r.center().y(), 20, ACCENT_HEX if on else MUTED_HEX, 1.9)
-        p.setPen(MUTED); p.setFont(cap); p.drawText(QRectF(r.x() + 40 * k, r.y() + 8 * k, 74 * k, 15 * k), Qt.AlignmentFlag.AlignVCenter, tr("Translate"))
-        lbl = f"{langs.short(s.cfg['tr_from'])} → {langs.short(s.cfg['tr_to'])}"; p.setPen(ACCENT_D if on else INK); p.setFont(s._fit(lbl, 74 * k, main, True)); p.drawText(QRectF(r.x() + 40 * k, r.y() + 24 * k, 76 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, lbl)
+        r = c["lang"]; s._ic(p, "globe", r.x() + 20 * k, r.center().y(), 20, ACCENT_HEX, 1.9)
+        p.setPen(MUTED); p.setFont(cap); p.drawText(QRectF(r.x() + 36 * k, r.y() + ty, r.width() - 60 * k, 15 * k), Qt.AlignmentFlag.AlignVCenter, tr("Language"))
+        lt = tr({"en": "English", "uni": "Unicode", "bl": "Banglish"}[lang_key(s.cfg)]); p.setPen(INK); p.setFont(s._fit(lt, r.width() - 60 * k, main, True)); p.drawText(QRectF(r.x() + 36 * k, r.y() + ty + 16 * k, r.width() - 60 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, lt)
+        s._ic(p, "chevron-up" if (s.lp and s.lp.isVisible()) else "chevron-down", r.right() - 14 * k, r.center().y(), 15, MUTED_HEX, 2.4)
+        r = c["mode"]; cl = s.cfg.get("mode") == "cloud"; s._ic(p, "sparkles" if cl else "cpu", r.x() + 20 * k, r.center().y(), 20, ACCENT_HEX if cl else MUTED_HEX, 1.9)
+        p.setPen(MUTED); p.setFont(cap); p.drawText(QRectF(r.x() + 36 * k, r.y() + ty, r.width() - 42 * k, 15 * k), Qt.AlignmentFlag.AlignVCenter, tr("Mode"))
+        mt = tr("Cloud") if cl else tr("Offline"); p.setPen(ACCENT_D if cl else INK); p.setFont(s._fit(mt, r.width() - 42 * k, main, True)); p.drawText(QRectF(r.x() + 36 * k, r.y() + ty + 16 * k, r.width() - 40 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, mt)
+        r = c["tr"]; on = bool(s.cfg.get("tr_voice")); s._ic(p, "languages", r.x() + 20 * k, r.center().y(), 20, ACCENT_HEX if on else MUTED_HEX, 1.9)
+        p.setPen(MUTED); p.setFont(cap); p.drawText(QRectF(r.x() + 36 * k, r.y() + ty, r.width() - 42 * k, 15 * k), Qt.AlignmentFlag.AlignVCenter, tr("Translate"))
+        lbl = f"{langs.short(s.cfg['tr_from'])} → {langs.short(s.cfg['tr_to'])}"; p.setPen(ACCENT_D if on else INK); p.setFont(s._fit(lbl, r.width() - 42 * k, main, True)); p.drawText(QRectF(r.x() + 36 * k, r.y() + ty + 16 * k, r.width() - 40 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, lbl)
         r = c["mic"]; label = nice(s.cfg.get("ptt", "lalt"))
         if s.state == "rec":
-            s._ic(p, "mic", r.x() + 22 * k, r.center().y(), 20, "#ffffff", 2.0); t = time.time()
+            s._ic(p, "mic", r.x() + 20 * k, r.center().y(), 20, "#ffffff", 2.0); t = time.time()
             for i in range(5):
                 lv = min(1.0, s.levels[i + 3] * 9); hgt = (4 + 20 * lv * (0.55 + 0.45 * math.sin(t * 9 + i * 1.3))) * k
-                p.setBrush(QColor(255, 255, 255, 235)); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(QRectF(r.x() + 42 * k + i * 6.5 * k, r.center().y() - hgt / 2, 3.4 * k, max(4 * k, hgt)), 1.7 * k, 1.7 * k)
-            p.setPen(WHITE); p.setFont(s._fit(tr("Listening"), r.width() - 80 * k, 12.5 * k, True)); p.drawText(QRectF(r.x() + 78 * k, r.y(), r.width() - 80 * k, r.height()), Qt.AlignmentFlag.AlignVCenter, tr("Listening"))
+                p.setBrush(QColor(255, 255, 255, 235)); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(QRectF(r.x() + 38 * k + i * 6.2 * k, r.center().y() - hgt / 2, 3.4 * k, max(4 * k, hgt)), 1.7 * k, 1.7 * k)
+            p.setPen(WHITE); p.setFont(s._fit(tr("Listening"), r.width() - 78 * k, 12.5 * k, True)); p.drawText(QRectF(r.x() + 72 * k, r.y(), r.width() - 74 * k, r.height()), Qt.AlignmentFlag.AlignVCenter, tr("Listening"))
         elif s.state == "proc":
-            s._ic(p, "mic", r.x() + 22 * k, r.center().y(), 20, "#ffffff", 2.0); dots = "." * (1 + int(time.time() * 3) % 3)
-            p.setPen(WHITE); p.setFont(font(SANS, 12 * k, True)); p.drawText(QRectF(r.x() + 42 * k, r.y(), r.width() - 44 * k, r.height()), Qt.AlignmentFlag.AlignVCenter, tr("Typing") + dots)
+            s._ic(p, "mic", r.x() + 20 * k, r.center().y(), 20, "#ffffff", 2.0); dots = "." * (1 + int(time.time() * 3) % 3)
+            p.setPen(WHITE); p.setFont(font(SANS, 12 * k, True)); p.drawText(QRectF(r.x() + 38 * k, r.y(), r.width() - 40 * k, r.height()), Qt.AlignmentFlag.AlignVCenter, tr("Typing") + dots)
         else:
-            s._ic(p, "mic", r.x() + 22 * k, r.center().y(), 20, ACCENT_HEX, 1.9)
-            p.setPen(MUTED); p.setFont(cap); p.drawText(QRectF(r.x() + 40 * k, r.y() + 8 * k, 104 * k, 15 * k), Qt.AlignmentFlag.AlignVCenter, tr("Voice"))
-            if s.note: p.setPen(RED); p.setFont(s._fit(s.note, 100 * k, 12.5 * k)); txt = s.note
-            else: p.setPen(INK); txt = tr(f"Hold {label}"); p.setFont(s._fit(txt, 100 * k, main, True))
-            p.drawText(QRectF(r.x() + 40 * k, r.y() + 24 * k, 104 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, txt)
+            s._ic(p, "mic", r.x() + 20 * k, r.center().y(), 20, ACCENT_HEX, 1.9)
+            p.setPen(MUTED); p.setFont(cap); p.drawText(QRectF(r.x() + 36 * k, r.y() + ty, r.width() - 40 * k, 15 * k), Qt.AlignmentFlag.AlignVCenter, tr("Voice"))
+            if s.note: p.setPen(RED); p.setFont(s._fit(s.note, r.width() - 44 * k, 12.5 * k)); txt = s.note
+            else: p.setPen(INK); txt = tr(f"Hold {label}"); p.setFont(s._fit(txt, r.width() - 44 * k, main, True))
+            p.drawText(QRectF(r.x() + 36 * k, r.y() + ty + 16 * k, r.width() - 40 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, txt)
         s._ic(p, "history", c["hist"].center().x(), c["hist"].center().y(), 20, INK_HEX, 1.9)
         s._ic(p, "settings", c["gear"].center().x(), c["gear"].center().y(), 20, INK_HEX, 1.9)
         s._ic(p, "chevron-right", c["toggle"].center().x(), c["toggle"].center().y(), 18, MUTED_HEX, 2.4)               # arrow: collapse the toolbar to the logo
@@ -335,7 +340,7 @@ class Toolbar(QWidget):
         m = QMenu(); m.setStyleSheet(style.controls(13)); m.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, False)
         col = s.cfg.get("collapsed"); m.addAction(icons.icon("eye-off", INK_HEX, 18), tr("Fade now (double-click to bring back)"), s.fade).setEnabled(not col)
         m.addAction(icons.icon("chevron-left" if col else "chevron-right", INK_HEX, 18), tr("Open the toolbar") if col else tr("Collapse to the logo"), lambda: s.set_collapsed(not col))
-        m.addSeparator(); m.addAction(icons.icon("history", INK_HEX, 18), tr("History"), s.history_req.emit); m.addAction(icons.icon("settings", INK_HEX, 18), tr("Settings"), s.settings_req.emit)
+        m.addSeparator(); m.addAction(icons.icon("book-open", INK_HEX, 18), tr("How to use July 36"), s.guide_req.emit); m.addAction(icons.icon("history", INK_HEX, 18), tr("History"), s.history_req.emit); m.addAction(icons.icon("settings", INK_HEX, 18), tr("Settings"), s.settings_req.emit)
         m.addSeparator(); m.addAction(icons.icon("power", INK_HEX, 18), tr("Quit"), s.quit_req.emit)
         s.menu_open = True
         try: m.exec(gpos)

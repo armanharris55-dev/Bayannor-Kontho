@@ -3,7 +3,7 @@
 import threading
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QPoint, QRectF
 from PyQt6.QtGui import QPainter, QColor, QPen, QGuiApplication, QCursor
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextEdit, QComboBox, QApplication
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextEdit, QComboBox, QApplication, QListWidget, QSizeGrip
 from .theme import app_icon, logo_pixmap, ACCENT_HEX, ACCENT_D_HEX, ACCENT_L_HEX, MUTED_HEX, LINE_HEX, INK_HEX, shadow
 from .settings_win import CSS
 from . import icons
@@ -16,37 +16,77 @@ def lname(code): return tr(langs.name(code)) if code != "auto" else tr("Auto-det
 
 
 class TranslateCard(QWidget):
-    """Floating card with the translation. Esc or a click outside closes it. Copy, Replace (when the text can be replaced), Study pad."""
+    """Floating card with the translation. Drag it anywhere (grab the top or the empty edges), resize it with the corner grip (the size is
+    remembered, and the text wraps to it). Esc or x closes it. Copy, Replace (when the text can be replaced), Translator pad, and History:
+    the earlier translations of selected text, so nothing is lost."""
     replace = pyqtSignal(str); study = pyqtSignal(str, str, str)
 
-    def __init__(s, orig, out, src, tgt, mode, can_replace, anchor):
-        super().__init__(None, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)
-        s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); s.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose); s.setStyleSheet(CSS); s.M = 18; s.out, s.orig, s.src, s.tgt = out, orig, src, tgt
-        long = len(out) > 260; W = 520 if long else 440; s.setFixedWidth(W + 2 * s.M)
-        v = QVBoxLayout(s); v.setContentsMargins(s.M + 18, s.M + 14, s.M + 18, s.M + 14); v.setSpacing(10)
+    def __init__(s, orig, out, src, tgt, mode, can_replace, anchor, cfg=None):
+        super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
+        s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); s.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose); s.setStyleSheet(CSS); s.M = 18
+        s.out, s.orig, s.src, s.tgt, s.cfg, s.drag, s.hist, s.hl = out, orig, src, tgt, cfg if cfg is not None else {}, None, None, None
+        W = max(300, min(900, int(s.cfg.get("card_w", 460) or 460))); s.fixh = int(s.cfg.get("card_h", 0) or 0)
+        s.setMinimumWidth(300 + 2 * s.M); v = QVBoxLayout(s); v.setContentsMargins(s.M + 18, s.M + 14, s.M + 18, s.M + 10); v.setSpacing(10); s.v = v
         hd = QHBoxLayout(); hd.setSpacing(8); il = QLabel(); il.setPixmap(icons.pixmap("languages", ACCENT_HEX, 18, 2.2)); hd.addWidget(il)
-        chip = QLabel(f"{lname(src) if src != 'auto' else tr('Auto-detect')}  →  {lname(tgt)}"); chip.setStyleSheet(f"background:{ACCENT_L_HEX};color:{ACCENT_D_HEX};border-radius:11px;padding:3px 11px;font-weight:700"); hd.addWidget(chip)
-        if MODE_TXT.get(mode): m = QLabel(tr(MODE_TXT[mode])); m.setObjectName("sub"); hd.addWidget(m)
+        s.chip = QLabel(); s.chip.setStyleSheet(f"background:{ACCENT_L_HEX};color:{ACCENT_D_HEX};border-radius:11px;padding:3px 11px;font-weight:700"); hd.addWidget(s.chip)
+        s.mt = QLabel(""); s.mt.setObjectName("sub"); hd.addWidget(s.mt)
         hd.addStretch(1); x = QPushButton("×"); x.setFixedSize(28, 28); x.setCursor(Qt.CursorShape.PointingHandCursor); x.setStyleSheet(f"QPushButton{{border:none;background:transparent;font-size:20px;color:{MUTED_HEX}}}QPushButton:hover{{background:{ACCENT_L_HEX};border-radius:14px}}"); x.clicked.connect(s.close); hd.addWidget(x); v.addLayout(hd)
-        s.body = QTextEdit(); s.body.setReadOnly(True); s.body.setPlainText(out); s.body.setFrameShape(QTextEdit.Shape.NoFrame); s.body.setStyleSheet("QTextEdit{background:transparent;border:none;font-size:17px;padding:0}")
-        s.body.document().setDocumentMargin(0); s.body.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        s.body.document().setTextWidth(W - 40); h = int(s.body.document().size().height()) + 8; s.body.setFixedHeight(max(34, min(h, 300))); v.addWidget(s.body)
-        o = (orig.strip().replace("\n", " "))
-        if o: ol = QLabel(o[:140] + ("…" if len(o) > 140 else "")); ol.setObjectName("sub"); ol.setWordWrap(True); ol.setStyleSheet(f"color:{MUTED_HEX};border-top:1px solid {LINE_HEX};padding-top:8px"); v.addWidget(ol)
+        s.body = QTextEdit(); s.body.setReadOnly(True); s.body.setFrameShape(QTextEdit.Shape.NoFrame); s.body.setStyleSheet("QTextEdit{background:transparent;border:none;font-size:17px;padding:0}")
+        s.body.document().setDocumentMargin(0); s.body.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); v.addWidget(s.body, 1)
+        s.ol = QLabel(); s.ol.setObjectName("sub"); s.ol.setWordWrap(True); s.ol.setStyleSheet(f"color:{MUTED_HEX};border-top:1px solid {LINE_HEX};padding-top:8px"); v.addWidget(s.ol)
         bt = QHBoxLayout(); bt.setSpacing(8)
-        st = QPushButton(tr("Translator")); st.setIcon(icons.icon("languages", INK_HEX, 16)); st.clicked.connect(lambda: (s.study.emit(orig, src, tgt), s.close())); bt.addWidget(st); bt.addStretch(1)
+        s.st = QPushButton(tr("Translator")); s.st.setIcon(icons.icon("languages", INK_HEX, 16)); s.st.clicked.connect(lambda: (s.study.emit(s.orig, s.src, s.tgt), s.close())); bt.addWidget(s.st)
+        s.hb = QPushButton(tr("History")); s.hb.setIcon(icons.icon("history", INK_HEX, 16)); s.hb.setCheckable(True); s.hb.toggled.connect(s._toggle_hist); bt.addWidget(s.hb); bt.addStretch(1)
         s.cp = QPushButton(tr("Copy")); s.cp.setIcon(icons.icon("file-text", INK_HEX, 16)); s.cp.clicked.connect(s._copy); bt.addWidget(s.cp)
-        if can_replace: rp = QPushButton(tr("Replace text")); rp.setObjectName("primary"); rp.clicked.connect(lambda: (s.replace.emit(out), s.close())); bt.addWidget(rp)
-        for b in s.findChildren(QPushButton):
-            if b.text() != "×": b.setCursor(Qt.CursorShape.PointingHandCursor); b.setMinimumHeight(34)
-        v.addLayout(bt); s.adjustSize(); s._place(anchor)
-    def _copy(s): QApplication.clipboard().setText(s.out); s.cp.setText(tr("Copied")); QTimer.singleShot(1200, s.close)
+        s.rp = QPushButton(tr("Replace text")); s.rp.setObjectName("primary"); s.rp.clicked.connect(lambda: (s.replace.emit(s.out), s.close())); s.rp.setVisible(bool(can_replace)); bt.addWidget(s.rp)
+        for b in (s.st, s.hb, s.cp, s.rp): b.setCursor(Qt.CursorShape.PointingHandCursor); b.setMinimumHeight(34)
+        s.grip = QSizeGrip(s); s.grip.setFixedSize(16, 16); bt.addWidget(s.grip, 0, Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignRight); v.addLayout(bt)
+        s._fill(orig, out, src, tgt, mode); W = max(W, s.minimumSizeHint().width() - 2 * s.M)          # never narrower than the button row
+        s.body.setFixedHeight(10); s.body.document().setTextWidth(W - 40); h = int(s.body.document().size().height()) + 8
+        s.body.setFixedHeight(max(34, min(h, 300))); s.resize(W + 2 * s.M, s.sizeHint().height()); s.resize(W + 2 * s.M, s.sizeHint().height())
+        s.body.setMinimumHeight(34); s.body.setMaximumHeight(16777215)
+        if s.fixh: s.resize(s.width(), s.fixh + 2 * s.M)
+        s._h0 = s.height(); s._place(anchor)
+    def _fill(s, orig, out, src, tgt, mode=""):
+        s.out, s.orig, s.src, s.tgt = out, orig, src, tgt
+        s.chip.setText(f"{lname(src) if src != 'auto' else tr('Auto-detect')}  →  {lname(tgt)}"); s.mt.setText(tr(MODE_TXT[mode]) if MODE_TXT.get(mode) else ""); s.body.setPlainText(out)
+        o = (orig.strip().replace("\n", " ")); s.ol.setText(o[:140] + ("…" if len(o) > 140 else "")); s.ol.setVisible(bool(o))
+    def _copy(s): QApplication.clipboard().setText(s.out); s.cp.setText(tr("Copied")); QTimer.singleShot(1200, lambda: s.cp.setText(tr("Copy")))
+    # ---- history: the earlier translations of selected text ----
+    def _toggle_hist(s, on):
+        if on:
+            if s.hist is None:
+                s.hist = QListWidget(); s.hist.setFixedHeight(150); s.hist.setStyleSheet(f"QListWidget{{border:1px solid {LINE_HEX};border-radius:10px;padding:4px;font-size:14px}}QListWidget::item{{padding:6px 8px;border-radius:6px}}QListWidget::item:selected{{background:{ACCENT_L_HEX};color:{ACCENT_D_HEX}}}")
+                s.hl = QLabel(tr("Earlier translations (click one to read it)")); s.hl.setObjectName("sub")
+                from .. import history
+                s.items = [e for e in reversed(history.load()) if e.get("kind") == "selection+translate"][:60]
+                for e in s.items:
+                    t = e["text"].replace("\n", " "); s.hist.addItem(f"{e['t'][5:16]}   {t[:64]}{'…' if len(t) > 64 else ''}")
+                if not s.items: s.hist.addItem(tr("Nothing yet. Your translations of selected text are saved here."))
+                s.hist.currentRowChanged.connect(s._pick); i = s.v.count() - 1; s.v.insertWidget(i, s.hl); s.v.insertWidget(i + 1, s.hist)
+            s._pre_h = s.height(); s.hl.show(); s.hist.show(); s.resize(s.width(), s._pre_h + 176)
+        elif s.hist is not None: s.hl.hide(); s.hist.hide(); QTimer.singleShot(0, lambda: s.resize(s.width(), getattr(s, '_pre_h', s._h0)))
+    def _pick(s, i):
+        if 0 <= i < len(s.items) and s.items[i].get("text"): e = s.items[i]; s._fill(e.get("orig", ""), e["text"], e.get("src", "auto") or "auto", e.get("tgt", "en"))
+    # ---- placement, moving, size ----
     def _place(s, a):
         """Above the selection (anchor = (x, y, w, h) in screen pixels), or below it when there is no room above. Always inside the screen."""
         x, y, w, h = a; scr = QGuiApplication.screenAt(QPoint(x, y)) or QGuiApplication.primaryScreen(); g = scr.availableGeometry(); M = s.M
         px = x + w // 2 - s.width() // 2; py = y - s.height() + M - 8
         if py < g.top(): py = y + h - M + 10
         px = max(g.left() - M + 6, min(px, g.right() - s.width() + M - 6)); py = max(g.top() - M, min(py, g.bottom() - s.height() + M)); s.move(px, py)
+    def mousePressEvent(s, e):
+        if e.button() == Qt.MouseButton.LeftButton: s.drag = e.globalPosition().toPoint() - s.frameGeometry().topLeft(); s.setCursor(Qt.CursorShape.SizeAllCursor)
+    def mouseMoveEvent(s, e):
+        if s.drag is not None and e.buttons() & Qt.MouseButton.LeftButton: s.move(e.globalPosition().toPoint() - s.drag)
+    def mouseReleaseEvent(s, e): s.drag = None; s.unsetCursor()
+    def closeEvent(s, ev):
+        try:
+            if not (s.hist is not None and s.hist.isVisible()):              # remember the size the user gave it (not while the history list is open)
+                s.cfg["card_w"] = max(300, min(900, s.width() - 2 * s.M))
+                if abs(s.height() - s._h0) > 12: s.cfg["card_h"] = s.height() - 2 * s.M
+        except Exception: pass
+        ev.accept()
     def keyPressEvent(s, e):
         if e.key() == Qt.Key.Key_Escape: s.close()
     def paintEvent(s, e):

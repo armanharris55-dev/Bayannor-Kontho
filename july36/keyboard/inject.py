@@ -83,7 +83,25 @@ if IS_WIN:
             pt = _PT(g.rcCaret.l, g.rcCaret.t); user32.ClientToScreen(ctypes.c_void_p(g.hwndCaret), ctypes.byref(pt))
             return True, (pt.x, pt.y, max(1, g.rcCaret.r - g.rcCaret.l), max(1, g.rcCaret.b - g.rcCaret.t))
         except Exception: return False, None
+    class _CI(ctypes.Structure): _fields_ = [("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD), ("hCursor", ctypes.c_void_p), ("pt", wintypes.POINT)]
+    user32.LoadCursorW.restype = ctypes.c_void_p; user32.LoadCursorW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    _IBEAM = None
+    def is_ibeam():
+        """True when the mouse pointer is the text I-beam: the user is pointing at selectable text (web page, PDF, text box)."""
+        global _IBEAM
+        try:
+            if _IBEAM is None: _IBEAM = user32.LoadCursorW(None, 32513)
+            ci = _CI(); ci.cbSize = ctypes.sizeof(_CI)
+            return bool(user32.GetCursorInfo(ctypes.byref(ci))) and ci.hCursor == _IBEAM
+        except Exception: return False
+    def fg_is_self():
+        """True when the focused window belongs to July 36 itself (its own cards and windows must not trigger the Translate button)."""
+        try:
+            pid = wintypes.DWORD(0); user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(pid)); return pid.value == kernel32.GetCurrentProcessId()
+        except Exception: return False
 else:
+    def is_ibeam(): return False
+    def fg_is_self(): return False
     def caret_info(): return False, None
     def tap(vk): pass
     def send_unicode(text): pass

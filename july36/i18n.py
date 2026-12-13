@@ -174,3 +174,17 @@ BN.update({"Study pad": "স্টাডি প্যাড", "Study pad: transl
 
 BN.update({"Translator": "ট্রান্সলেটর", "Translator pad": "ট্রান্সলেটর প্যাড", "Open the Translator pad": "ট্রান্সলেটর প্যাড খুলুন", "Translate": "অনুবাদ", "Minimize": "ছোট করুন",
  "Show a small Translate button when I right-click": "রাইট-ক্লিকে ছোট ট্রান্সলেট বাটন দেখান", "Select some text, right-click, then click Translate.": "লেখা সিলেক্ট করে রাইট-ক্লিক করুন, তারপর Translate চাপুন।"})
+
+BN.update({
+ "How to use July 36": "July 36 ব্যবহারবিধি",
+ "Earlier translations (click one to read it)": "আগের অনুবাদ (পড়তে ক্লিক করুন)",
+ "Nothing yet. Your translations of selected text are saved here.": "এখনও কিছু নেই। সিলেক্ট করা লেখার অনুবাদ এখানে জমা থাকে।",
+ "Copied": "কপি হয়েছে", "Replace text": "লেখা বদলান", "History": "ইতিহাস",
+ "Toolbar width": "টুলবারের প্রস্থ", "Toolbar height": "টুলবারের উচ্চতা",
+ "When I select text and let go of the mouse": "লেখা সিলেক্ট করে মাউস ছাড়লে",
+ "Translation card width": "অনুবাদ কার্ডের প্রস্থ", "Translation card height": "অনুবাদ কার্ডের উচ্চতা", "Automatic": "অটো",
+ "Download models automatically": "মডেল নিজে নিজে নামান",
+ "Download the offline pack now (about 2.5 GB, non-commercial licence)": "অফলাইন প্যাক এখনই নামান (প্রায় ২.৫ জিবি, অবাণিজ্যিক লাইসেন্স)",
+ "Offline translation pack installed. It works without internet.": "অফলাইন অনুবাদ প্যাক বসানো আছে। ইন্টারনেট ছাড়াই চলে।",
+ "Offline translation pack not installed yet.": "অফলাইন অনুবাদ প্যাক এখনও বসানো হয়নি।",
+})

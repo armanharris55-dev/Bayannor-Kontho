@@ -1,8 +1,19 @@
-﻿{
+{
  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
  "releases": [
   {
-   "version": "2.7",
+   "version": "2.6",
+   "date": "2026-12-14",
+   "changes": [
+    "Select text and let go of the mouse: a Translate button appears (or translate automatically; choose in Settings, Translation)",
+    "Translation card: drag it anywhere, resize it (size is remembered), and read earlier translations with History",
+    "Toolbar is shorter, with separate width and height sliders; text fits the size",
+    "Offline translation pack (about 2.5 GB) and voice models download by themselves in the background, only once",
+    "New How to use July 36 guide with pictures, part by part (tray menu, toolbar menu)"
+   ]
+  },
+  {
+   "version": "2.5",
    "date": "2026-12-13",
    "changes": [
     "New logo and brand fonts (Bungee and Baloo Da 2)",
