@@ -1,5 +1,5 @@
 import os
-from PyQt6.QtCore import Qt, QRectF, QRect
+from PyQt6.QtCore import Qt, QRectF, QRect, QSize
 from PyQt6.QtGui import QPainter, QColor, QPen
 from PyQt6.QtWidgets import QWidget, QTextBrowser
 from .theme import *
@@ -144,3 +144,36 @@ class BijoyGuide(QTextBrowser):
         super().__init__(); s.cfg = cfg or {}; s.setWindowTitle("July 36 - Keyboard guide"); s.setWindowIcon(app_icon()[0]); s.resize(900, 680)
     def showEvent(s, e):
         name = s.cfg.get("layout", "bijoy"); s.setHtml(bijoy_html(name, effective(os.path.join(DATA, "layout.json"), name))); super().showEvent(e)
+
+
+# ------------------------------------------------------------------ the keyboard picture (like the printed Bijoy chart)
+class KeyboardView(QWidget):
+    """Draws the keyboard: big letter = plain key, red = Shift, grey bottom-left = AltGr, grey top-left = AltGr+Shift, tiny = the English key."""
+    OFFS = [0.0, 0.5, 0.75, 1.25]
+    def __init__(s, cfg=None):
+        super().__init__(); s.cfg = cfg or {}; s.setMinimumHeight(250); s.lay = {}; s.reload()
+    def reload(s): s.lay = effective(os.path.join(DATA, "layout.json"), s.cfg.get("layout", "bijoy")); s.update()
+    def hasHeightForWidth(s): return True
+    def heightForWidth(s, w): return int((w - 20) / 14.2 * 4 + 52)
+    def resizeEvent(s, e): s.setMinimumHeight(s.heightForWidth(s.width())); super().resizeEvent(e)
+    def sizeHint(s): return QSize(700, s.heightForWidth(700))
+    def paintEvent(s, e):
+        from PyQt6.QtGui import QFontMetricsF
+        p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); W = s.width(); u = (W - 20) / 14.2; g = u * 0.06
+        p.setBrush(QColor("#2f5d3a")); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(QRectF(0, 0, W, 4 * u + 46), 12, 12)
+        def put(rc, txt, size, color, align, bold=False):
+            if not txt: return
+            p.setPen(color); p.setFont(font(SANS, size, bold)); p.drawText(rc, align | Qt.AlignmentFlag.AlignVCenter, {"\u200c": "ZWNJ", "\u200d": "ZWJ"}.get(txt, txt))
+        for r, (chars, scs) in enumerate(ROWS):
+            x0 = 12 + s.OFFS[r] * u; y = 12 + r * u
+            for i, (ch, sc) in enumerate(zip(chars, scs)):
+                rc = QRectF(x0 + i * u, y, u - g, u - g); p.setBrush(QColor("#ffffff")); p.setPen(QPen(QColor("#c9d4cc"), 1)); p.drawRoundedRect(rc, 6, 6)
+                n, sh, a3, a4 = s.lay.get(sc, ("", "", "", ""))
+                put(QRectF(rc.x() + 3, rc.y() + 2, rc.width() * 0.36, rc.height() * 0.3), ch.upper() if ch.isalpha() else ch, max(7, u * 0.14), QColor("#9aa9a0"), Qt.AlignmentFlag.AlignLeft)
+                put(QRectF(rc.x() + rc.width() * 0.36, rc.y() + 2, rc.width() * 0.60, rc.height() * 0.42), sh, u * 0.30, QColor("#c1272d"), Qt.AlignmentFlag.AlignRight, True)
+                put(QRectF(rc.x() + rc.width() * 0.34, rc.y() + rc.height() * 0.42, rc.width() * 0.62, rc.height() * 0.54), n, u * 0.38, QColor("#14251a"), Qt.AlignmentFlag.AlignRight, True)
+                put(QRectF(rc.x() + 3, rc.y() + rc.height() * 0.55, rc.width() * 0.40, rc.height() * 0.4), a3, u * 0.24, QColor("#5d6f63"), Qt.AlignmentFlag.AlignLeft)
+                put(QRectF(rc.x() + 3, rc.y() + rc.height() * 0.22, rc.width() * 0.40, rc.height() * 0.3), a4, u * 0.22, QColor("#8a9a8e"), Qt.AlignmentFlag.AlignLeft)
+        p.setFont(font(SANS, max(8, u * 0.17))); ly = 12 + 4 * u + 6
+        for x, col, txt in ((12, "#14251a", "Big = plain key"), (12 + u * 2.6, "#c1272d", "Red = Shift"), (12 + u * 4.8, "#5d6f63", "Grey, bottom left = Right Alt (AltGr)"), (12 + u * 9.4, "#8a9a8e", "Light grey, upper left = AltGr + Shift")):
+            p.setPen(QColor("#ffffff") if col == "#14251a" else QColor(col).lighter(210)); p.drawText(QRectF(x, ly, u * 5, u * 0.3), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, txt)

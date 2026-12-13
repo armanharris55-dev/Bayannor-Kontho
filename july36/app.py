@@ -38,6 +38,8 @@ class July36:
         if s.cfg.get("ui_lang") not in ("en", "bn"):                      # first start: follow Windows (Bangla Windows -> Bangla app)
             from PyQt6.QtCore import QLocale; s.cfg["ui_lang"] = "bn" if QLocale.system().language() == QLocale.Language.Bengali else "en"
         i18n.set_lang(s.cfg["ui_lang"])
+        from . import VERSION as _V
+        if s.cfg.get("installed_version") != _V: s.cfg["installed_version"], s.cfg["installed_on"] = _V, time.time()          # when this version was first started
         s.engine, s.translator = Engine(s.cfg), Translator(s.cfg)
         s.rec = Recorder(lambda v: s.b.level.emit(v)); s.state = "idle"; s.t0 = 0.0; s.cap_key = None; s.ready = False
         s.splash = s.settings_win = s.perm = s.hist_win = s.upd_win = None

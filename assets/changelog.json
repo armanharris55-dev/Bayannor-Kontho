@@ -1,0 +1,32 @@
+{
+ "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
+ "releases": [
+  {
+   "version": "2.4",
+   "date": "2026-12-13",
+   "changes": [
+    "Toolbar language menu now has English, Unicode (Bijoy) and Banglish",
+    "Full Bijoy 52 and Banglish key guides inside Settings, Typing",
+    "Simpler Settings with its own Updates page",
+    "Developer and social links in Settings"
+   ]
+  },
+  {
+   "version": "2.3",
+   "date": "2026-12-12",
+   "changes": [
+    "Banglish typing: type ami, get আমি",
+    "Bijoy 52 layout matched to the printed Bijoy chart",
+    "Full-screen start-up screen",
+    "Gemini AI for more accurate voice and translation"
+   ]
+  },
+  {
+   "version": "1.0",
+   "date": "2026-12-01",
+   "changes": [
+    "First release of July 36: voice typing, Bijoy Unicode keyboard, translation"
+   ]
+  }
+ ]
+}

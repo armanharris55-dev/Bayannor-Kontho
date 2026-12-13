@@ -20,7 +20,7 @@ QPushButton#nav:hover{{background:#e1ebe4}}
 QPushButton#nav:checked{{background:#ffffff;color:{ACCENT_D_HEX};font-weight:600;border:1px solid {LINE_HEX}}}
 QFrame#card{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:12px}}
 QFrame#hero{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:14px}}
-QLabel#h1{{font-size:24px;font-weight:700}} QLabel#sub{{color:{MUTED_HEX}}} QLabel#h2{{font-size:15px;font-weight:700}}
+QLabel#big{{font-size:18px}} QLabel#h1{{font-size:24px;font-weight:700}} QLabel#sub{{color:{MUTED_HEX}}} QLabel#h2{{font-size:15px;font-weight:700}}
 """
 LICENCES = f"""{BRAND} uses these open-source components:
  - OpenAI Whisper models (MIT) and faster-whisper (MIT)
@@ -88,14 +88,21 @@ class SettingsWindow(QWidget):
         nm = QLabel(f"<span style='font-size:17px;font-weight:700'>{BRAND}</span><br><span style='color:{MUTED_HEX}'>{tr('Settings')}</span>"); th.addWidget(nm, 1); sv.addWidget(top)
         s.stack = QStackedWidget(); s.grp = QButtonGroup(s); s.grp.setExclusive(True)
         pages = [("General", "sliders-horizontal", s._general()), ("Hotkeys", "keyboard", s._hotkeys()), ("Microphone", "mic", s._mic()), ("Voice models", "audio-lines", s._models()), ("Gemini AI", "sparkles", s._gemini()),
-                 ("Translation", "languages", s._translation()), ("Typing", "type", s._typing()), ("About", "info", s._about())]
+                 ("Translation", "languages", s._translation()), ("Typing", "type", s._typing()), ("Updates", "refresh-cw", s._updates()), ("About", "info", s._about())]
         for i, (name, ic, pg) in enumerate(pages):
             b = QPushButton(name); b.setObjectName("nav"); b.setCheckable(True); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setIcon(icons.icon(ic, "#4b6154", 20, ACCENT_D_HEX)); b.setIconSize(QSize(20, 20))
             s.grp.addButton(b, i); sv.addWidget(b); s.stack.addWidget(pg)
         s.grp.idClicked.connect(s._go); sv.addStretch(1)
-        site = load_about().get("website_url") or "https://possify360.com/"
-        ft = QLabel(f"Version {VERSION}  ·  <a href='{site}' style='color:{ACCENT_HEX};text-decoration:none'>Possify 360</a>"); ft.setTextFormat(Qt.TextFormat.RichText); ft.setOpenExternalLinks(True)
-        ft.setStyleSheet(f"color:{MUTED_HEX};font-size:12px;padding:12px 8px"); sv.addWidget(ft)
+        ab = load_about(); dev = (ab.get("developer") or {}).get("name", ""); site = ab.get("website_url") or "https://possify360.com/"
+        ft = QLabel(f"<b style='color:#14251a'>{BRAND}</b> &nbsp;v{VERSION}<br>Powered by <a href='{site}' style='color:{ACCENT_HEX};text-decoration:none'>{ab.get('company', 'Possify 360')}</a>" + (f"<br>Developed by {dev}" if dev else ""))
+        ft.setTextFormat(Qt.TextFormat.RichText); ft.setOpenExternalLinks(True); ft.setStyleSheet(f"color:{MUTED_HEX};font-size:12px;padding:10px 8px 4px"); sv.addWidget(ft)
+        so = QWidget(); sh = QHBoxLayout(so); sh.setContentsMargins(6, 0, 6, 12); sh.setSpacing(6)
+        for ic, key, tip in (("facebook", "facebook_url", "Facebook"), ("instagram", "instagram_url", "Instagram"), ("globe", "website_url", "Website")):
+            u = ab.get(key)
+            if not u: continue
+            b2 = QPushButton(); b2.setIcon(icons.icon(ic, "#4b6154", 18, ACCENT_D_HEX)); b2.setIconSize(QSize(18, 18)); b2.setFixedSize(34, 34); b2.setToolTip(tip); b2.setCursor(Qt.CursorShape.PointingHandCursor)
+            b2.setStyleSheet(f"QPushButton{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:17px}} QPushButton:hover{{background:{ACCENT_L_HEX}}}"); b2.clicked.connect(lambda _, url=u: QDesktopServices.openUrl(QUrl(url))); sh.addWidget(b2)
+        sh.addStretch(1); sv.addWidget(so)
         root.addWidget(side); root.addWidget(s.stack, 1); s.grp.button(0).setChecked(True)
         s.mic_result.connect(s._mic_done); s.pack_progress.connect(s._pack_prog); s.gem_result.connect(s._gdone); i18n.localize(s)
         s.t = QTimer(s); s.t.timeout.connect(s._status); s.t.start(1000); s._status()
@@ -106,27 +113,43 @@ class SettingsWindow(QWidget):
 
     # ----- pages -----
     def _general(s):
-        c, v = card("Language and behaviour", icon="globe"); s.lg = QComboBox(); s.lg.addItem("Bangla (Unicode)", "uni"); s.lg.addItem("English", "en"); s.lg.setCurrentIndex(s.lg.findData(s.cfg["lang"]))
-        s.lg.activated.connect(lambda: s.app.set_lang(s.lg.currentData())); v.addWidget(row("Typing and voice language", s.lg))
+        c, v = card("App", icon="sliders-horizontal")
         s.ul = QComboBox(); s.ul.setProperty("nolocalize", True); s.ul.addItem("English", "en"); s.ul.addItem("বাংলা", "bn"); s.ul.setCurrentIndex(s.ul.findData(s.cfg.get("ui_lang") or i18n.lang))
         s.ul.activated.connect(lambda: s.app.set_ui_lang(s.ul.currentData())); v.addWidget(row("App language", s.ul))
         s.au = QCheckBox(f"Start {BRAND} when Windows starts"); s.au.setChecked(s.cfg.get("autostart", True)); s.au.toggled.connect(s._auto); v.addWidget(s.au)
         s.ap = QCheckBox("Add punctuation and capital letters automatically"); s.ap.setChecked(s.cfg.get("auto_punct", True)); s.ap.toggled.connect(lambda x: s._set("auto_punct", x)); v.addWidget(s.ap)
         s.sn = QCheckBox("Play a soft sound when recording starts and ends"); s.sn.setChecked(s.cfg.get("sounds", True)); s.sn.toggled.connect(lambda x: s._set("sounds", x)); v.addWidget(s.sn)
         s.sp = QCheckBox("Show the start-up screen"); s.sp.setChecked(s.cfg.get("splash", True)); s.sp.toggled.connect(lambda x: s._set("splash", x)); v.addWidget(s.sp)
-        c2, v2 = card("Toolbar", "Drag the toolbar from anywhere to move it. Right-click it for more options.", "panel-left-close")
+        s.sf = QCheckBox("Start-up screen fills the whole screen"); s.sf.setChecked(s.cfg.get("splash_full", True)); s.sf.toggled.connect(lambda x: s._set("splash_full", x)); v.addWidget(s.sf)
+        c2, v2 = card("Toolbar", "Drag it from anywhere to move it. Right-click it for more options. Switch language from the toolbar's Language button.", "panel-left-close")
         s.sz = QSlider(Qt.Orientation.Horizontal); s.sz.setRange(50, 150); s.sz.setValue(s.cfg.get("ui_scale", 90)); s.szl = QLabel(f"{s.sz.value()} %"); s.szl.setFixedWidth(50)
         s.sz.valueChanged.connect(lambda x: s.szl.setText(f"{x} %")); s.sz.sliderReleased.connect(lambda: s._set("ui_scale", s.sz.value()))
         w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.addWidget(s.sz, 1); h.addWidget(s.szl); v2.addWidget(row("Size", w))
         s.ah = QCheckBox("Fade the toolbar when I am not using it"); s.ah.setChecked(s.cfg.get("autohide", True)); s.ah.toggled.connect(lambda x: s._set("autohide", x)); v2.addWidget(s.ah)
         s.ha = secs((2, 3, 4, 5, 6, 8, 10, 15, 20, 30), int(s.cfg.get("hide_after", 4))); s.ha.activated.connect(lambda: s._set("hide_after", s.ha.currentData())); v2.addWidget(row("Fade after", s.ha))
         s.ca = secs((3, 4, 5, 6, 8, 10, 15, 20, 30, 60), int(s.cfg.get("collapse_after", 6)), True); s.ca.activated.connect(lambda: s._set("collapse_after", s.ca.currentData())); v2.addWidget(row("Then collapse to the logo after", s.ca))
-        n = QLabel("A faded toolbar is see-through, like a watermark, and ignores clicks. Double-click it to bring it back. When it is collapsed, click the logo to open it."); n.setWordWrap(True); n.setObjectName("sub"); v2.addWidget(n)
+        n = QLabel("A faded toolbar is see-through and ignores clicks. Double-click it to bring it back. When it is collapsed, click the logo to open it."); n.setWordWrap(True); n.setObjectName("sub"); v2.addWidget(n)
         rp = btn("Reset toolbar position", "rotate-ccw"); rp.clicked.connect(lambda: s.app.reset_pos()); v2.addWidget(rp, 0, Qt.AlignmentFlag.AlignLeft)
-        c3, v3 = card("Updates", f"You have version {VERSION}. {BRAND} looks for a new version on GitHub every time it starts (and every 6 hours while it runs).", "refresh-cw")
-        un = QLabel("Updates are required: when a new version exists and the internet works, it is installed first and the old version does not start."); un.setWordWrap(True); un.setObjectName("sub"); v3.addWidget(un)
-        ub = btn("Check for updates now", "refresh-cw"); ub.clicked.connect(lambda: s.app.check_updates(True)); v3.addWidget(ub, 0, Qt.AlignmentFlag.AlignLeft)
-        return page("General", "The basics.", c, c2, c3)
+        return page("General", None, c, c2)
+    def _updates(s):
+        c, v = card("Updates", icon="refresh-cw")
+        s.ui1 = QLabel(); s.ui1.setTextFormat(Qt.TextFormat.RichText); s.ui1.setObjectName("big"); v.addWidget(s.ui1)
+        s.ui2 = QLabel(); s.ui2.setTextFormat(Qt.TextFormat.RichText); s.ui2.setObjectName("sub"); v.addWidget(s.ui2)
+        ub = btn("Check for updates now", "refresh-cw", "primary", "#ffffff"); ub.setMinimumHeight(40); ub.clicked.connect(lambda: s.app.check_updates(True)); v.addWidget(ub, 0, Qt.AlignmentFlag.AlignLeft)
+        au = QCheckBox("Look for new versions automatically"); au.setChecked(s.cfg.get("auto_update", True)); au.toggled.connect(lambda x: s._set("auto_update", x)); v.addWidget(au)
+        n = QLabel("A new version is installed before the app starts, so everyone always has the latest fixes."); n.setWordWrap(True); n.setObjectName("sub"); v.addWidget(n)
+        c2, v2 = card("What changed", icon="history")
+        try:
+            with open(asset("changelog.json"), encoding="utf-8") as f: rel = json.load(f).get("releases", [])
+        except Exception: rel = []
+        for r in rel:
+            items = "".join(f"<li>{x}</li>" for x in r.get("changes", []))
+            l = QLabel(f"<b style='font-size:14px'>Version {r.get('version', '')}</b> <span style='color:{MUTED_HEX}'>&nbsp;{r.get('date', '')}</span><ul style='margin-top:3px;margin-bottom:6px'>{items}</ul>"); l.setTextFormat(Qt.TextFormat.RichText); l.setWordWrap(True); v2.addWidget(l)
+        return page("Updates", None, c, c2)
+    def _upd_text(s):
+        import time as _t
+        fmt = lambda ts: _t.strftime("%d %b %Y, %I:%M %p", _t.localtime(float(ts))) if ts else tr("never")
+        s.ui1.setText(f"{tr('Installed version')}: <b>{VERSION}</b>"); s.ui2.setText(f"{tr('Installed on')}: {fmt(s.cfg.get('installed_on'))}<br>{tr('Last checked')}: {fmt(s.cfg.get('last_update_check'))}")
     def _hotkeys(s):
         c, v = card("Keyboard shortcuts", "Click a button, then press the keys you want (for example Alt, F8 or Ctrl+Shift+L). Esc cancels.", "keyboard"); s.hk = {}
         for key, label in (("ptt", "Push-to-talk (hold, speak, release)"), ("hk_lang", "Switch language"), ("hk_translate", "Translate selected text")):
@@ -215,20 +238,36 @@ class SettingsWindow(QWidget):
         [v.addWidget(x) for x in (s.pk, s.pb, s.bar)]; v.setAlignment(s.pb, Qt.AlignmentFlag.AlignLeft); s._pk()
         return page("Translation", "Online first; the offline pack works without internet. Pick the languages with the Translate button on the toolbar.", c)
     def _typing(s):
-        c, v = card("Unicode Bangla keyboard", "Type with your physical keyboard; Bangla appears in every app. Switch to Bangla with the Language button or the language hotkey.", "type")
+        from .chart_win import KeyboardView, bijoy_html, banglish_html
+        from ..keyboard.layout import effective
+        from PyQt6.QtWidgets import QTextBrowser
+        c, v = card("Keyboard", "Pick how you type Bangla. Switch between English, Unicode and Banglish from the toolbar's Language button.", "type")
         s.ly = QComboBox(); s.ly.addItem("Bijoy 52 (Unicode)", "bijoy"); s.ly.addItem("Banglish: type ami, get আমি", "banglish"); s.ly.addItem("Bangla national layout (BDS 1738)", "national"); s.ly.setCurrentIndex(max(0, s.ly.findData(s.cfg.get("layout", "bijoy"))))
-        s.ly.activated.connect(lambda: s._set("layout", s.ly.currentData())); v.addWidget(row("Keyboard layout", s.ly))
+        s.ly.activated.connect(lambda: (s._set("layout", s.ly.currentData()), s._guide())); v.addWidget(row("Layout", s.ly))
         s.ko = QComboBox(); s.ko.addItem("Bijoy style: type ি ে ৈ BEFORE the consonant", "visual"); s.ko.addItem("Unicode order: type ি ে ৈ AFTER the consonant", "unicode"); s.ko.setCurrentIndex(s.ko.findData(s.cfg.get("kar_order", "visual")))
-        s.ko.activated.connect(lambda: s._set("kar_order", s.ko.currentData())); v.addWidget(row("Kar typing order", s.ko))
-        cb = btn("Show the keyboard chart (what each key types)", "keyboard"); cb.clicked.connect(s.app.open_chart); eb = btn("Edit the key layout file (advanced: change single keys)", "file-text"); eb.clicked.connect(s.app.edit_layout)
-        v.addWidget(cb, 0, Qt.AlignmentFlag.AlignLeft); v.addWidget(eb, 0, Qt.AlignmentFlag.AlignLeft)
+        s.ko.activated.connect(lambda: s._set("kar_order", s.ko.currentData())); s.kor = row("Kar typing order", s.ko); v.addWidget(s.kor)
+        s.kv = KeyboardView(s.cfg); s.kvc, kvv = card("Keyboard map", "Every key and what it types. Big letter = the key, red = with Shift, grey = with Right Alt (AltGr)."); kvv.addWidget(s.kv)
+        s.gd = QTextBrowser(); s.gd.setFrameShape(QFrame.Shape.NoFrame); s.gd.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); s.gd.setStyleSheet("background:transparent"); s.gd.setOpenExternalLinks(True)
+        s.gdc, gv = card("Full key list"); gv.addWidget(s.gd)
         c2, v2 = card("Good to know", icon="info")
-        for t in ("Banglish: choose \"Banglish\" above, then type English letters. ami = আমি, bangla = বাংলা, kothay = কথায়. Small o is silent inside a word (kolom = কলম) and ো at the end (bhalo = ভালো); capital O always gives ো. Capitals: T ট, D ড, N ণ, S শ, R ড়. ng = ং, ^ = ঁ, ,, = ্ (hasanta). Space or a click ends the word; Backspace edits it.",
-                  "Shift types the second letter on a key (for example F = া, Shift+F = অ). Right Alt (AltGr) adds independent vowels: AltGr+D = ই, AltGr+S = উ, AltGr+C = এ.",
+        for t in ("Shift types the second letter on a key (F = া, Shift+F = অ). Right Alt (AltGr) adds independent vowels: AltGr+D = ই, AltGr+S = উ, AltGr+C = এ.",
                   "A kar typed where no consonant comes before it becomes the whole vowel: ি at the start of a word is ই, ে is এ. Shift+F then F gives আ.",
-                  "Conjuncts: consonant, then ্ (the G key), then consonant. Reph: Shift+A (র্) before the consonant. Ra-phala: Z. Ya-phala: Shift+Z."):
+                  "Conjuncts: consonant, then ্ (the G key), then consonant. Reph: Shift+A (র্) before the consonant. Ra-phala: Z. Ya-phala: Shift+Z.",
+                  "Banglish: small o is silent inside a word and ো at the end (bhalo = ভালো). Capital O = ো, capital T D N S R = ট ড ণ শ ড়. _ is an invisible break (bo_i = বই). Space or a click ends the word."):
             l = QLabel(t); l.setWordWrap(True); l.setObjectName("sub"); v2.addWidget(l)
-        return page("Typing", "Unicode Bangla, Bijoy style.", c, c2)
+        eb = btn("Edit the key layout file (advanced: change single keys)", "file-text"); eb.clicked.connect(s.app.edit_layout); v2.addWidget(eb, 0, Qt.AlignmentFlag.AlignLeft)
+        s._guide_fns = (bijoy_html, banglish_html, effective); s._guide()
+        return page("Typing", None, c, s.kvc, s.gdc, c2)
+    def _guide(s):
+        """Show the key picture and the full list for the chosen layout (right inside this page)."""
+        import os
+        from ..settings import DATA
+        bj, bl, eff = s._guide_fns; name = s.cfg.get("layout", "bijoy"); ban = name == "banglish"
+        s.kvc.setVisible(not ban); s.kor.setVisible(not ban); s.kv.cfg = s.cfg; s.kv.reload()
+        s.gd.setHtml(bl() if ban else bj(name, eff(os.path.join(DATA, "layout.json"), name))); s._fit_guide()
+    def _fit_guide(s):
+        w = max(300, s.gd.viewport().width() or 640); s.gd.document().setTextWidth(w); s.gd.setFixedHeight(int(s.gd.document().size().height()) + 14)
+    def resizeEvent(s, e): super().resizeEvent(e); hasattr(s, "gd") and QTimer.singleShot(0, s._fit_guide)
     def _about(s):
         a = load_about(); dev = a.get("developer", {}) or {}; cards = []
         hero = QFrame(); hero.setObjectName("hero"); hv = QVBoxLayout(hero); hv.setContentsMargins(26, 22, 26, 22); hv.setSpacing(10); top = QHBoxLayout(); top.setSpacing(18); lg = QLabel(); pm = logo_pixmap() or app_icon()[1]
@@ -303,7 +342,7 @@ class SettingsWindow(QWidget):
     def _status(s):
         for k, (lab, b) in s.mrow.items():
             kind, txt, can = s.app.model_status(k); lab.setText(st(kind, txt)); b.setEnabled(can)
-        s.lg.setCurrentIndex(max(0, s.lg.findData(s.cfg["lang"]))); h = s.app.hook
+        s._upd_text(); h = s.app.hook
         s.st.setText(st("ok", "Keyboard hook running") if h.ok else st("bad", "Keyboard hook: " + (h.err or "not running")))
         s.st.setText(s.st.text() + "<br>" + (st("warn", f"The focused app runs as administrator. Start {BRAND} as administrator to type into it.") if s.app.elevated_issue() else st("ok", "Window access normal")))
     def closeEvent(s, e): s.app.save(); e.accept()
