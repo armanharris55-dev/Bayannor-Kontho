@@ -130,6 +130,13 @@ class SettingsWindow(QWidget):
             b = QPushButton(name); b.setObjectName("nav"); b.setCheckable(True); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setIcon(icons.icon(ic, "#4b6154", 20, ACCENT_D_HEX)); b.setIconSize(QSize(20, 20))
             s.grp.addButton(b, i); sv.addWidget(b); s.stack.addWidget(pg)
         s.grp.idClicked.connect(s._go); sv.addStretch(1)
+        lg_box = QFrame(); lg_box.setObjectName("langbox"); lg_box.setStyleSheet(f"QFrame#langbox{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:14px}}"); lv = QVBoxLayout(lg_box); lv.setContentsMargins(12, 10, 12, 12); lv.setSpacing(8)
+        ll = QLabel(tr("App language")); ll.setStyleSheet(f"color:{MUTED_HEX};font-size:12px;font-weight:700;border:none"); lv.addWidget(ll); lr = QHBoxLayout(); lr.setSpacing(6)
+        for code, name in (("en", "English"), ("bn", "বাংলা")):
+            lb = QPushButton(name); lb.setProperty("nolocalize", True); lb.setCursor(Qt.CursorShape.PointingHandCursor); on = (s.cfg.get("ui_lang") or i18n.lang) == code
+            lb.setStyleSheet(f"QPushButton{{border-radius:10px;padding:7px 4px;font-weight:700;border:1px solid {LINE_HEX};background:{ACCENT_HEX if on else '#f6f9f6'};color:{'#ffffff' if on else INK_HEX}}}QPushButton:hover{{background:{ACCENT_HEX if on else ACCENT_L_HEX}}}")
+            lb.clicked.connect(lambda _, c=code: s.app.set_ui_lang(c)); lr.addWidget(lb, 1)
+        lv.addLayout(lr); sv.addWidget(lg_box); sv.addSpacing(8)
         ab = load_about(); dev = (ab.get("developer") or {}).get("name", ""); site = ab.get("website_url") or "https://possify360.com/"
         ft = QLabel(f"<b style='color:#14251a'>{BRAND}</b> &nbsp;v{VERSION}<br>Powered by <a href='{site}' style='color:{ACCENT_HEX};text-decoration:none'>{ab.get('company', 'Possify 360')}</a>" + (f"<br>Developed by {dev}" if dev else ""))
         ft.setTextFormat(Qt.TextFormat.RichText); ft.setOpenExternalLinks(True); ft.setStyleSheet(f"color:{MUTED_HEX};font-size:12px;padding:10px 8px 4px"); sv.addWidget(ft)
@@ -151,8 +158,6 @@ class SettingsWindow(QWidget):
     # ----- pages -----
     def _general(s):
         c, v = card("App", icon="sliders-horizontal")
-        s.ul = QComboBox(); s.ul.setProperty("nolocalize", True); s.ul.addItem("English", "en"); s.ul.addItem("বাংলা", "bn"); s.ul.setCurrentIndex(s.ul.findData(s.cfg.get("ui_lang") or i18n.lang))
-        s.ul.activated.connect(lambda: s.app.set_ui_lang(s.ul.currentData())); v.addWidget(row("App language", s.ul))
         s.au = Switch(f"Start {BRAND} when Windows starts", "Ready in the tray every time you turn the PC on."); s.au.setChecked(s.cfg.get("autostart", True)); s.au.toggled.connect(s._auto); v.addWidget(s.au)
         s.ap = Switch("Add punctuation and capital letters automatically", "Voice typing adds full stops, commas and capitals for you."); s.ap.setChecked(s.cfg.get("auto_punct", True)); s.ap.toggled.connect(lambda x: s._set("auto_punct", x)); v.addWidget(s.ap)
         s.sn = Switch("Play a soft sound when recording starts and ends", "Also plays the chime when an update arrives."); s.sn.setChecked(s.cfg.get("sounds", True)); s.sn.toggled.connect(lambda x: s._set("sounds", x)); v.addWidget(s.sn)
@@ -290,7 +295,6 @@ class SettingsWindow(QWidget):
             ww = QWidget(); hh = QHBoxLayout(ww); hh.setContentsMargins(0, 0, 0, 0); hh.addWidget(sl, 1); hh.addWidget(lb); v0.addWidget(row(label, ww))
         cdim("card_w", 320, 900, "Translation card width"); cdim("card_h", 120, 700, "Translation card height", "Automatic")
         nc = QLabel("The card can be moved by dragging it, and resized with the little grip in its bottom-right corner. The words wrap to its width."); nc.setWordWrap(True); nc.setObjectName("sub"); v0.addWidget(nc)
-        s.tch = Switch("Show a small Translate button when I right-click", "Select some text, right-click, then click Translate."); s.tch.setChecked(s.cfg.get("tr_chip", True)); s.tch.toggled.connect(lambda x: s._set("tr_chip", x)); v0.addWidget(s.tch)
         sp = btn("Open the Translator pad", "languages"); sp.clicked.connect(lambda: s.app.open_study()); v0.addWidget(sp, 0, Qt.AlignmentFlag.AlignLeft)
         return page("Translation", "Online first; the offline pack works without internet. Pick the languages with the Translate button on the toolbar.", c0, c)
     def _typing(s):
@@ -305,15 +309,16 @@ class SettingsWindow(QWidget):
         s.kv = KeyboardView(s.cfg); s.kvc, kvv = card("Keyboard map", "Every key and what it types. Big letter = the key, red = with Shift, grey = with Right Alt (AltGr)."); kvv.addWidget(s.kv)
         s.gd = QTextBrowser(); s.gd.setFrameShape(QFrame.Shape.NoFrame); s.gd.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); s.gd.setStyleSheet("background:transparent"); s.gd.setOpenExternalLinks(True)
         s.gdc, gv = card("Full key list"); gv.addWidget(s.gd)
+        s.kl = btn("Show the full key list", "file-text"); s.kl.setCheckable(True); s.kl.toggled.connect(lambda on: (s.gdc.setVisible(on), s.kl.setText(tr("Hide the full key list") if on else tr("Show the full key list")), s._fit_guide())); v.addWidget(s.kl, 0, Qt.AlignmentFlag.AlignLeft); s.gdc.setVisible(False)
         c2, v2 = card("Good to know", icon="info")
         for t in ("Shift types the second letter on a key (F = া, Shift+F = অ). Right Alt (AltGr) adds independent vowels: AltGr+D = ই, AltGr+S = উ, AltGr+C = এ.",
                   "A kar typed where no consonant comes before it becomes the whole vowel: ি at the start of a word is ই, ে is এ. Shift+F then F gives আ.",
                   "Conjuncts: consonant, then ্ (the G key), then consonant. Reph: Shift+A (র্) before the consonant. Ra-phala: Z. Ya-phala: Shift+Z.",
                   "Banglish: small o is silent inside a word and ো at the end (bhalo = ভালো). Capital O = ো, capital T D N S R = ট ড ণ শ ড়. _ is an invisible break (bo_i = বই). Space or a click ends the word."):
-            l = QLabel(t); l.setWordWrap(True); l.setObjectName("sub"); v2.addWidget(l)
+            l = QLabel("•  " + t); l.setWordWrap(True); l.setStyleSheet("padding:3px 0"); v2.addWidget(l)
         eb = btn("Edit the key layout file (advanced: change single keys)", "file-text"); eb.clicked.connect(s.app.edit_layout); v2.addWidget(eb, 0, Qt.AlignmentFlag.AlignLeft)
         s._guide_fns = (bijoy_html, banglish_html, effective); s._guide()
-        return page("Typing", None, c, s.kvc, s.gdc, c2)
+        return page("Typing", "Choose how you type Bangla. Everything below follows your choice.", c, s.kvc, c2, s.gdc)
     def _guide(s):
         """Show the key picture and the full list for the chosen layout (right inside this page)."""
         import os

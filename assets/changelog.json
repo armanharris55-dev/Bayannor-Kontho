@@ -2,7 +2,17 @@
  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
  "releases": [
   {
-   "version": "2.6",
+   "version": "2.9",
+   "date": "2026-12-14",
+   "changes": [
+    "Select text with a mouse or touch pad and let go: the Translate button now appears reliably (the right-click button is gone)",
+    "Toolbar: the collapsed logo stays on the left edge; the open bar always appears at the top centre; it tucks away while Settings is open",
+    "Typing settings tidied: the long key list is hidden until you ask for it",
+    "How to use July 36: a picture for every toolbar part and for translating selected text"
+   ]
+  },
+  {
+   "version": "2.8",
    "date": "2026-12-14",
    "changes": [
     "Select text and let go of the mouse: a Translate button appears (or translate automatically; choose in Settings, Translation)",

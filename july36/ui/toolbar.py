@@ -157,7 +157,7 @@ class Toolbar(QWidget):
         s.cfg, s.state, s.levels, s.drag, s.hover, s.note = cfg, "idle", [0.0] * 9, None, None, ""
         s.pc, s.p0, s.dragging = None, None, False; s.lp = s.tp = None; s.bubble = None; s.logo = logo_pixmap(); s.hv, s.ripples = {}, []
         s.faded, s.t_act, s.t_fade, s.menu_open, s._ofade = False, time.time(), 0.0, False, None
-        s.side = cfg.get("dock_side", "right"); s.full_pos = QPoint(*cfg["full_pos"]) if cfg.get("full_pos") else None          # screen edge the logo + arrow sits on; where the full bar was
+        s.side = "left"; s.full_pos = QPoint(*cfg["full_pos"]) if cfg.get("full_pos") else None          # screen edge the logo + arrow sits on; where the full bar was
         s.fx = QTimer(s); s.fx.timeout.connect(s._fx)
         s.anim = QTimer(s); s.anim.timeout.connect(s.update)
         s.poll = QTimer(s); s.poll.timeout.connect(s._outside); s.poll.start(80); s.top = QTimer(s); s.top.timeout.connect(s._keep_top); s.top.start(3000)
@@ -213,19 +213,18 @@ class Toolbar(QWidget):
         s._close_popups(); s.faded = False; s.hover = None; s.t_act = time.time(); s.setWindowOpacity(1.0)
         if on and not s.cfg.get("collapsed"):                           # remember where the full bar was, and which edge is nearest
             s.full_pos = s.pos(); s.cfg["full_pos"] = [s.full_pos.x(), s.full_pos.y()]
-            scr = QGuiApplication.screenAt(s.frameGeometry().center()) or QGuiApplication.primaryScreen(); s.side = "right" if s.frameGeometry().center().x() > scr.availableGeometry().center().x() else "left"; s.cfg["dock_side"] = s.side
+            s.side = "left"; s.cfg["dock_side"] = "left"
         s.cfg["collapsed"] = bool(on); s.apply_scale()
-        if on: s._dock(s.full_pos.y() if s.full_pos else None)
+        if on: s._dock(s.cfg.get("dock_y"))
         else: s._undock()
         s.update(); s.moved.emit()
     def _screen_rect(s):
         scr = QGuiApplication.screenAt(s.frameGeometry().center()) or QGuiApplication.primaryScreen(); return scr.availableGeometry()
     def _dock(s, y=None):
         """Stick the logo + arrow pill to the left or right screen edge (flush), at the same height as before."""
-        a = s._screen_rect(); y = s.y() if y is None else y
+        a = s._screen_rect(); y = (a.center().y() - s.height() // 2) if y is None else y
         x = (a.right() + 1 - s.total() - M) if s.side == "right" else (a.left() - M); y = min(max(a.top() - M + 4, y), a.bottom() - s.height() + M - 4); s.move(x, y)
-    def _undock(s):
-        a = s._screen_rect(); fp = s.full_pos or s.default_pos(); x = min(max(a.left() - M + 4, fp.x()), a.right() - s.width() + M - 4); y = min(max(a.top() - M, fp.y()), a.bottom() - s.height() + M); s.move(x, y)
+    def _undock(s): s.move(s.default_pos())                                                                  # the open bar always appears at the top centre of the screen
     def _idle_tick(s):
         if not s.isVisible() or s.dragging: return
         now = time.time(); c = s.cfg; g = s.frameGeometry(); over = QRect(g.x() + M, g.y() + M, s.total(), s.box_h).contains(QCursor.pos())
@@ -356,7 +355,7 @@ class Toolbar(QWidget):
             if not s.dragging and (e.globalPosition() - s.p0).manhattanLength() > 6: s.dragging = True; s._close_popups(); s.bubble.hide()
             if s.dragging:
                 np_ = (e.globalPosition() - s.drag).toPoint()
-                if s.cfg.get("collapsed"): a = s._screen_rect(); np_ = QPoint(s.x(), min(max(a.top() - M, np_.y()), a.bottom() - s.height() + M))      # docked: slide up/down along the edge only
+                if s.cfg.get("collapsed"): a = s._screen_rect(); np_ = QPoint(s.x(), min(max(a.top() - M, np_.y()), a.bottom() - s.height() + M)); s.cfg["dock_y"] = np_.y()      # docked: slide up/down along the edge only
                 s.move(np_)
             return
         h = s._hit(e.position().toPoint())
@@ -383,4 +382,4 @@ class Toolbar(QWidget):
         elif n == "gear": s._close_popups(); s.settings_req.emit()
         elif n in ("logo", "toggle"): s.set_collapsed(not s.cfg.get("collapsed"))
     def default_pos(s):
-        a = QGuiApplication.primaryScreen().availableGeometry(); return QPoint(a.center().x() - s.width() // 2, a.bottom() - s.height() - 36)
+        a = QGuiApplication.primaryScreen().availableGeometry(); return QPoint(a.center().x() - s.width() // 2, a.top() - M + 14)

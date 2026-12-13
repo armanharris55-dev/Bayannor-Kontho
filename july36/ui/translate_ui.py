@@ -1,7 +1,7 @@
 """Translation windows: the result card that appears above selected text (web pages, PDFs, any read-only text), and the Study pad
 (two panes: type or paste on the left, the translation appears on the right by itself)."""
 import threading
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QPoint, QRectF
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QPoint, QRectF, QSize
 from PyQt6.QtGui import QPainter, QColor, QPen, QGuiApplication, QCursor
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextEdit, QComboBox, QApplication, QListWidget, QSizeGrip
 from .theme import app_icon, logo_pixmap, ACCENT_HEX, ACCENT_D_HEX, ACCENT_L_HEX, MUTED_HEX, LINE_HEX, INK_HEX, shadow
@@ -30,7 +30,8 @@ class TranslateCard(QWidget):
         hd = QHBoxLayout(); hd.setSpacing(8); il = QLabel(); il.setPixmap(icons.pixmap("languages", ACCENT_HEX, 18, 2.2)); hd.addWidget(il)
         s.chip = QLabel(); s.chip.setStyleSheet(f"background:{ACCENT_L_HEX};color:{ACCENT_D_HEX};border-radius:11px;padding:3px 11px;font-weight:700"); hd.addWidget(s.chip)
         s.mt = QLabel(""); s.mt.setObjectName("sub"); hd.addWidget(s.mt)
-        hd.addStretch(1); x = QPushButton("×"); x.setFixedSize(28, 28); x.setCursor(Qt.CursorShape.PointingHandCursor); x.setStyleSheet(f"QPushButton{{border:none;background:transparent;font-size:20px;color:{MUTED_HEX}}}QPushButton:hover{{background:{ACCENT_L_HEX};border-radius:14px}}"); x.clicked.connect(s.close); hd.addWidget(x); v.addLayout(hd)
+        hd.addStretch(1); x = QPushButton(); x.setIcon(icons.icon("x", INK_HEX, 16)); x.setIconSize(QSize(16, 16)); x.setFixedSize(32, 32); x.setToolTip(tr("Close")); x.setCursor(Qt.CursorShape.PointingHandCursor)
+        x.setStyleSheet(f"QPushButton{{border:1px solid {LINE_HEX};background:#ffffff;border-radius:16px}}QPushButton:hover{{background:#fde8e6;border-color:#e9b3ae}}"); x.clicked.connect(s.close); hd.addWidget(x); v.addLayout(hd)
         s.body = QTextEdit(); s.body.setReadOnly(True); s.body.setFrameShape(QTextEdit.Shape.NoFrame); s.body.setStyleSheet("QTextEdit{background:transparent;border:none;font-size:17px;padding:0}")
         s.body.document().setDocumentMargin(0); s.body.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); v.addWidget(s.body, 1)
         s.ol = QLabel(); s.ol.setObjectName("sub"); s.ol.setWordWrap(True); s.ol.setStyleSheet(f"color:{MUTED_HEX};border-top:1px solid {LINE_HEX};padding-top:8px"); v.addWidget(s.ol)
@@ -47,6 +48,15 @@ class TranslateCard(QWidget):
         s.body.setMinimumHeight(34); s.body.setMaximumHeight(16777215)
         if s.fixh: s.resize(s.width(), s.fixh + 2 * s.M)
         s._h0 = s.height(); s._place(anchor)
+        s._t0 = __import__("time").time(); s._watch = QTimer(s); s._watch.timeout.connect(s._outside); s._watch.start(80)
+    def _outside(s):
+        """A click anywhere outside the card closes it (clicks inside, dragging and resizing keep it open)."""
+        try:
+            import sys, ctypes, time
+            if sys.platform != "win32" or time.time() - s._t0 < 0.6: return
+            if ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000 and not s.frameGeometry().adjusted(s.M, s.M, -s.M, -s.M).contains(QCursor.pos()):
+                if QApplication.activePopupWidget() is None: s.close()
+        except Exception: pass
     def _fill(s, orig, out, src, tgt, mode=""):
         s.out, s.orig, s.src, s.tgt = out, orig, src, tgt
         s.chip.setText(f"{lname(src) if src != 'auto' else tr('Auto-detect')}  →  {lname(tgt)}"); s.mt.setText(tr(MODE_TXT[mode]) if MODE_TXT.get(mode) else ""); s.body.setPlainText(out)
@@ -161,7 +171,18 @@ class TranslateChip(QWidget):
         s.M = 10; s.label = tr("Translate"); s.resize(122 + 2 * s.M, 36 + 2 * s.M); g = (QGuiApplication.screenAt(QPoint(x, y)) or QGuiApplication.primaryScreen()).availableGeometry()
         px = max(g.left(), min(x - 60 - s.M, g.right() - s.width())); py = y - s.height() - 6 + s.M
         if py < g.top(): py = y + 30
-        s.move(px, py); s.show(); QTimer.singleShot(3600, s.close)
+        s.move(px, py); s.show(); QTimer.singleShot(12000, s.close)
+        s._t0 = __import__("time").time(); s._watch = QTimer(s); s._watch.timeout.connect(s._away); s._watch.start(70)
+    def _away(s):
+        """The button goes away by itself when the user clicks somewhere else, or moves the pointer well away from it."""
+        try:
+            import sys, ctypes, time
+            pos = QCursor.pos(); g = s.frameGeometry().adjusted(s.M - 6, s.M - 6, -(s.M - 6), -(s.M - 6)); inside = g.contains(pos)
+            far = not g.adjusted(-110, -90, 110, 90).contains(pos)
+            down = sys.platform == "win32" and bool(ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000)
+            if time.time() - s._t0 < 0.25: return
+            if far or (down and not inside): s.close()
+        except Exception: pass
     def enterEvent(s, e): s.hov = True; s.setCursor(Qt.CursorShape.PointingHandCursor); s.update()
     def leaveEvent(s, e): s.hov = False; s.update()
     def mousePressEvent(s, e): s.clicked.emit(); s.close()

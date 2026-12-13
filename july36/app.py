@@ -25,7 +25,7 @@ class Bridge(QObject):
     ptt_start = pyqtSignal(); ptt_stop = pyqtSignal(bool); hotkey = pyqtSignal(str); captured = pyqtSignal(str)
     level = pyqtSignal(float); msg = pyqtSignal(str, str, int); state = pyqtSignal(str)
     progress = pyqtSignal(int, str); ready = pyqtSignal(); dl = pyqtSignal(str, int, str); models_changed = pyqtSignal()
-    upd_found = pyqtSignal(object); upd_toast = pyqtSignal(object); upd_offer = pyqtSignal(str); upd_msg = pyqtSignal(str); upd_install = pyqtSignal(str); tr_card = pyqtSignal(object); upd_dl = pyqtSignal(); rclick = pyqtSignal(int, int); sel_end = pyqtSignal(int, int)
+    upd_found = pyqtSignal(object); upd_toast = pyqtSignal(object); upd_offer = pyqtSignal(str); upd_msg = pyqtSignal(str); upd_install = pyqtSignal(str); tr_card = pyqtSignal(object); upd_dl = pyqtSignal(); rclick = pyqtSignal(int, int); sel_end = pyqtSignal(int, int, bool)
 
 class HookCB:
     def __init__(s, b): s.b = b
@@ -34,7 +34,7 @@ class HookCB:
     def hotkey(s, n): s.b.hotkey.emit(n)
     def captured(s, c): s.b.captured.emit(c)
     def right_click(s, x, y): s.b.rclick.emit(x, y)
-    def select_end(s, x, y): s.b.sel_end.emit(x, y)
+    def select_end(s, x, y, ib=False): s.b.sel_end.emit(x, y, ib)
 
 class July36:
     def __init__(s, qapp):
@@ -133,7 +133,7 @@ class July36:
         m = getattr(s, "mini", None)
         if m: m.close(); s.mini = None
         if s.splash: sp, s.splash = s.splash, None; sp.finish()
-        p = s.cfg.get("pos"); s.tb.move(QPoint(*p) if p and s._on_screen(p) else s.tb.default_pos()); s.tb.show(); s.tb.fade_in()
+        s.tb.side = "left"; s.tb._dock(s.cfg.get("dock_y")) if s.cfg.get("collapsed") else s.tb.move(s.tb.default_pos()); s.tb.show(); s.tb.fade_in()          # open bar: always top centre; collapsed: logo + arrow on the left edge
         s.ensure_model(s.cur_key()); QTimer.singleShot(8000, s.ensure_pack)                          # 2.5 GB translation pack: starts by itself a few seconds after the app opens
         if s.cfg.get("auto_update", True):                                                          # the start-up check already ran; keep checking while the app stays open all day
             s._upd_timer = QTimer(); s._upd_timer.timeout.connect(lambda: s.cfg.get("auto_update", True) and s.check_updates()); s._upd_timer.start(updater.POLL_EVERY * 1000)
@@ -355,13 +355,28 @@ class July36:
             if getattr(s, "chip", None): s.chip.close()
         except Exception: pass
         s.chip = TranslateChip(x, y); s.chip.clicked.connect(lambda: threading.Timer(0.25, lambda: threading.Thread(target=s._translate_selection, daemon=True).start()).start())
-    def on_select_end(s, x, y):
-        """The user selected text and let go of the mouse. 'button' (default): the small Translate button appears at once.
-        'auto': the translation card appears by itself. 'off': nothing."""
+    def on_select_end(s, x, y, ib=False):
+        """The user dragged / double-clicked and let go of the mouse. 'button' (default): if text really is selected, the small Translate button
+        appears at once. 'auto': the translation card appears by itself. 'off': nothing. (Works with a mouse and with a laptop touch pad.)"""
         how = s.cfg.get("tr_select", "button")
         if how == "off" or not s.ready or s.state != "idle": return
-        if how == "auto": threading.Timer(0.2, lambda: threading.Thread(target=s._translate_selection, daemon=True).start()).start()
-        else: s.show_tr_chip(x, y)
+        if how == "auto": threading.Timer(0.2, lambda: threading.Thread(target=s._translate_selection, daemon=True).start()).start(); return
+        now = time.time()
+        if now - getattr(s, "_probe_t", 0) < 0.5 or getattr(s, "_probing", False): return
+        s._probe_t = now
+        def probe():
+            s._probing = True; old = None
+            try:
+                time.sleep(0.15)
+                if inject.fg_is_self() or inject.fg_noprobe() or inject.foreground_blocked(): return
+                text, old = inject.copy_selection(0.5)
+                log(f"select probe: ibeam={ib} text={len(text.strip())}")
+                if text.strip(): s.b.rclick.emit(x, y)
+            except Exception: log(traceback.format_exc())
+            finally:
+                if old is not None: inject.restore_clipboard(old)
+                s._probing = False
+        threading.Thread(target=probe, daemon=True).start()
     def show_tr_card(s, d):
         text, out, src, tgt, mode, can_replace, rect = d
         if rect is None: pt = QCursor.pos(); rect = (pt.x(), pt.y() - 8, 1, 18)
@@ -420,6 +435,7 @@ class July36:
         if not s.settings_win:
             s.settings_win = SettingsWindow(s.cfg, s); s.settings_win.changed.connect(s.save)
             s.b.captured.connect(lambda c: s.settings_win and s.cap_key and (s.settings_win.captured(s.cap_key, c), setattr(s, "cap_key", None)))
+        if not s.tb.cfg.get("collapsed"): s.tb.set_collapsed(True)                                  # the bar tucks away to the left edge while Settings is open
         s.settings_win.show(); s.settings_win.raise_(); s.settings_win.activateWindow()
     def open_chart(s):
         want = BanglishGuide if s.cfg.get("layout") == "banglish" else BijoyGuide

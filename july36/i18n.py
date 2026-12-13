@@ -188,3 +188,7 @@ BN.update({
  "Offline translation pack installed. It works without internet.": "অফলাইন অনুবাদ প্যাক বসানো আছে। ইন্টারনেট ছাড়াই চলে।",
  "Offline translation pack not installed yet.": "অফলাইন অনুবাদ প্যাক এখনও বসানো হয়নি।",
 })
+
+BN.update({"Show the full key list": "সব কী-এর তালিকা দেখান", "Hide the full key list": "কী-এর তালিকা লুকান",
+ "Choose how you type Bangla. Everything below follows your choice.": "কীভাবে বাংলা লিখবেন বাছুন। নিচের সবকিছু আপনার পছন্দ অনুযায়ী বদলায়।"})
+BN.update({"Close": "বন্ধ করুন", "App language": "অ্যাপের ভাষা"})

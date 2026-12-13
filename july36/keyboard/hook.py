@@ -234,14 +234,11 @@ class Hook:
                     if w == 0x0201: sel["down"] = (x, y, time.time(), inject.is_ibeam())          # pressed on text (the pointer is an I-beam)?
                     else:
                         d, now = sel["down"], time.time(); sel["down"] = None
-                        if d and d[3]:
+                        if d and inject.hit_client(d[0], d[1]):
                             dragged = abs(x - d[0]) + abs(y - d[1]) >= 12                                                         # dragged across text = a selection
                             dbl = now - sel["up_t"] < 0.45 and abs(x - sel["up_p"][0]) + abs(y - sel["up_p"][1]) < 8                  # double-click on a word
-                            if (dragged or dbl) and now - d[2] < 20 and not inject.fg_is_self(): s.cb.select_end(x, y)
+                            if (dragged or dbl) and now - d[2] < 20 and not inject.fg_is_self(): s.cb.select_end(x, y, bool(d[3]))
                         sel["up_t"], sel["up_p"] = now, (x, y)
-                except Exception: pass
-            if n >= 0 and w == 0x0205 and s.cfg.get("tr_chip", True):                       # right mouse button released: offer the small Translate chip
-                try: pt = ctypes.cast(l, ctypes.POINTER(wintypes.POINT)).contents; s.cb.right_click(pt.x, pt.y)
                 except Exception: pass
             return user32.CallNextHookEx(None, n, w, l)
         s._mproc = PROC(mproc)

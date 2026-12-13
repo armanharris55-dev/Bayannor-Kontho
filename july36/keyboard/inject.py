@@ -94,6 +94,23 @@ if IS_WIN:
             ci = _CI(); ci.cbSize = ctypes.sizeof(_CI)
             return bool(user32.GetCursorInfo(ctypes.byref(ci))) and ci.hCursor == _IBEAM
         except Exception: return False
+    def hit_client(x, y):
+        """False when the point is on a title bar, border, scroll bar... (dragging a window is not selecting text). True when unsure."""
+        try:
+            user32.WindowFromPoint.argtypes = [wintypes.POINT]; user32.WindowFromPoint.restype = ctypes.c_void_p
+            hw = user32.WindowFromPoint(wintypes.POINT(int(x), int(y)))
+            if not hw: return True
+            r = ctypes.c_size_t(0); user32.SendMessageTimeoutW.argtypes = [ctypes.c_void_p, wintypes.UINT, ctypes.c_size_t, ctypes.c_ssize_t, wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_size_t)]
+            user32.SendMessageTimeoutW.restype = ctypes.c_ssize_t
+            ok = user32.SendMessageTimeoutW(hw, 0x84, 0, ((int(y) & 0xFFFF) << 16) | (int(x) & 0xFFFF), 2, 60, ctypes.byref(r))
+            return (not ok) or r.value == 1
+        except Exception: return True
+    def fg_noprobe():
+        """True for windows where sending Ctrl+C is unsafe or pointless: consoles/terminals, the desktop and the taskbar."""
+        try:
+            buf = ctypes.create_unicode_buffer(64); user32.GetClassNameW(user32.GetForegroundWindow(), buf, 64)
+            return buf.value in ("ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS", "mintty", "VirtualConsoleClass", "Progman", "WorkerW", "Shell_TrayWnd", "CabinetWClass", "ExploreWClass")
+        except Exception: return False
     def fg_is_self():
         """True when the focused window belongs to July 36 itself (its own cards and windows must not trigger the Translate button)."""
         try:
@@ -102,6 +119,8 @@ if IS_WIN:
 else:
     def is_ibeam(): return False
     def fg_is_self(): return False
+    def hit_client(x, y): return True
+    def fg_noprobe(): return False
     def caret_info(): return False, None
     def tap(vk): pass
     def send_unicode(text): pass
