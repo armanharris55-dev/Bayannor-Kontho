@@ -68,7 +68,23 @@ if IS_WIN:
             try: return _elevated(h)
             finally: kernel32.CloseHandle(h)
         except Exception: return False
+    class _RC(ctypes.Structure): _fields_ = [("l", wintypes.LONG), ("t", wintypes.LONG), ("r", wintypes.LONG), ("b", wintypes.LONG)]
+    class _GTI(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD), ("hwndActive", ctypes.c_void_p), ("hwndFocus", ctypes.c_void_p), ("hwndCapture", ctypes.c_void_p),
+                    ("hwndMenuOwner", ctypes.c_void_p), ("hwndMoveSize", ctypes.c_void_p), ("hwndCaret", ctypes.c_void_p), ("rcCaret", _RC)]
+    class _PT(ctypes.Structure): _fields_ = [("x", wintypes.LONG), ("y", wintypes.LONG)]
+
+    def caret_info():
+        """(has_caret, (x, y, w, h) in screen pixels or None) for the focused window. Normal text boxes have a caret; web pages usually do not."""
+        try:
+            fg = user32.GetForegroundWindow(); tid = user32.GetWindowThreadProcessId(fg, None)
+            g = _GTI(); g.cbSize = ctypes.sizeof(_GTI)
+            if not user32.GetGUIThreadInfo(tid, ctypes.byref(g)) or not g.hwndCaret: return False, None
+            pt = _PT(g.rcCaret.l, g.rcCaret.t); user32.ClientToScreen(ctypes.c_void_p(g.hwndCaret), ctypes.byref(pt))
+            return True, (pt.x, pt.y, max(1, g.rcCaret.r - g.rcCaret.l), max(1, g.rcCaret.b - g.rcCaret.t))
+        except Exception: return False, None
 else:
+    def caret_info(): return False, None
     def tap(vk): pass
     def send_unicode(text): pass
     def ctrl_v(): pass

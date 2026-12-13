@@ -17,6 +17,7 @@ def make(kind):
     import numpy as np
     if kind == "start":   y = _bell(659.3, 0.22, 0.20) + _bell(880.0, 0.26, 0.20, 0.085)          # E5 then A5: gently rising, "I'm listening"
     elif kind == "stop":  y = _bell(880.0, 0.20, 0.15) + _bell(659.3, 0.26, 0.15, 0.085)          # A5 then E5: gently falling, "got it"
+    elif kind == "update": y = _bell(523.3, 0.30, 0.20, 0.0, 0.95) + _bell(659.3, 0.30, 0.20, 0.13, 0.95) + _bell(784.0, 0.34, 0.20, 0.26, 0.95) + _bell(1046.5, 0.55, 0.18, 0.42, 0.95)   # C5 E5 G5 C6: a bright rising chime, "news"
     else:                 y = _bell(440.0, 0.24, 0.13, 0.0, 0.28)                                    # A4 alone: a quiet "dismissed"
     y = np.tanh(y * 1.2) * 0.9; b = io.BytesIO()
     with wave.open(b, "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((y * 32767).astype("<i2").tobytes())

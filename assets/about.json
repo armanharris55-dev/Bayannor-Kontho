@@ -11,7 +11,11 @@
     "name": "Arman",
     "title": "Developer",
     "bio": "Built July 36 to make typing Bangla and English as easy as speaking.",
-    "portfolio_url": "https://amanath.possify360.com/portfolio/portfolio"
+    "portfolio_url": "https://amanath.possify360.com/portfolio/portfolio",
+    "email": "",
+    "facebook_url": "",
+    "linkedin_url": "",
+    "github_url": ""
   },
   "copyright": "© 2026 Possify 360. All rights reserved.",
   "links": [
@@ -23,5 +27,10 @@
       "title": "Terms of Use",
       "url": ""
     }
-  ]
+  ],
+  "youtube_url": "",
+  "linkedin_url": "",
+  "twitter_url": "",
+  "whatsapp_url": "",
+  "github_url": ""
 }

@@ -154,3 +154,23 @@ def localize(root):
             elif isinstance(w, QListWidget):
                 for i in range(w.count()): w.item(i).setText(t(w.item(i).text()))
         except Exception: pass
+
+BN.update({
+ "A new version is ready": "নতুন সংস্করণ প্রস্তুত", "You have": "আপনার আছে", "Bug fixes and improvements.": "বাগ ফিক্স ও উন্নতি।", "Update available": "আপডেট পাওয়া গেছে",
+ "is available": "পাওয়া গেছে", "You have version": "আপনার সংস্করণ", "What's new": "নতুন কী আছে", "Not now": "এখন না", "Continuing in": "চালু হবে", "A new version is available": "নতুন সংস্করণ পাওয়া গেছে",
+ "July 36 will close and start again by itself after the update.": "আপডেটের পর July 36 নিজে বন্ধ হয়ে আবার চালু হবে।", "Installing. July 36 will restart in a moment.": "ইনস্টল হচ্ছে। July 36 একটু পরে আবার চালু হবে।",
+ "Update failed:": "আপডেট ব্যর্থ:", "Try again": "আবার চেষ্টা", "Cancel": "বাতিল", "Downloading…": "ডাউনলোড হচ্ছে…", "Find us online": "অনলাইনে আমাদের খুঁজুন", "About Possify": "পসিফাই সম্পর্কে",
+ "PREFERENCES": "পছন্দ", "VOICE AND TYPING": "ভয়েস ও টাইপিং", "APP": "অ্যাপ", "Free": "ফ্রি", "Bijoy and Banglish": "বিজয় ও বাংলিশ", "Portfolio": "পোর্টফোলিও", "Website": "ওয়েবসাইট",
+ "Ready in the tray every time you turn the PC on.": "পিসি চালু করলেই ট্রেতে প্রস্তুত থাকবে।", "Voice typing adds full stops, commas and capitals for you.": "ভয়েস টাইপিং নিজে দাড়ি, কমা ও বড় হাতের অক্ষর দেবে।",
+ "Also plays the chime when an update arrives.": "আপডেট এলে একই সাউন্ডে জানাবে।", "The loading card with the logo when July 36 opens.": "July 36 খুললে লোগোসহ লোডিং কার্ড।", "Keeps your screen clear while you work.": "কাজের সময় স্ক্রিন পরিষ্কার রাখে।",
+ "A pop-up with a sound appears the moment a new version is out.": "নতুন সংস্করণ এলেই সাউন্ডসহ পপ-আপ আসবে।", "Update failed. Try again from Settings, Updates.": "আপডেট হয়নি। সেটিংস > আপডেট থেকে আবার চেষ্টা করুন।",
+})
+
+BN.update({"Study pad": "স্টাডি প্যাড", "Study pad: translate by typing or pasting": "স্টাডি প্যাড: লিখে বা পেস্ট করে অনুবাদ", "Copy": "কপি", "Copied": "কপি হয়েছে", "Replace text": "লেখাটা বদলান", "Copy translation": "অনুবাদ কপি",
+ "Clear": "মুছুন", "Paste": "পেস্ট", "Swap languages": "ভাষা অদলবদল", "Type or paste here…": "এখানে লিখুন বা পেস্ট করুন…", "The translation appears here.": "অনুবাদ এখানে আসবে।", "Auto-detect": "অটো",
+ "Online": "অনলাইন", "Offline": "অফলাইন", "Gemini AI": "জেমিনি AI", "Selected text": "সিলেক্ট করা লেখা", "Select text anywhere and press the translate hotkey.": "যেকোনো জায়গায় লেখা সিলেক্ট করে ট্রান্সলেট হটকি চাপুন।",
+ "When I translate selected text": "সিলেক্ট করা লেখা অনুবাদের সময়", "Automatic: replace in text boxes, show a card on web pages": "অটো: টেক্সট বক্সে বদলে দেবে, ওয়েবপেজে কার্ড দেখাবে",
+ "Always show a card above the text": "সবসময় লেখার ওপরে কার্ড দেখান", "Always replace the selected text": "সবসময় সিলেক্ট করা লেখা বদলে দিন", "Open the Study pad": "স্টাডি প্যাড খুলুন"})
+
+BN.update({"Translator": "ট্রান্সলেটর", "Translator pad": "ট্রান্সলেটর প্যাড", "Open the Translator pad": "ট্রান্সলেটর প্যাড খুলুন", "Translate": "অনুবাদ", "Minimize": "ছোট করুন",
+ "Show a small Translate button when I right-click": "রাইট-ক্লিকে ছোট ট্রান্সলেট বাটন দেখান", "Select some text, right-click, then click Translate.": "লেখা সিলেক্ট করে রাইট-ক্লিক করুন, তারপর Translate চাপুন।"})

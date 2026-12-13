@@ -227,6 +227,9 @@ class Hook:
             return user32.CallNextHookEx(None, n, w, l)
         def mproc(n, w, l):
             if n >= 0 and w in (0x0201, 0x0204, 0x0207): s.ks, s.ws, s.lc, s.pbuf, s.pout = "idle", "start", "", "", ""
+            if n >= 0 and w == 0x0205 and s.cfg.get("tr_chip", True):                       # right mouse button released: offer the small Translate chip
+                try: pt = ctypes.cast(l, ctypes.POINTER(wintypes.POINT)).contents; s.cb.right_click(pt.x, pt.y)
+                except Exception: pass
             return user32.CallNextHookEx(None, n, w, l)
         s._mproc = PROC(mproc)
         s._proc = PROC(proc); s.tid = kernel32.GetCurrentThreadId()

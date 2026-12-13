@@ -11,7 +11,8 @@ ASSET_NAME = "July36-Windows-Setup-x64.exe"          # must match OutputBaseFile
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"
 UPDATE_DIR = os.path.join(tempfile.gettempdir(), "July36-update")
-CHECK_EVERY = 6 * 3600                               # automatic checks at most every 6 hours
+CHECK_EVERY = 6 * 3600
+POLL_EVERY = 600                                     # while the app is open it asks GitHub every 10 minutes (about 6 requests an hour, far below GitHub's limit)
 
 
 class UpdateError(Exception):

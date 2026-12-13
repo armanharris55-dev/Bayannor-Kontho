@@ -2,7 +2,7 @@
 Start-up is instant: the voice model downloads/loads in the BACKGROUND while typing and translation already work."""
 import os, sys, threading, time, traceback
 from PyQt6.QtCore import QObject, pyqtSignal, QTimer, QPoint, QUrl
-from PyQt6.QtGui import QDesktopServices, QGuiApplication
+from PyQt6.QtGui import QDesktopServices, QGuiApplication, QCursor
 from PyQt6.QtWidgets import QSystemTrayIcon, QMenu, QMessageBox
 from . import settings, history, updater, i18n, sounds
 from .settings import log
@@ -17,13 +17,15 @@ from .ui.toolbar import Toolbar
 from .ui.settings_win import SettingsWindow, PermissionDialog
 from .ui.history_win import HistoryWindow
 from .ui.chart_win import LayoutChart, BanglishGuide, BijoyGuide
-from .ui.update_dlg import UpdateDialog
+from .ui.translate_ui import TranslateCard, StudyPad, TranslateChip
+from . import translate as translate_mod
+from .ui.update_dlg import UpdateDialog, UpdateToast, UpdateMini
 
 class Bridge(QObject):
     ptt_start = pyqtSignal(); ptt_stop = pyqtSignal(bool); hotkey = pyqtSignal(str); captured = pyqtSignal(str)
     level = pyqtSignal(float); msg = pyqtSignal(str, str, int); state = pyqtSignal(str)
     progress = pyqtSignal(int, str); ready = pyqtSignal(); dl = pyqtSignal(str, int, str); models_changed = pyqtSignal()
-    upd_found = pyqtSignal(object); upd_msg = pyqtSignal(str); upd_install = pyqtSignal(str)
+    upd_found = pyqtSignal(object); upd_toast = pyqtSignal(object); upd_offer = pyqtSignal(str); upd_msg = pyqtSignal(str); upd_install = pyqtSignal(str); tr_card = pyqtSignal(object); upd_dl = pyqtSignal(); rclick = pyqtSignal(int, int)
 
 class HookCB:
     def __init__(s, b): s.b = b
@@ -31,6 +33,7 @@ class HookCB:
     def ptt_stop(s, cancel): s.b.ptt_stop.emit(bool(cancel))
     def hotkey(s, n): s.b.hotkey.emit(n)
     def captured(s, c): s.b.captured.emit(c)
+    def right_click(s, x, y): s.b.rclick.emit(x, y)
 
 class July36:
     def __init__(s, qapp):
@@ -49,8 +52,8 @@ class July36:
         b.ptt_start.connect(s.on_ptt_start); b.ptt_stop.connect(s.on_ptt_stop); b.hotkey.connect(s.on_hotkey); b.captured.connect(s.on_captured)
         b.level.connect(s.tb.push_level); b.msg.connect(lambda t, k, ms: s.tb.say(t, k, ms)); b.state.connect(s.tb.set_state)
         b.progress.connect(s.on_progress); b.ready.connect(s.on_ready); b.dl.connect(s.on_dl); b.models_changed.connect(s.refresh_note)
-        b.upd_found.connect(s.show_update); b.upd_install.connect(s.boot_install); b.upd_msg.connect(lambda m: QMessageBox.information(None, "July 36 - Updates", m))
-        s.tb.lang_changed.connect(s.set_lang); s.tb.mode_changed.connect(s.set_mode); s.tb.translate_changed.connect(s.save); s.tb.settings_req.connect(s.open_settings)
+        b.upd_found.connect(s.show_update); b.tr_card.connect(s.show_tr_card); b.upd_dl.connect(lambda: s.splash and s.splash.begin_download()); b.rclick.connect(s.show_tr_chip); b.upd_toast.connect(s.show_toast); b.upd_offer.connect(s.offer_on_splash); b.upd_install.connect(s.boot_install); b.upd_msg.connect(lambda m: QMessageBox.information(None, "July 36 - Updates", m))
+        s.tb.lang_changed.connect(s.set_lang); s.tb.mode_changed.connect(s.set_mode); s.tb.translate_changed.connect(s.save); s.tb.settings_req.connect(s.open_settings); s.tb.study_req.connect(lambda: s.open_study())
         s.tb.history_req.connect(s.open_history); s.tb.moved.connect(s.save); s.tb.quit_req.connect(s.quit); s.tb.cancel_req.connect(s.cancel_recording)
         s.tray()
 
@@ -58,8 +61,11 @@ class July36:
     def start(s):
         s.hook.start(); first = s.cfg.get("first_run", True)
         if s.gemini_on(): from . import gemini; gemini.warm(s.cfg["gemini_key"])           # open the Gemini connection now: the first sentence is already fast
-        s._need_update = False
-        if s.cfg.get("splash", True): s.splash = Splash(first_run=first); s.splash.skipped.connect(lambda: None if s._need_update else s.on_ready())      # Esc skips the start-up screen, never a required update
+        s.upd_toast_win, s._pending_toast, s._toast_seen = None, None, {}
+        s._choice, s._choice_evt = None, threading.Event()
+        if s.cfg.get("splash", True):
+            s.splash = Splash(first_run=first); s.splash.skipped.connect(s.on_ready)                                        # Esc skips the start-up screen
+            s.splash.update_go.connect(lambda: s._pick("go")); s.splash.minimize.connect(s._minimize_splash)
         s._upd, s._upd_evt = None, threading.Event()
         if s.cfg.get("auto_update", True): threading.Thread(target=s._boot_check, daemon=True).start()      # ask GitHub right away, while the start-up screen is showing
         else: s._upd_evt.set()
@@ -68,24 +74,38 @@ class July36:
         try: s._upd = updater.check(); s.cfg["last_update_check"] = time.time()
         except Exception as e: log("start-up update check: " + str(e)[:160])
         finally: s._upd_evt.set()
+    def _minimize_splash(s):
+        """'Minimize' on the start-up screen. While an update downloads: a small progress card in the corner. Before that: start normally, the pop-up reminds later."""
+        if not s.splash: return
+        if s.splash.downloading: s.mini = UpdateMini()
+        else: s._pick("later")
+        s.splash.hide()
+    def _pick(s, what):
+        s._choice = what; s._choice_evt.set()
+    def offer_on_splash(s, version):
+        if s.splash: s.splash.offer_update(version)
     def _boot_update(s):
-        """Runs in the start-up thread. A new version found at start is downloaded while the start-up screen is showing, then installed
-        (the app restarts by itself). Esc on the start-up screen, no internet or any error: the app simply starts as normal."""
+        """Runs in the start-up thread. A new version found at start is OFFERED on the start-up screen (Update now / Not now).
+        Update now: it downloads while the screen shows progress, then installs and restarts. Not now, timeout or no internet: the app starts as normal
+        and the pop-up reminds the user once it is open."""
         s.b.progress.emit(80, "Checking for updates…"); s._upd_evt.wait(8); u = s._upd
-        if not u: return                                                                              # no new version (or no internet): start normally
-        s._need_update = True                                                                         # REQUIRED update: the old version does not start until this one is installed
-        if not s.splash: s.b.upd_found.emit(u); return True
+        if not u or s.cfg.get("skip_version") == u.version: return False
+        if not s.splash: s._pending_toast = u; return False
+        s.b.upd_offer.emit(u.version); s._choice_evt.wait(120)
+        if s._choice != "go": s._pending_toast = u; return False
+        s.b.progress.emit(0, f"Updating to {u.version}…")
+        if s.splash: s.b.upd_dl.emit()
         for attempt in range(3):
             try:
                 def prog(d, t): s.b.progress.emit(int(d * 100 / t) if t else 50, f"Updating to {u.version}… {d >> 20} / {t >> 20} MB" if t else f"Updating to {u.version}…")
                 path = updater.download(u, prog, lambda: False); s.b.progress.emit(100, "Installing the update…"); time.sleep(0.4); s.b.upd_install.emit(path); return True
             except Exception as e: log(f"start-up update failed ({attempt + 1}/3): " + str(e)[:200]); time.sleep(1.5)
-        s.b.upd_found.emit(u); return True                                                             # could not download: the update window stays (Try again), the app does not start
+        s._pending_toast = u; s.b.msg.emit("Update failed. Try again from Settings, Updates.", "err", 6000); return False
     def boot_install(s, path):
         try: s.install_update(path)
         except Exception as e:
             log("start-up install failed: " + str(e)[:200])
-            if getattr(s, "_upd", None): s.show_update(s._upd)                                      # installer could not start: ask again, still required
+            if getattr(s, "_upd", None): s.show_update(s._upd)                                      # installer could not start: show the update window
     def _warmup(s, min_seconds):
         """Short start-up only. The big voice model is NOT waited for. The first launch shows a longer welcome animation."""
         t0 = time.time()
@@ -104,14 +124,19 @@ class July36:
         s.b.progress.emit(100, "Ready"); time.sleep(0.5); s.b.ready.emit()
     def on_progress(s, pct, text):
         if s.splash: s.splash.progress(pct, text)
+        m = getattr(s, "mini", None)
+        if m: m.set(pct, i18n.t(text))
     def on_ready(s):
         if s.ready: return
         s.ready = True
+        m = getattr(s, "mini", None)
+        if m: m.close(); s.mini = None
         if s.splash: sp, s.splash = s.splash, None; sp.finish()
         p = s.cfg.get("pos"); s.tb.move(QPoint(*p) if p and s._on_screen(p) else s.tb.default_pos()); s.tb.show(); s.tb.fade_in()
         s.ensure_model(s.cur_key())
         if s.cfg.get("auto_update", True):                                                          # the start-up check already ran; keep checking while the app stays open all day
-            s._upd_timer = QTimer(); s._upd_timer.timeout.connect(lambda: s.cfg.get("auto_update", True) and s.check_updates()); s._upd_timer.start(updater.CHECK_EVERY * 1000)
+            s._upd_timer = QTimer(); s._upd_timer.timeout.connect(lambda: s.cfg.get("auto_update", True) and s.check_updates()); s._upd_timer.start(updater.POLL_EVERY * 1000)
+            if s._pending_toast: u, s._pending_toast = s._pending_toast, None; QTimer.singleShot(1500, lambda: s.show_toast(u))                  # declined or timed out on the start-up screen: remind once the app is open
         if s.cfg.get("first_run", True):
             s.cfg["first_run"] = False; s.cfg["autostart"] = True
             try: settings.set_autostart(True)                                                         # start with Windows: ON by default (can be turned off in Settings)
@@ -129,7 +154,7 @@ class July36:
         s.tr = QSystemTrayIcon(s.icon); s.tr.setToolTip("July 36"); s.tr.show(); s.tray_menu()
     def tray_menu(s):
         from .ui import icons, style; I = lambda n: icons.icon(n, "#14251a", 18); T = i18n.t; m = QMenu(); m.setStyleSheet(style.controls(13))
-        m.addAction(I("panel-left-close"), T("Show toolbar"), lambda: (s.tb.show(), s.tb.wake())); m.addAction(I("history"), T("History"), s.open_history); m.addAction(I("settings"), T("Settings"), s.open_settings)
+        m.addAction(I("panel-left-close"), T("Show toolbar"), lambda: (s.tb.show(), s.tb.wake())); m.addAction(I("languages"), T("Translator pad"), lambda: s.open_study()); m.addAction(I("history"), T("History"), s.open_history); m.addAction(I("settings"), T("Settings"), s.open_settings)
         m.addAction(I("refresh-cw"), T("Check for updates"), lambda: s.check_updates(True)); m.addSeparator(); m.addAction(I("power"), T("Quit"), s.quit)
         s.tr.setContextMenu(m); s._menu = m
     def set_ui_lang(s, code):
@@ -295,20 +320,51 @@ class July36:
 
     # ---------- translate selected text ----------
     def _translate_selection(s):
+        """Hotkey on selected text. In a text box (a caret exists) the translation replaces the text; on web pages and other read-only text it
+        appears in a card above the selection. Settings, Translation can force one or the other."""
         old = None
         try:
             if inject.foreground_blocked(): raise inject.Blocked()
+            caret, rect = inject.caret_info()
             text, old = inject.copy_selection()
             if not text.strip(): s.b.msg.emit("Select some text first, then press the hotkey", "info", 3000); return
             s.b.msg.emit("Translating…", "proc", 0)
             out, mode = s.translator.translate(text, s.cfg["tr_from"], s.cfg["tr_to"]); log(f"selection translated via {mode}")
-            inject.paste(out, restore=False); s.b.msg.emit("Translated to " + langs.name(s.cfg["tr_to"]), "info", 1400)
+            how = s.cfg.get("tr_selection", "auto")
             history.add("selection+translate", out, text, s.cfg["tr_from"], s.cfg["tr_to"])
+            if how == "replace" or (how == "auto" and caret):
+                inject.paste(out, restore=False); s.b.msg.emit("Translated to " + langs.name(s.cfg["tr_to"]), "info", 1400)
+            else:
+                src = s.cfg["tr_from"]
+                if src == "auto":
+                    try: src = translate_mod.detect(text) or "auto"
+                    except Exception: src = "auto"
+                s.b.msg.emit("", "info", 1); s.b.tr_card.emit((text, out, src, s.cfg["tr_to"], mode, bool(caret), rect))
         except TranslateError as e: s.b.msg.emit(str(e), "err", 7000)
         except inject.Blocked: s.b.msg.emit("Can't reach an administrator window. Run July 36 as administrator.", "err", 7000)
         except Exception as e: log(traceback.format_exc()); s.b.msg.emit("Error: " + (str(e) or e.__class__.__name__)[:80], "err", 6000)
         finally:
             if old is not None: time.sleep(0.4); inject.restore_clipboard(old)
+    def show_tr_chip(s, x, y):
+        """Right-click somewhere: show the small Translate chip. Nothing is copied until the user clicks it (so no app is disturbed)."""
+        if not s.ready or s.state != "idle": return
+        try:
+            if getattr(s, "chip", None): s.chip.close()
+        except Exception: pass
+        s.chip = TranslateChip(x, y); s.chip.clicked.connect(lambda: threading.Timer(0.25, lambda: threading.Thread(target=s._translate_selection, daemon=True).start()).start())
+    def show_tr_card(s, d):
+        text, out, src, tgt, mode, can_replace, rect = d
+        if rect is None: pt = QCursor.pos(); rect = (pt.x(), pt.y() - 8, 1, 18)
+        if getattr(s, "tr_card_win", None):
+            try: s.tr_card_win.close()
+            except Exception: pass
+        w = TranslateCard(text, out, src, tgt, mode, can_replace, rect); s.tr_card_win = w
+        w.replace.connect(lambda t: threading.Timer(0.25, lambda: inject.paste(t, restore=False)).start()); w.study.connect(lambda o, a, b: s.open_study(o, a, b))
+        w.show(); w.raise_(); w.activateWindow()
+    def open_study(s, text=None, src=None, tgt=None):
+        if not getattr(s, "study_win", None): s.study_win = StudyPad(s)
+        if text: s.study_win.set_text(text, src if src != "auto" else None, tgt)
+        else: s.study_win.show(); s.study_win.raise_(); s.study_win.activateWindow()
 
     # ---------- updates (GitHub releases) ----------
     def check_updates(s, manual=False):
@@ -318,7 +374,7 @@ class July36:
         def run():
             try:
                 u = updater.check(); s.cfg["last_update_check"] = time.time(); settings.save(s.cfg)
-                if u: s.b.upd_found.emit(u)
+                if u: (s.b.upd_found if manual else s.b.upd_toast).emit(u)
                 elif manual: s.b.upd_msg.emit(f"You already have the latest version ({updater.VERSION}).")
             except updater.UpdateError as e:
                 log("update check: " + str(e))
@@ -327,10 +383,17 @@ class July36:
             finally: s._checking = False
         threading.Thread(target=run, daemon=True).start()
     def show_update(s, u):
+        """'What's new' window (opened by Check for updates, or by the pop-up's Update now)."""
         if s.upd_win: s.upd_win.raise_(); return
-        s._need_update = True; s.tb.hide()                                                            # an old version must not be used while a new one is waiting
-        if s.splash: sp, s.splash = s.splash, None; sp.finish()
-        s.upd_win = UpdateDialog(s, u, required=True); s.upd_win.show(); s.upd_win.raise_(); s.upd_win.activateWindow()
+        s.upd_win = UpdateDialog(s, u, required=False, autostart=getattr(s, "_toast_go", False)); s._toast_go = False
+        s.upd_win.show(); s.upd_win.raise_(); s.upd_win.activateWindow()
+    def show_toast(s, u):
+        """Pop-up card with a chime in the corner of the screen. Not shown twice within 2 hours for the same version, never for a skipped one."""
+        if s.upd_win or s.upd_toast_win or s.cfg.get("skip_version") == u.version: return
+        if time.time() - s._toast_seen.get(u.version, 0) < 7200: return
+        s._toast_seen[u.version] = time.time()
+        w = UpdateToast(u, play_sound=s.cfg.get("sounds", True)); s.upd_toast_win = w
+        w.go.connect(lambda x: (setattr(s, "_toast_go", True), s.show_update(x))); w.destroyed.connect(lambda *_: setattr(s, "upd_toast_win", None))
     def install_update(s, path):
         """Called by the update window once the installer is downloaded and verified: start it, then close July 36."""
         updater.install_and_restart(path); log("update installer started: " + path); s.quit()

@@ -29,7 +29,7 @@ DEFAULTS = {
     "gemini_key": "", "gemini_voice": True, "gemini_translate": True, "gemini_model": "",   # optional free Gemini API key (Google AI Studio)
     "ui_lang": "", "sounds": True,   # app language: "" = ask / follow Windows, "en", "bn"; soft sounds when recording starts and ends
     "layout": "bijoy",             # bijoy | national
-    "tr_from": "bn", "tr_to": "en", "tr_voice": False, "tr_online": True,
+    "tr_from": "bn", "tr_to": "en", "tr_voice": False, "tr_selection": "auto", "tr_chip": True, "tr_online": True,
     "auto_update": True, "skip_version": "", "last_update_check": 0,
     "auto_punct": True, "auto_download": True, "prefer_headset": True, "kar_order": "visual",
 }

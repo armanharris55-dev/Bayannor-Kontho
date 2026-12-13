@@ -48,3 +48,34 @@ def app_icon():
     p.setBrush(ACCENT_D); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(8, 8, 240, 240, 52, 52)
     p.setPen(WHITE); p.setFont(font(SANS, 120, True)); p.drawText(QRectF(0, 0, 256, 256), Qt.AlignmentFlag.AlignCenter, "36"); p.end()
     return QIcon(pm), pm
+
+# ---------- brand fonts: Bungee (English wordmark) and Baloo Da 2 (Bangla wordmark), bundled in assets/fonts ----------
+_fonts = {}
+def load_fonts():
+    """Register the bundled brand fonts once (call after QApplication exists). Falls back silently to system fonts."""
+    if _fonts: return _fonts
+    from PyQt6.QtGui import QFontDatabase
+    for key, f in (("en", "Bungee-Regular.ttf"), ("bn", "BalooDa2-ExtraBold.ttf")):
+        try:
+            i = QFontDatabase.addApplicationFont(asset(os.path.join("fonts", f)))
+            fam = QFontDatabase.applicationFontFamilies(i) if i >= 0 else []
+            _fonts[key] = fam[0] if fam else ""
+        except Exception: _fonts[key] = ""
+    return _fonts
+
+def brand_fam(bangla=False):
+    """Font family list for the wordmark. bangla=True -> Baloo Da 2 (for Bangla text), else Bungee."""
+    f = load_fonts(); k = f.get("bn" if bangla else "en", "")
+    return ([k] if k else []) + (["Nirmala UI", "Noto Sans Bengali"] if bangla else ["Impact", "Arial Black"]) + SANS
+
+def brand_name():
+    """The product name in the current app language: 'July 36' or 'জুলাই ৩৬' (bangla flag tells which font to use)."""
+    from .. import i18n, BRAND
+    return ("জুলাই ৩৬", True) if getattr(i18n, "lang", "en") == "bn" else (BRAND, False)
+
+def wordmark_html(px, dark="#0b7a35", red="#d6202f"):
+    """Rich text wordmark: 'July' in dark green + '36' in red, in the brand font."""
+    f = load_fonts(); name, bn = brand_name()
+    if bn: fam = f.get("bn") or "Nirmala UI"; a, b = "জুলাই", "৩৬"
+    else: fam = f.get("en") or "Impact"; a, b = "July", "36"
+    return f"<span style=\"font-family:'{fam}';font-size:{px}px;color:{dark}\">{a} <span style=\"color:{red}\">{b}</span></span>"

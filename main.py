@@ -11,6 +11,7 @@ def main():
     app = QApplication(sys.argv); app.setQuitOnLastWindowClosed(False); app.setApplicationName("July36")
     if "--make-icon" in sys.argv:
         app_icon()[1].save(os.path.join(settings.BASE, "july36.ico"), "ICO"); return 0
+    from july36.ui.theme import load_fonts; load_fonts()
     app.setWindowIcon(app_icon()[0])
     lock = QLockFile(os.path.join(tempfile.gettempdir(), "july36.lock")); lock.setStaleLockTime(0)
     if not lock.tryLock(200):

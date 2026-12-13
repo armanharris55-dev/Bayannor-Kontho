@@ -8,7 +8,7 @@ def controls(fs=13):
     return f"""
 QWidget{{font-family:'Segoe UI Variable Text','Segoe UI','Nirmala UI','Noto Sans',sans-serif;font-size:{fs}px;color:{INK_HEX}}}
 QLabel{{background:transparent}}
-QPushButton{{background:#ffffff;border:1px solid #c7d3c9;border-radius:7px;padding:7px 16px}}
+QPushButton{{background:#ffffff;border:1px solid #cfdad2;border-radius:9px;padding:8px 16px}}
 QPushButton:hover{{background:#f0f6f1;border-color:#aebfb2}}
 QPushButton:pressed{{background:#e1ece3}}
 QPushButton:disabled{{color:#9aa89e;background:#f3f6f4;border-color:#e0e7e1}}
@@ -18,11 +18,13 @@ QPushButton#danger{{background:{RED_HEX};color:#fff;border:1px solid #a8101d;fon
 QPushButton#danger:hover{{background:#b61a28}}
 QPushButton#link{{background:transparent;border:none;color:{ACCENT_HEX};padding:4px 6px;font-weight:600}}
 QPushButton#link:hover{{background:{ACCENT_L_HEX};border-radius:6px}}
-QComboBox{{background:#fff;border:1px solid #c7d3c9;border-radius:7px;padding:6px 10px;min-height:20px}}
-QComboBox:hover{{border-color:#9fb3a4}}
+QComboBox{{background:#fff;border:1px solid #cfdad2;border-radius:9px;padding:7px 12px;min-height:22px;combobox-popup:0}}
+QComboBox:hover{{border-color:#9fb3a4;background:#fafcfa}}
+QComboBox:focus,QComboBox:on{{border-color:{ACCENT_HEX}}}
 QComboBox::drop-down{{border:none;width:26px}}
 QComboBox::down-arrow{{image:url({dn});width:14px;height:14px}}
-QComboBox QAbstractItemView{{background:#fff;border:1px solid #c7d3c9;selection-background-color:{ACCENT_L_HEX};selection-color:{ACCENT_D_HEX};outline:0;padding:4px}}
+QComboBox QAbstractItemView{{background:#fff;border:1px solid #cfdad2;border-radius:8px;selection-background-color:{ACCENT_L_HEX};selection-color:{ACCENT_D_HEX};outline:0;padding:4px}}
+QComboBox QAbstractItemView::item{{min-height:28px;padding:2px 8px;border-radius:6px}}
 QSpinBox{{background:#fff;border:1px solid #c7d3c9;border-radius:7px;padding:5px 8px;min-width:70px}}
 QCheckBox{{spacing:10px;background:transparent}}
 QCheckBox::indicator{{width:18px;height:18px;border:1.5px solid #8fa395;border-radius:5px;background:#fff}}
@@ -33,7 +35,7 @@ QProgressBar::chunk{{background:{ACCENT_HEX};border-radius:4px}}
 QSlider::groove:horizontal{{height:6px;background:#dbe5dd;border-radius:3px}}
 QSlider::sub-page:horizontal{{background:{ACCENT_HEX};border-radius:3px}}
 QSlider::handle:horizontal{{background:#fff;border:2px solid {ACCENT_HEX};width:14px;height:14px;margin:-6px 0;border-radius:9px}}
-QLineEdit{{background:#fff;border:1px solid #c7d3c9;border-radius:7px;padding:7px 10px;selection-background-color:{ACCENT_L_HEX}}}
+QLineEdit{{background:#fff;border:1px solid #cfdad2;border-radius:9px;padding:8px 12px;selection-background-color:{ACCENT_L_HEX}}}
 QLineEdit:focus{{border-color:{ACCENT_HEX}}}
 QTextEdit{{background:#fff;border:1px solid #c7d3c9;border-radius:8px;padding:6px}}
 QListWidget{{background:#fff;border:1px solid {LINE_HEX};border-radius:9px;outline:0;padding:3px}}

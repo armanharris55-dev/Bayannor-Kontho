@@ -2,9 +2,10 @@ import json, os, threading
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer, QUrl, QSize
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox, QCheckBox, QSlider, QScrollArea, QProgressBar,
-                             QFrame, QStackedWidget, QButtonGroup, QDialog, QTextEdit, QLineEdit)
-from .theme import app_icon, logo_pixmap, asset, ACCENT_HEX, ACCENT_D_HEX, ACCENT_L_HEX, INK_HEX, MUTED_HEX, LINE_HEX, RED_HEX
+                             QFrame, QGridLayout, QStackedWidget, QButtonGroup, QDialog, QTextEdit, QLineEdit)
+from .theme import app_icon, logo_pixmap, asset, wordmark_html, brand_fam, brand_name, font, shadow, ACCENT_HEX, ACCENT_D_HEX, ACCENT_L_HEX, INK_HEX, MUTED_HEX, LINE_HEX, RED_HEX
 from . import icons, style
+from .widgets import Switch
 from .. import VERSION, BRAND, i18n
 from ..i18n import t as tr
 from ..keyboard import nice
@@ -13,14 +14,16 @@ from ..translate import nllb_path
 
 OK, BAD, WARN = "#0b7a35", "#d6202f", "#b86e00"
 CSS = style.controls(13) + f"""
-QWidget#root{{background:#f6f9f7}}
-QFrame#side{{background:#eef3ef;border-right:1px solid {LINE_HEX}}}
-QPushButton#nav{{background:transparent;border:none;border-radius:8px;text-align:left;padding:10px 14px;font-size:14px;color:#33463a}}
-QPushButton#nav:hover{{background:#e1ebe4}}
-QPushButton#nav:checked{{background:#ffffff;color:{ACCENT_D_HEX};font-weight:600;border:1px solid {LINE_HEX}}}
-QFrame#card{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:12px}}
-QFrame#hero{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:14px}}
-QLabel#big{{font-size:18px}} QLabel#h1{{font-size:24px;font-weight:700}} QLabel#sub{{color:{MUTED_HEX}}} QLabel#h2{{font-size:15px;font-weight:700}}
+QWidget#root{{background:#f3f6f4}}
+QFrame#side{{background:#ffffff;border-right:1px solid {LINE_HEX}}}
+QPushButton#nav{{background:transparent;border:none;border-radius:10px;text-align:left;padding:10px 14px;font-size:13.5px;color:#33463a}}
+QPushButton#nav:hover{{background:#eef4ef}}
+QPushButton#nav:checked{{background:{ACCENT_L_HEX};color:{ACCENT_D_HEX};font-weight:700}}
+QLabel#grp{{color:#8a9a8f;font-size:10.5px;font-weight:700;letter-spacing:1.5px;padding:12px 14px 4px}}
+QFrame#card{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:14px}}
+QFrame#tile{{background:{ACCENT_L_HEX};border:none;border-radius:10px}}
+QFrame#feat{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:14px}}
+QLabel#big{{font-size:18px}} QLabel#h1{{font-size:26px;font-weight:800;color:#0e2a1a}} QLabel#sub{{color:{MUTED_HEX}}} QLabel#h2{{font-size:15px;font-weight:700}}
 """
 LICENCES = f"""{BRAND} uses these open-source components:
  - OpenAI Whisper models (MIT) and faster-whisper (MIT)
@@ -44,12 +47,15 @@ def load_about():
     return d
 
 def card(title=None, sub=None, icon=None):
-    f = QFrame(); f.setObjectName("card"); v = QVBoxLayout(f); v.setContentsMargins(20, 16, 20, 18); v.setSpacing(11)
+    f = QFrame(); f.setObjectName("card"); v = QVBoxLayout(f); v.setContentsMargins(22, 18, 22, 16); v.setSpacing(8)
     if title:
-        h = QHBoxLayout(); h.setSpacing(9)
-        if icon: il = QLabel(); il.setPixmap(icons.pixmap(icon, ACCENT_HEX, 20, 2.0)); h.addWidget(il)
-        t = QLabel(title); t.setObjectName("h2"); h.addWidget(t); h.addStretch(1); v.addLayout(h)
-    if sub:
+        h = QHBoxLayout(); h.setSpacing(12)
+        if icon:
+            tl = QFrame(); tl.setObjectName("tile"); tl.setFixedSize(36, 36); tv = QVBoxLayout(tl); tv.setContentsMargins(0, 0, 0, 0); il = QLabel(); il.setPixmap(icons.pixmap(icon, ACCENT_D_HEX, 20, 2.0)); il.setAlignment(Qt.AlignmentFlag.AlignCenter); tv.addWidget(il); h.addWidget(tl, 0, Qt.AlignmentFlag.AlignTop)
+        col = QVBoxLayout(); col.setSpacing(2); t = QLabel(title); t.setObjectName("h2"); col.addWidget(t)
+        if sub: l = QLabel(sub); l.setWordWrap(True); l.setObjectName("sub"); col.addWidget(l)
+        h.addLayout(col, 1); v.addLayout(h); v.addSpacing(4)
+    elif sub:
         l = QLabel(sub); l.setWordWrap(True); l.setObjectName("sub"); v.addWidget(l)
     return f, v
 
@@ -64,7 +70,7 @@ def btn(text, icon=None, name=None, color=INK_HEX):
 
 def page(title, sub, *cards):
     sc = QScrollArea(); sc.setWidgetResizable(True); sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-    w = QWidget(); w.setObjectName("page"); w.setStyleSheet("QWidget#page{background:transparent}"); v = QVBoxLayout(w); v.setContentsMargins(30, 26, 30, 26); v.setSpacing(14)
+    w = QWidget(); w.setObjectName("page"); w.setStyleSheet("QWidget#page{background:transparent}"); v = QVBoxLayout(w); v.setContentsMargins(34, 28, 34, 28); v.setSpacing(16)
     t = QLabel(title); t.setObjectName("h1"); v.addWidget(t)
     if sub: l = QLabel(sub); l.setWordWrap(True); l.setObjectName("sub"); v.addWidget(l)
     for c in cards: v.addWidget(c)
@@ -77,19 +83,50 @@ def secs(values, cur, never=False):
     for v in vals: c.addItem("Never" if v == 0 else f"{v} seconds", v)
     c.setCurrentIndex(c.findData(cur)); c.setMaximumWidth(220); return c
 
+class FlowRow(QWidget):
+    """Buttons that wrap onto a second line when the window is narrow."""
+    def __init__(s, host):
+        s.host = host; s.lay = QGridLayout(host); s.lay.setContentsMargins(0, 0, 0, 0); s.lay.setSpacing(8); s.n = 0
+    def add(s, w): s.lay.addWidget(w, s.n // 4, s.n % 4); s.n += 1; s.lay.setColumnStretch(3, 1)
+
+class Hero(QFrame):
+    """About page header: green gradient board with faint letters, the logo, the Bungee / Baloo Da 2 wordmark and chips."""
+    def __init__(s, about):
+        super().__init__(); s.setObjectName("hero"); s.setFixedHeight(214); s.logo = logo_pixmap() or app_icon()[1]; s.about = about
+    def paintEvent(s, e):
+        from PyQt6.QtGui import QPainter, QLinearGradient, QColor, QPainterPath, QFontMetricsF
+        from PyQt6.QtCore import QRectF, QPointF
+        p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform); W, H = s.width(), s.height()
+        path = QPainterPath(); path.addRoundedRect(QRectF(0, 0, W, H), 18, 18); p.setClipPath(path)
+        g = QLinearGradient(0, 0, W, H); g.setColorAt(0, QColor("#0a3a20")); g.setColorAt(1, QColor("#16703f")); p.fillRect(s.rect(), g)
+        p.setPen(QColor(255, 255, 255, 16)); 
+        for i, (ch, x, y, sz) in enumerate((("ক", .62, .1, 130), ("A", .78, .55, 150), ("অ", .9, .05, 110), ("খ", .5, .62, 100), ("৩৬", .7, .0, 90))):
+            p.setFont(font(["Noto Serif Bengali", "Nirmala UI", "Georgia"], sz, True)); p.drawText(QRectF(W * x - 80, H * y, 160, 160), Qt.AlignmentFlag.AlignCenter, ch)
+        lg = 96; lx, ly = 32, 30; p.setBrush(QColor(255, 255, 255, 30)); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(QRectF(lx - 6, ly - 6, lg + 12, lg + 12), 28, 28); p.drawPixmap(QRectF(lx, ly, lg, lg), s.logo, QRectF(s.logo.rect()))
+        name, bn = brand_name(); a_, b_ = name.rsplit(" ", 1); f = font(brand_fam(bn), 44); fm = QFontMetricsF(f); p.setFont(f); x = lx + lg + 26; base = ly + 52
+        p.setPen(QColor("#fff6e0")); p.drawText(QPointF(x, base), a_); p.setPen(QColor("#f2b632")); p.drawText(QPointF(x + fm.horizontalAdvance(a_ + " "), base), b_)
+        p.setPen(QColor(255, 246, 224, 215)); p.setFont(font(SANS_, 14)); p.drawText(QRectF(x, base + 12, W - x - 20, 26), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, tr("Speak in any tongue. Watch it type."))
+        cx = 32; cy = H - 52
+        for txt in (f"{tr('Version')} {i18n.digits(VERSION)}", tr("Bangla and English"), tr("Works offline"), tr("Free")):
+            f2 = font(SANS_, 12, True); p.setFont(f2); w = QFontMetricsF(f2).horizontalAdvance(txt) + 26; p.setBrush(QColor(255, 255, 255, 36)); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(QRectF(cx, cy, w, 28), 14, 14)
+            p.setPen(QColor("#fff6e0")); p.drawText(QRectF(cx, cy, w, 28), Qt.AlignmentFlag.AlignCenter, txt); cx += w + 8
+SANS_ = ["Segoe UI Variable Text", "Segoe UI", "Nirmala UI", "Noto Sans", "DejaVu Sans"]
+
 class SettingsWindow(QWidget):
     changed = pyqtSignal(); mic_result = pyqtSignal(str); pack_progress = pyqtSignal(int, str); gem_result = pyqtSignal(str)
     def __init__(s, cfg, app):
         super().__init__(); s.setObjectName("root"); s.cfg, s.app = cfg, app; s.setWindowTitle(f"{BRAND} - {tr('Settings')}"); s.setWindowIcon(app_icon()[0]); s.setStyleSheet(CSS); s.resize(960, 680); s.setMinimumSize(820, 560)
         root = QHBoxLayout(s); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0)
-        side = QFrame(); side.setObjectName("side"); side.setFixedWidth(232); sv = QVBoxLayout(side); sv.setContentsMargins(12, 0, 12, 0); sv.setSpacing(3)
-        top = QWidget(); th = QHBoxLayout(top); th.setContentsMargins(6, 20, 6, 16); lg = QLabel(); pm = logo_pixmap() or app_icon()[1]
-        lg.setPixmap(pm.scaled(42, 42, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)); th.addWidget(lg)
-        nm = QLabel(f"<span style='font-size:17px;font-weight:700'>{BRAND}</span><br><span style='color:{MUTED_HEX}'>{tr('Settings')}</span>"); th.addWidget(nm, 1); sv.addWidget(top)
+        side = QFrame(); side.setObjectName("side"); side.setFixedWidth(244); sv = QVBoxLayout(side); sv.setContentsMargins(12, 0, 12, 0); sv.setSpacing(2)
+        top = QWidget(); th = QHBoxLayout(top); th.setContentsMargins(8, 22, 6, 14); th.setSpacing(11); lg = QLabel(); pm = logo_pixmap() or app_icon()[1]
+        lg.setPixmap(pm.scaled(44, 44, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)); lg.setFixedSize(46, 46); th.addWidget(lg)
+        nm = QLabel(wordmark_html(21) + f"<br><span style='color:{MUTED_HEX};font-size:12px'>{tr('Settings')}</span>"); nm.setTextFormat(Qt.TextFormat.RichText); nm.setProperty("nolocalize", True); s.nm = nm; th.addWidget(nm, 1); sv.addWidget(top)
         s.stack = QStackedWidget(); s.grp = QButtonGroup(s); s.grp.setExclusive(True)
         pages = [("General", "sliders-horizontal", s._general()), ("Hotkeys", "keyboard", s._hotkeys()), ("Microphone", "mic", s._mic()), ("Voice models", "audio-lines", s._models()), ("Gemini AI", "sparkles", s._gemini()),
                  ("Translation", "languages", s._translation()), ("Typing", "type", s._typing()), ("Updates", "refresh-cw", s._updates()), ("About", "info", s._about())]
+        groups = {0: "PREFERENCES", 2: "VOICE AND TYPING", 7: "APP"}
         for i, (name, ic, pg) in enumerate(pages):
+            if i in groups: gl = QLabel(tr(groups[i])); gl.setObjectName("grp"); sv.addWidget(gl)
             b = QPushButton(name); b.setObjectName("nav"); b.setCheckable(True); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setIcon(icons.icon(ic, "#4b6154", 20, ACCENT_D_HEX)); b.setIconSize(QSize(20, 20))
             s.grp.addButton(b, i); sv.addWidget(b); s.stack.addWidget(pg)
         s.grp.idClicked.connect(s._go); sv.addStretch(1)
@@ -116,16 +153,15 @@ class SettingsWindow(QWidget):
         c, v = card("App", icon="sliders-horizontal")
         s.ul = QComboBox(); s.ul.setProperty("nolocalize", True); s.ul.addItem("English", "en"); s.ul.addItem("বাংলা", "bn"); s.ul.setCurrentIndex(s.ul.findData(s.cfg.get("ui_lang") or i18n.lang))
         s.ul.activated.connect(lambda: s.app.set_ui_lang(s.ul.currentData())); v.addWidget(row("App language", s.ul))
-        s.au = QCheckBox(f"Start {BRAND} when Windows starts"); s.au.setChecked(s.cfg.get("autostart", True)); s.au.toggled.connect(s._auto); v.addWidget(s.au)
-        s.ap = QCheckBox("Add punctuation and capital letters automatically"); s.ap.setChecked(s.cfg.get("auto_punct", True)); s.ap.toggled.connect(lambda x: s._set("auto_punct", x)); v.addWidget(s.ap)
-        s.sn = QCheckBox("Play a soft sound when recording starts and ends"); s.sn.setChecked(s.cfg.get("sounds", True)); s.sn.toggled.connect(lambda x: s._set("sounds", x)); v.addWidget(s.sn)
-        s.sp = QCheckBox("Show the start-up screen"); s.sp.setChecked(s.cfg.get("splash", True)); s.sp.toggled.connect(lambda x: s._set("splash", x)); v.addWidget(s.sp)
-        s.sf = QCheckBox("Start-up screen fills the whole screen"); s.sf.setChecked(s.cfg.get("splash_full", True)); s.sf.toggled.connect(lambda x: s._set("splash_full", x)); v.addWidget(s.sf)
+        s.au = Switch(f"Start {BRAND} when Windows starts", "Ready in the tray every time you turn the PC on."); s.au.setChecked(s.cfg.get("autostart", True)); s.au.toggled.connect(s._auto); v.addWidget(s.au)
+        s.ap = Switch("Add punctuation and capital letters automatically", "Voice typing adds full stops, commas and capitals for you."); s.ap.setChecked(s.cfg.get("auto_punct", True)); s.ap.toggled.connect(lambda x: s._set("auto_punct", x)); v.addWidget(s.ap)
+        s.sn = Switch("Play a soft sound when recording starts and ends", "Also plays the chime when an update arrives."); s.sn.setChecked(s.cfg.get("sounds", True)); s.sn.toggled.connect(lambda x: s._set("sounds", x)); v.addWidget(s.sn)
+        s.sp = Switch("Show the start-up screen", "The loading card with the logo when July 36 opens."); s.sp.setChecked(s.cfg.get("splash", True)); s.sp.toggled.connect(lambda x: s._set("splash", x)); v.addWidget(s.sp)
         c2, v2 = card("Toolbar", "Drag it from anywhere to move it. Right-click it for more options. Switch language from the toolbar's Language button.", "panel-left-close")
         s.sz = QSlider(Qt.Orientation.Horizontal); s.sz.setRange(50, 150); s.sz.setValue(s.cfg.get("ui_scale", 90)); s.szl = QLabel(f"{s.sz.value()} %"); s.szl.setFixedWidth(50)
         s.sz.valueChanged.connect(lambda x: s.szl.setText(f"{x} %")); s.sz.sliderReleased.connect(lambda: s._set("ui_scale", s.sz.value()))
         w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.addWidget(s.sz, 1); h.addWidget(s.szl); v2.addWidget(row("Size", w))
-        s.ah = QCheckBox("Fade the toolbar when I am not using it"); s.ah.setChecked(s.cfg.get("autohide", True)); s.ah.toggled.connect(lambda x: s._set("autohide", x)); v2.addWidget(s.ah)
+        s.ah = Switch("Fade the toolbar when I am not using it", "Keeps your screen clear while you work."); s.ah.setChecked(s.cfg.get("autohide", True)); s.ah.toggled.connect(lambda x: s._set("autohide", x)); v2.addWidget(s.ah)
         s.ha = secs((2, 3, 4, 5, 6, 8, 10, 15, 20, 30), int(s.cfg.get("hide_after", 4))); s.ha.activated.connect(lambda: s._set("hide_after", s.ha.currentData())); v2.addWidget(row("Fade after", s.ha))
         s.ca = secs((3, 4, 5, 6, 8, 10, 15, 20, 30, 60), int(s.cfg.get("collapse_after", 6)), True); s.ca.activated.connect(lambda: s._set("collapse_after", s.ca.currentData())); v2.addWidget(row("Then collapse to the logo after", s.ca))
         n = QLabel("A faded toolbar is see-through and ignores clicks. Double-click it to bring it back. When it is collapsed, click the logo to open it."); n.setWordWrap(True); n.setObjectName("sub"); v2.addWidget(n)
@@ -136,7 +172,7 @@ class SettingsWindow(QWidget):
         s.ui1 = QLabel(); s.ui1.setTextFormat(Qt.TextFormat.RichText); s.ui1.setObjectName("big"); v.addWidget(s.ui1)
         s.ui2 = QLabel(); s.ui2.setTextFormat(Qt.TextFormat.RichText); s.ui2.setObjectName("sub"); v.addWidget(s.ui2)
         ub = btn("Check for updates now", "refresh-cw", "primary", "#ffffff"); ub.setMinimumHeight(40); ub.clicked.connect(lambda: s.app.check_updates(True)); v.addWidget(ub, 0, Qt.AlignmentFlag.AlignLeft)
-        au = QCheckBox("Look for new versions automatically"); au.setChecked(s.cfg.get("auto_update", True)); au.toggled.connect(lambda x: s._set("auto_update", x)); v.addWidget(au)
+        au = Switch("Look for new versions automatically", "A pop-up with a sound appears the moment a new version is out."); au.setChecked(s.cfg.get("auto_update", True)); au.toggled.connect(lambda x: s._set("auto_update", x)); v.addWidget(au)
         n = QLabel("A new version is installed before the app starts, so everyone always has the latest fixes."); n.setWordWrap(True); n.setObjectName("sub"); v.addWidget(n)
         c2, v2 = card("What changed", icon="history")
         try:
@@ -158,7 +194,7 @@ class SettingsWindow(QWidget):
     def _mic(s):
         c, v = card("Input device", f"Automatic = a connected headset or Bluetooth headphones are used at once; when you remove them {BRAND} goes back to the Windows default microphone.", "mic")
         s.mic = QComboBox(); s.mic.activated.connect(lambda: s._set("mic", s.mic.currentData())); v.addWidget(row("Microphone", s.mic)); s._fill_mics()
-        s.ph = QCheckBox("Prefer a headset or headphone microphone when one is connected"); s.ph.setChecked(s.cfg.get("prefer_headset", True)); s.ph.toggled.connect(lambda x: s._set("prefer_headset", x)); v.addWidget(s.ph)
+        s.ph = Switch("Prefer a headset or headphone microphone when one is connected"); s.ph.setChecked(s.cfg.get("prefer_headset", True)); s.ph.toggled.connect(lambda x: s._set("prefer_headset", x)); v.addWidget(s.ph)
         c2, v2 = card("Test", icon="audio-lines"); s.mt = btn("Test microphone (speak for 2 seconds)", "mic", "primary", "#ffffff"); s.mt.clicked.connect(s._test); s.lvl = QProgressBar(); s.lvl.setRange(0, 100); s.lvl.setTextVisible(False)
         s.mres = QLabel(""); s.mres.setWordWrap(True); s.mres.setTextFormat(Qt.TextFormat.RichText); [v2.addWidget(x) for x in (s.mt, s.lvl, s.mres)]
         c3, v3 = card("Permissions and status", icon="shield-check"); s.st = QLabel(); s.st.setWordWrap(True); s.st.setTextFormat(Qt.TextFormat.RichText); v3.addWidget(s.st)
@@ -170,7 +206,7 @@ class SettingsWindow(QWidget):
         s.mic.setCurrentIndex(max(0, s.mic.findData(s.cfg.get("mic", ""))))
     def _models(s):
         c, v = card("Voice models", "Models download in the background. Until one is ready you can already type Unicode Bangla and translate selected text; voice starts the moment the download finishes.", "audio-lines")
-        s.au_dl = QCheckBox("Download the model of the selected language automatically"); s.au_dl.setChecked(s.cfg.get("auto_download", True)); s.au_dl.toggled.connect(lambda x: s._set("auto_download", x)); v.addWidget(s.au_dl)
+        s.au_dl = Switch("Download the model of the selected language automatically"); s.au_dl.setChecked(s.cfg.get("auto_download", True)); s.au_dl.toggled.connect(lambda x: s._set("auto_download", x)); v.addWidget(s.au_dl)
         s.mrow = {}
         for key, label in (("bn", "Bangla (about 1.5 GB)"), ("small", "English small (about 0.5 GB, faster)"), ("medium", "English medium (about 1.5 GB, more accurate)")):
             lab, b = QLabel(), btn("Download", "download"); lab.setTextFormat(Qt.TextFormat.RichText); b.clicked.connect(lambda _, k=key: s.app.ensure_model(k, manual=True)); s.mrow[key] = (lab, b)
@@ -233,10 +269,15 @@ class SettingsWindow(QWidget):
         threading.Thread(target=run, daemon=True).start()
     def _gdone(s, r): s.gs.setText(st("ok", "The key works. Gemini is ready.") if r == "ok" else st("bad", r))
     def _translation(s):
-        c, v = card("Translation engine", icon="languages"); s.on = QCheckBox("Use online translation when the internet works"); s.on.setChecked(s.cfg.get("tr_online", True)); s.on.toggled.connect(lambda x: s._set("tr_online", x)); v.addWidget(s.on)
+        c, v = card("Translation engine", icon="languages"); s.on = Switch("Use online translation when the internet works"); s.on.setChecked(s.cfg.get("tr_online", True)); s.on.toggled.connect(lambda x: s._set("tr_online", x)); v.addWidget(s.on)
         s.pk = QLabel(); s.pk.setTextFormat(Qt.TextFormat.RichText); s.pb = btn("Download offline pack (about 2.5 GB, non-commercial licence)", "cloud-download" if False else "download"); s.pb.clicked.connect(s._pack); s.bar = QProgressBar(); s.bar.setVisible(False)
         [v.addWidget(x) for x in (s.pk, s.pb, s.bar)]; v.setAlignment(s.pb, Qt.AlignmentFlag.AlignLeft); s._pk()
-        return page("Translation", "Online first; the offline pack works without internet. Pick the languages with the Translate button on the toolbar.", c)
+        c0, v0 = card("Selected text", "Select text anywhere and press the translate hotkey.", "pointer")
+        s.ts = QComboBox(); s.ts.addItem("Automatic: replace in text boxes, show a card on web pages", "auto"); s.ts.addItem("Always show a card above the text", "popup"); s.ts.addItem("Always replace the selected text", "replace")
+        s.ts.setCurrentIndex(max(0, s.ts.findData(s.cfg.get("tr_selection", "auto")))); s.ts.activated.connect(lambda: s._set("tr_selection", s.ts.currentData())); v0.addWidget(row("When I translate selected text", s.ts))
+        s.tch = Switch("Show a small Translate button when I right-click", "Select some text, right-click, then click Translate."); s.tch.setChecked(s.cfg.get("tr_chip", True)); s.tch.toggled.connect(lambda x: s._set("tr_chip", x)); v0.addWidget(s.tch)
+        sp = btn("Open the Translator pad", "languages"); sp.clicked.connect(lambda: s.app.open_study()); v0.addWidget(sp, 0, Qt.AlignmentFlag.AlignLeft)
+        return page("Translation", "Online first; the offline pack works without internet. Pick the languages with the Translate button on the toolbar.", c0, c)
     def _typing(s):
         from .chart_win import KeyboardView, bijoy_html, banglish_html
         from ..keyboard.layout import effective
@@ -270,41 +311,41 @@ class SettingsWindow(QWidget):
     def resizeEvent(s, e): super().resizeEvent(e); hasattr(s, "gd") and QTimer.singleShot(0, s._fit_guide)
     def _about(s):
         a = load_about(); dev = a.get("developer", {}) or {}; cards = []
-        hero = QFrame(); hero.setObjectName("hero"); hv = QVBoxLayout(hero); hv.setContentsMargins(26, 22, 26, 22); hv.setSpacing(10); top = QHBoxLayout(); top.setSpacing(18); lg = QLabel(); pm = logo_pixmap() or app_icon()[1]
-        lg.setPixmap(pm.scaled(88, 88, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)); lg.setFixedSize(92, 92); top.addWidget(lg)
-        t = QLabel(f"<span style='font-size:30px;font-weight:800;color:{ACCENT_D_HEX}'>{BRAND}</span><br><span style='font-size:15px;color:{MUTED_HEX}'>Speak in any tongue. Watch it type.</span>"); t.setTextFormat(Qt.TextFormat.RichText); top.addWidget(t, 1); hv.addLayout(top)
-        chips = QHBoxLayout(); chips.setSpacing(8)
-        for txt in (f"Version {VERSION}", "Bangla and English", "Works offline"):
-            c = QLabel(txt); c.setStyleSheet(f"background:{ACCENT_L_HEX};color:{ACCENT_D_HEX};border-radius:12px;padding:4px 12px;font-weight:600"); chips.addWidget(c)
-        chips.addStretch(1); hv.addLayout(chips); cards.append(hero)
-        cf, vf = card("What it does", icon="sparkles")
-        for ic, ttl, txt in (("mic", "Voice typing", "Hold Alt, speak, release. The text appears at your cursor in any app, in Bangla or English."),
-                             ("keyboard", "Bijoy Unicode keyboard", "Type Bangla with the Bijoy layout you already know. The result is real Unicode, so it works everywhere."),
-                             ("languages", "Translate", "Translate your voice or any selected text between Bangla, English and many other languages."),
-                             ("shield-check", "Private", "Speech recognition runs on this computer. Your voice is not uploaded."),
-                             ("refresh-cw", "Always current", "Checks for new versions and asks before installing.")):
-            w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 2, 0, 2); h.setSpacing(14); il = QLabel(); il.setPixmap(icons.pixmap(ic, ACCENT_HEX, 24, 1.9)); il.setFixedSize(30, 30); il.setAlignment(Qt.AlignmentFlag.AlignTop)
-            tx = QLabel(f"<b>{ttl}</b><br><span style='color:{MUTED_HEX}'>{txt}</span>"); tx.setWordWrap(True); tx.setTextFormat(Qt.TextFormat.RichText); h.addWidget(il); h.addWidget(tx, 1); vf.addWidget(w)
-        cards.append(cf)
+        cards.append(Hero(a))
+        grid = QWidget(); gl = QGridLayout(grid); gl.setContentsMargins(0, 0, 0, 0); gl.setSpacing(12)
+        feats = (("mic", "Voice typing", "Hold Alt, speak, release. Text appears at your cursor in any app, in Bangla or English."),
+                 ("keyboard", "Bijoy and Banglish", "Type Bangla with Bijoy 52, or type ami and get আমি. Real Unicode, works everywhere."),
+                 ("languages", "Translate", "Translate your voice or selected text between Bangla, English and more."),
+                 ("shield-check", "Private", "Speech recognition runs on this computer. Your voice is not uploaded."))
+        for i, (ic, ttl, txt) in enumerate(feats):
+            f = QFrame(); f.setObjectName("feat"); fv = QVBoxLayout(f); fv.setContentsMargins(18, 16, 18, 16); fv.setSpacing(8)
+            tl = QFrame(); tl.setObjectName("tile"); tl.setFixedSize(40, 40); tv = QVBoxLayout(tl); tv.setContentsMargins(0, 0, 0, 0); il = QLabel(); il.setPixmap(icons.pixmap(ic, ACCENT_D_HEX, 22, 2.0)); il.setAlignment(Qt.AlignmentFlag.AlignCenter); tv.addWidget(il); fv.addWidget(tl)
+            h = QLabel(tr(ttl)); h.setObjectName("h2"); fv.addWidget(h); d = QLabel(tr(txt)); d.setWordWrap(True); d.setObjectName("sub"); fv.addWidget(d); fv.addStretch(1); gl.addWidget(f, i // 2, i % 2)
+        cards.append(grid)
         def link_row(items, lay):
-            w = QWidget(); hh = QHBoxLayout(w); hh.setContentsMargins(0, 0, 0, 0); hh.setSpacing(8)
+            w = QWidget(); fl = FlowRow(w)
             for n, u, ic in items:
-                if n and u: b = btn(n, ic); b.clicked.connect(lambda _, url=u: QDesktopServices.openUrl(QUrl(url))); hh.addWidget(b)
-            hh.addStretch(1); lay.addWidget(w)
-        cc, vv = card(f"Powered by {a.get('company', '')}", icon="heart")
-        if a.get("about"): l = QLabel(a["about"]); l.setWordWrap(True); l.setObjectName("sub"); vv.addWidget(l)
-        link_row([("Website", a.get("website_url"), "globe"), ("Instagram", a.get("instagram_url"), "instagram"), ("Facebook", a.get("facebook_url"), "facebook")], vv)
+                if n and u: b = btn(tr(n), ic); b.clicked.connect(lambda _, url=u: QDesktopServices.openUrl(QUrl(url))); fl.add(b)
+            lay.addWidget(w)
+        cc, vv = card(a.get("company", "Possify 360"), "About Possify", "briefcase")
+        if a.get("about"): l = QLabel(a["about"]); l.setWordWrap(True); vv.addWidget(l)
+        socials = [("Website", a.get("website_url"), "globe"), ("Facebook", a.get("facebook_url"), "facebook"), ("Instagram", a.get("instagram_url"), "instagram"), ("YouTube", a.get("youtube_url"), "youtube"),
+                   ("LinkedIn", a.get("linkedin_url"), "linkedin"), ("X / Twitter", a.get("twitter_url"), "twitter"), ("WhatsApp", a.get("whatsapp_url"), "message-circle"), ("GitHub", a.get("github_url"), "github")]
+        sl = QLabel(tr("Find us online")); sl.setObjectName("sub"); vv.addWidget(sl); link_row(socials, vv)
         if a.get("order_url"):
-            ob = btn(a.get("order_text") or "Order a custom website", "shopping-cart", "danger", "#ffffff"); ob.setMinimumHeight(42); ob.clicked.connect(lambda _, url=a["order_url"]: QDesktopServices.openUrl(QUrl(url))); vv.addWidget(ob)
+            ob = btn(a.get("order_text") or "Order a custom website", "shopping-cart", "danger", "#ffffff"); ob.setMinimumHeight(44); ob.clicked.connect(lambda _, url=a["order_url"]: QDesktopServices.openUrl(QUrl(url))); vv.addWidget(ob)
         cards.append(cc)
-        cd, vd = card("Developer", icon="user")
-        who = " · ".join(x for x in (dev.get("name"), dev.get("title")) if x)
-        if who: l = QLabel(f"<span style='font-size:15px;font-weight:700'>{who}</span>"); l.setTextFormat(Qt.TextFormat.RichText); vd.addWidget(l)
-        if dev.get("bio"): l = QLabel(dev["bio"]); l.setWordWrap(True); l.setObjectName("sub"); vd.addWidget(l)
-        link_row([("Portfolio", dev.get("portfolio_url"), "external-link"), ("Email", ("mailto:" + dev["email"]) if dev.get("email") else "", "mail")], vd); cards.append(cd)
+        cd, vd = card(tr("Developer"), None, "user"); row_ = QHBoxLayout(); row_.setSpacing(16); av = QLabel((dev.get("name") or "A")[:1].upper()); av.setFixedSize(60, 60); av.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        av.setStyleSheet(f"background:{ACCENT_HEX};color:#fff;border-radius:30px;font-size:26px;font-weight:800"); row_.addWidget(av)
+        who = QLabel(f"<span style='font-size:17px;font-weight:700'>{dev.get('name', '')}</span><br><span style='color:{MUTED_HEX}'>{tr(dev.get('title', ''))}</span>"); who.setTextFormat(Qt.TextFormat.RichText); row_.addWidget(who, 1); vd.addLayout(row_)
+        if dev.get("bio"): l = QLabel(tr(dev["bio"])); l.setWordWrap(True); vd.addWidget(l)
+        link_row([("Portfolio", dev.get("portfolio_url"), "briefcase"), ("Email", ("mailto:" + dev["email"]) if dev.get("email") else "", "mail"), ("Facebook", dev.get("facebook_url"), "facebook"), ("LinkedIn", dev.get("linkedin_url"), "linkedin"), ("GitHub", dev.get("github_url"), "github")], vd); cards.append(cd)
         more = [(l.get("title", ""), l.get("url", ""), "file-text") for l in a.get("links", [])]
-        cl, vl = card("Legal", icon="scale"); cp = QLabel(a.get("copyright", "")); cp.setWordWrap(True); cp.setObjectName("sub"); vl.addWidget(cp); link_row(more, vl)
-        lb = btn("Open-source licences", "file-text"); lb.clicked.connect(s._licences); vl.addWidget(lb, 0, Qt.AlignmentFlag.AlignLeft); cards.append(cl)
+        cl, vl = card(tr("Legal"), None, "scale"); cp = QLabel(a.get("copyright", "")); cp.setWordWrap(True); cp.setObjectName("sub"); vl.addWidget(cp)
+        lw = QWidget(); lf = FlowRow(lw)
+        for n, u, ic in more:
+            if n and u: b = btn(n, ic); b.clicked.connect(lambda _, url=u: QDesktopServices.openUrl(QUrl(url))); lf.add(b)
+        lb = btn(tr("Open-source licences"), "file-text"); lb.clicked.connect(s._licences); lf.add(lb); vl.addWidget(lw); cards.append(cl)
         return page("About", None, *cards)
     def _licences(s):
         d = QDialog(s); d.setWindowTitle("Open-source licences"); d.resize(600, 380); d.setStyleSheet(CSS); v = QVBoxLayout(d); t = QTextEdit(); t.setReadOnly(True); t.setPlainText(LICENCES); v.addWidget(t); d.show()

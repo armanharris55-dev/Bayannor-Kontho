@@ -1,6 +1,20 @@
-{
+﻿{
  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
  "releases": [
+  {
+   "version": "2.7",
+   "date": "2026-12-13",
+   "changes": [
+    "New logo and brand fonts (Bungee and Baloo Da 2)",
+    "Cleaner Settings with toggle switches and a redesigned About page",
+    "Update pop-up with a sound appears as soon as a new version is out",
+    "New start-up screen: shows the update and lets you click Update now",
+    "Translate: result card above selected text on web pages, instant replace in text boxes",
+    "New Study pad: type on one side, translation appears on the other",
+    "Small Translate button appears when you right-click selected text",
+    "Translator pad (renamed), update screen with Minimize"
+   ]
+  },
   {
    "version": "2.4",
    "date": "2026-12-13",
