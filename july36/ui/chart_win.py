@@ -9,7 +9,7 @@ from ..settings import DATA
 class LayoutChart(QWidget):
     """Shows what every key types in Unicode Bangla mode (normal / Shift / Right Alt)."""
     def __init__(s, cfg=None):
-        super().__init__(); s.cfg = cfg or {}; s.setWindowTitle("July 36 - Keyboard chart"); s.setWindowIcon(app_icon()[0]); s.resize(1000, 470); s._load()
+        super().__init__(); s.cfg = cfg or {}; s.setWindowTitle("Bayannor Kontho - Keyboard chart"); s.setWindowIcon(app_icon()[0]); s.resize(1000, 470); s._load()
     def _load(s): s.lay = effective(os.path.join(DATA, "layout.json"), s.cfg.get("layout", "bijoy"))
     def _phon_paint(s):
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.fillRect(s.rect(), QColor("#f6f9f7"))
@@ -99,7 +99,7 @@ def banglish_html():
     return "".join(h)
 class BanglishGuide(QTextBrowser):
     def __init__(s):
-        super().__init__(); s.setWindowTitle("July 36 - Banglish guide"); s.setWindowIcon(app_icon()[0]); s.resize(900, 640); s.setHtml(banglish_html())
+        super().__init__(); s.setWindowTitle("Bayannor Kontho - Banglish guide"); s.setWindowIcon(app_icon()[0]); s.resize(900, 640); s.setHtml(banglish_html())
     def showEvent(s, e): s.setHtml(banglish_html()); super().showEvent(e)
 
 
@@ -141,7 +141,7 @@ def bijoy_html(lay_name="bijoy", lay=None):
     return "".join(h)
 class BijoyGuide(QTextBrowser):
     def __init__(s, cfg=None):
-        super().__init__(); s.cfg = cfg or {}; s.setWindowTitle("July 36 - Keyboard guide"); s.setWindowIcon(app_icon()[0]); s.resize(900, 680)
+        super().__init__(); s.cfg = cfg or {}; s.setWindowTitle("Bayannor Kontho - Keyboard guide"); s.setWindowIcon(app_icon()[0]); s.resize(900, 680)
     def showEvent(s, e):
         name = s.cfg.get("layout", "bijoy"); s.setHtml(bijoy_html(name, effective(os.path.join(DATA, "layout.json"), name))); super().showEvent(e)
 

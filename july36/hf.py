@@ -48,7 +48,11 @@ def hf_download(repo, dest, cb=None, only=None, must="model.bin"):
         if err: raise err
         os.replace(part, out)
     if os.path.isdir(dest): shutil.rmtree(dest, ignore_errors=True)
-    os.replace(tmp, dest)
+    for attempt in range(20):                 # Windows antivirus can lock fresh files for a moment
+        try: os.replace(tmp, dest); return
+        except PermissionError:
+            if attempt == 19: raise
+            time.sleep(1)
 
 def why(e):
     if isinstance(e, urllib.error.HTTPError): return f"Server error (HTTP {e.code})"

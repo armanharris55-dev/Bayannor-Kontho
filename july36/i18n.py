@@ -9,6 +9,7 @@ _DG = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
 def digits(s): return str(s).translate(_DG) if lang == "bn" else str(s)
 
 BN = {
+ "Mic & voice models": "মাইক ও ভয়েস মডেল", "Microphone & voice models": "মাইক্রোফোন ও ভয়েস মডেল",
  # toolbar / popups / menu
  "Language": "ভাষা", "Translate": "অনুবাদ", "Voice": "ভয়েস", "Listening": "শুনছি", "Bangla": "বাংলা", "English": "ইংরেজি", "Off": "বন্ধ",
  "Fade now (double-click to bring back)": "এখনই হালকা করুন (ফেরাতে ডাবল-ক্লিক)", "Open the toolbar": "টুলবার খুলুন", "Collapse to the logo": "লোগোতে গুটিয়ে নিন", "Collapse to the arrow": "ছোট তীরে গুটিয়ে নিন", "Hide the toolbar (bring it back from the tray icon)": "টুলবার লুকান (ট্রে আইকন থেকে ফেরত আসবে)",
@@ -58,10 +59,10 @@ BN = {
  "Gemini API key": "জেমিনি এপিআই কী", "Paste your key here (it starts with AIza)": "এখানে কী পেস্ট করুন (AIza দিয়ে শুরু)", "Get free key": "ফ্রি কী নিন", "Test the key": "কী পরীক্ষা করুন",
  "Use Gemini for voice typing when the internet works (more accurate)": "ইন্টারনেট থাকলে ভয়েস টাইপিংয়ে জেমিনি ব্যবহার করুন (বেশি নির্ভুল)", "Use Gemini for translation": "অনুবাদে জেমিনি ব্যবহার করুন",
  "How to get the free key": "ফ্রি কী পাবেন যেভাবে", "Good to know": "জেনে রাখুন", "The key works. Gemini is ready.": "কী ঠিক আছে। জেমিনি তৈরি।",
- "Add a free Google Gemini key for more accurate voice typing and translation. Without a key, July 36 keeps working with the offline voice model.": "আরও নির্ভুল ভয়েস টাইপিং ও অনুবাদের জন্য গুগলের ফ্রি জেমিনি কী যোগ করুন। কী না দিলে July 36 অফলাইন ভয়েস মডেল দিয়েই চলবে।",
+ "Add a free Google Gemini key for more accurate voice typing and translation. Without a key, Bayannor Kontho keeps working with the offline voice model.": "আরও নির্ভুল ভয়েস টাইপিং ও অনুবাদের জন্য গুগলের ফ্রি জেমিনি কী যোগ করুন। কী না দিলে Bayannor Kontho অফলাইন ভয়েস মডেল দিয়েই চলবে।",
  "1.  Click Get free key. Google AI Studio opens in your browser.": "১।  \"ফ্রি কী নিন\" চাপুন। ব্রাউজারে গুগল এআই স্টুডিও খুলবে।", "2.  Sign in with a Google account and click Create API key.": "২।  গুগল অ্যাকাউন্টে সাইন ইন করে \"Create API key\" চাপুন।",
  "3.  Copy the key, paste it above, then click Test the key.": "৩।  কী কপি করে উপরে পেস্ট করুন, তারপর \"কী পরীক্ষা করুন\" চাপুন।",
- "The free key has daily limits. When it runs out, July 36 switches back to the offline model by itself.": "ফ্রি কী-তে দৈনিক সীমা আছে। শেষ হয়ে গেলে July 36 নিজে থেকেই অফলাইন মডেলে ফিরে যায়।",
+ "The free key has daily limits. When it runs out, Bayannor Kontho switches back to the offline model by itself.": "ফ্রি কী-তে দৈনিক সীমা আছে। শেষ হয়ে গেলে Bayannor Kontho নিজে থেকেই অফলাইন মডেলে ফিরে যায়।",
  "With Gemini on, your voice recording or text is sent to Google to be processed. On the free tier Google may use it to improve its products, so do not use it for private material. Turn Gemini off to stay fully offline.": "জেমিনি চালু থাকলে আপনার ভয়েস বা লেখা প্রক্রিয়া করার জন্য গুগলে যায়। ফ্রি সংস্করণে গুগল এটি নিজেদের প্রোডাক্ট উন্নত করতে ব্যবহার করতে পারে, তাই গোপন বিষয়ে ব্যবহার করবেন না। পুরোপুরি অফলাইন থাকতে জেমিনি বন্ধ রাখুন।",
  "The key stays on this computer in your settings file. Every person should use their own free key.": "কী এই কম্পিউটারের সেটিংস ফাইলেই থাকে। প্রত্যেকের নিজের ফ্রি কী ব্যবহার করা উচিত।",
  # translation
@@ -100,11 +101,11 @@ PATTERNS = [   # (regex, Bangla template using {1} {2}...)
  (r"Hold (.+)", "{1} ধরে রাখুন"), (r"(\d+) seconds", "{1} সেকেন্ড"), (r"Downloading (\d+)%", "ডাউনলোড হচ্ছে {1}%"), (r"Model (\d+)%", "মডেল {1}%"),
  (r"Translated to (.+)", "{1} ভাষায় অনুবাদ হয়েছে"), (r"Version (.+)", "ভার্সন {1}"), (r"Settings$", "সেটিংস"),
  (r"Voice model downloading (\d+)%\. Typing and translation work meanwhile\.", "ভয়েস মডেল ডাউনলোড হচ্ছে {1}%। ততক্ষণ টাইপিং ও অনুবাদ চলবে।"),
- (r"You have version (.+)\. July 36 looks for a new version on GitHub every time it starts \(and every 6 hours while it runs\)\.", "আপনার ভার্সন {1}। July 36 প্রতিবার চালু হওয়ার সময় (এবং চলাকালীন প্রতি ৬ ঘণ্টায়) গিটহাবে নতুন সংস্করণ খোঁজে।"),
+ (r"You have version (.+)\. Bayannor Kontho looks for a new version on GitHub every time it starts \(and every 6 hours while it runs\)\.", "আপনার ভার্সন {1}। Bayannor Kontho প্রতিবার চালু হওয়ার সময় (এবং চলাকালীন প্রতি ৬ ঘণ্টায়) গিটহাবে নতুন সংস্করণ খোঁজে।"),
  (r"Downloading update (.+)… (\d+) / (\d+) MB", "আপডেট {1} ডাউনলোড হচ্ছে… {2} / {3} এমবি"), (r"Downloading update (.+)…", "আপডেট {1} ডাউনলোড হচ্ছে…"),
  (r"Cloud = Gemini API.*", "ক্লাউড = জেমিনি এপিআই (বানান ঠিক, আর কথার অর্থ বুঝে ? ও ।)। অফলাইন = সবকিছু এই কম্পিউটারেই, ইন্টারনেট লাগে না, তাই খুব দ্রুত। টুলবারের মোড বাটনেও বদলাতে পারেন।"),
  (r"Used in Cloud mode: add a free Google Gemini key\..*", "ক্লাউড মোডে ব্যবহার হয়: গুগলের ফ্রি জেমিনি কী যোগ করুন। অফলাইন মোডে কী লাগে না।"),
- (r"Start July 36 when Windows starts", "উইন্ডোজ চালু হলে July 36 চালু হোক"), (r"Powered by (.+)", "{1} দ্বারা পরিচালিত"),
+ (r"Start Bayannor Kontho when Windows starts", "উইন্ডোজ চালু হলে Bayannor Kontho চালু হোক"), (r"Powered by (.+)", "{1} দ্বারা পরিচালিত"),
  (r"To translate typed text: select it and press (.+)\. Works online, or offline after you download the pack in Settings\.", "লেখা অনুবাদ করতে: লেখাটি সিলেক্ট করে {1} চাপুন। অনলাইনে চলে, অথবা সেটিংস থেকে প্যাক নামালে অফলাইনেও।"),
  (r"Level ([\d.]+): the microphone works\.", "লেভেল {1}: মাইক্রোফোন ঠিক আছে।"),
  (r"Automatic = a connected headset.*", "অটোমেটিক = হেডসেট বা ব্লুটুথ হেডফোন লাগালে সেটিই ব্যবহার হয়; খুলে নিলে উইন্ডোজের ডিফল্ট মাইক্রোফোনে ফিরে যায়।"),
@@ -124,6 +125,10 @@ def _one(core):
     return None
 
 def t(s):
+    r = _t(s)
+    return r.replace("Bayannor Kontho", "বায়ান্নর কণ্ঠ") if lang == "bn" and r else r
+
+def _t(s):
     """Translate one plain string or a rich-text (HTML) string. English is returned unchanged."""
     if lang != "bn" or not s: return s
     if "<" not in s:
@@ -158,11 +163,11 @@ def localize(root):
 BN.update({
  "A new version is ready": "নতুন সংস্করণ প্রস্তুত", "You have": "আপনার আছে", "Bug fixes and improvements.": "বাগ ফিক্স ও উন্নতি।", "Update available": "আপডেট পাওয়া গেছে",
  "is available": "পাওয়া গেছে", "You have version": "আপনার সংস্করণ", "What's new": "নতুন কী আছে", "Not now": "এখন না", "Continuing in": "চালু হবে", "A new version is available": "নতুন সংস্করণ পাওয়া গেছে",
- "July 36 will close and start again by itself after the update.": "আপডেটের পর July 36 নিজে বন্ধ হয়ে আবার চালু হবে।", "Installing. July 36 will restart in a moment.": "ইনস্টল হচ্ছে। July 36 একটু পরে আবার চালু হবে।",
+ "Bayannor Kontho will close and start again by itself after the update.": "আপডেটের পর Bayannor Kontho নিজে বন্ধ হয়ে আবার চালু হবে।", "Installing. Bayannor Kontho will restart in a moment.": "ইনস্টল হচ্ছে। Bayannor Kontho একটু পরে আবার চালু হবে।",
  "Update failed:": "আপডেট ব্যর্থ:", "Try again": "আবার চেষ্টা", "Cancel": "বাতিল", "Downloading…": "ডাউনলোড হচ্ছে…", "Find us online": "অনলাইনে আমাদের খুঁজুন", "About Possify": "পসিফাই সম্পর্কে",
  "PREFERENCES": "পছন্দ", "VOICE AND TYPING": "ভয়েস ও টাইপিং", "APP": "অ্যাপ", "Free": "ফ্রি", "Bijoy and Banglish": "বিজয় ও বাংলিশ", "Portfolio": "পোর্টফোলিও", "Website": "ওয়েবসাইট",
  "Ready in the tray every time you turn the PC on.": "পিসি চালু করলেই ট্রেতে প্রস্তুত থাকবে।", "Voice typing adds full stops, commas and capitals for you.": "ভয়েস টাইপিং নিজে দাড়ি, কমা ও বড় হাতের অক্ষর দেবে।",
- "Also plays the chime when an update arrives.": "আপডেট এলে একই সাউন্ডে জানাবে।", "The loading card with the logo when July 36 opens.": "July 36 খুললে লোগোসহ লোডিং কার্ড।", "Keeps your screen clear while you work.": "কাজের সময় স্ক্রিন পরিষ্কার রাখে।",
+ "Also plays the chime when an update arrives.": "আপডেট এলে একই সাউন্ডে জানাবে।", "The loading card with the logo when Bayannor Kontho opens.": "Bayannor Kontho খুললে লোগোসহ লোডিং কার্ড।", "Keeps your screen clear while you work.": "কাজের সময় স্ক্রিন পরিষ্কার রাখে।",
  "A pop-up with a sound appears the moment a new version is out.": "নতুন সংস্করণ এলেই সাউন্ডসহ পপ-আপ আসবে।", "Update failed. Try again from Settings, Updates.": "আপডেট হয়নি। সেটিংস > আপডেট থেকে আবার চেষ্টা করুন।",
 })
 
@@ -176,7 +181,7 @@ BN.update({"Translator": "ট্রান্সলেটর", "Translator pad": 
  "Show a small Translate button when I right-click": "রাইট-ক্লিকে ছোট ট্রান্সলেট বাটন দেখান", "Select some text, right-click, then click Translate.": "লেখা সিলেক্ট করে রাইট-ক্লিক করুন, তারপর Translate চাপুন।"})
 
 BN.update({
- "How to use July 36": "July 36 ব্যবহারবিধি",
+ "How to use Bayannor Kontho": "Bayannor Kontho ব্যবহারবিধি",
  "Earlier translations (click one to read it)": "আগের অনুবাদ (পড়তে ক্লিক করুন)",
  "Nothing yet. Your translations of selected text are saved here.": "এখনও কিছু নেই। সিলেক্ট করা লেখার অনুবাদ এখানে জমা থাকে।",
  "Copied": "কপি হয়েছে", "Replace text": "লেখা বদলান", "History": "ইতিহাস",

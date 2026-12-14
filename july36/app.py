@@ -53,7 +53,7 @@ class July36:
         b.ptt_start.connect(s.on_ptt_start); b.ptt_stop.connect(s.on_ptt_stop); b.hotkey.connect(s.on_hotkey); b.captured.connect(s.on_captured)
         b.level.connect(s.tb.push_level); b.msg.connect(lambda t, k, ms: s.tb.say(t, k, ms)); b.state.connect(s.tb.set_state)
         b.progress.connect(s.on_progress); b.ready.connect(s.on_ready); b.dl.connect(s.on_dl); b.models_changed.connect(s.refresh_note)
-        b.upd_found.connect(s.show_update); b.tr_card.connect(s.show_tr_card); b.upd_dl.connect(lambda: s.splash and s.splash.begin_download()); b.rclick.connect(s.show_tr_chip); b.sel_end.connect(s.on_select_end); b.upd_toast.connect(s.show_toast); b.upd_offer.connect(s.offer_on_splash); b.upd_install.connect(s.boot_install); b.upd_msg.connect(lambda m: QMessageBox.information(None, "July 36 - Updates", m))
+        b.upd_found.connect(s.show_update); b.tr_card.connect(s.show_tr_card); b.upd_dl.connect(lambda: s.splash and s.splash.begin_download()); b.rclick.connect(s.show_tr_chip); b.sel_end.connect(s.on_select_end); b.upd_toast.connect(s.show_toast); b.upd_offer.connect(s.offer_on_splash); b.upd_install.connect(s.boot_install); b.upd_msg.connect(lambda m: QMessageBox.information(None, "Bayannor Kontho - Updates", m))
         s.tb.lang_changed.connect(s.set_lang); s.tb.mode_changed.connect(s.set_mode); s.tb.translate_changed.connect(s.save); s.tb.settings_req.connect(s.open_settings); s.tb.guide_req.connect(s.open_guide); s.tb.study_req.connect(lambda: s.open_study())
         s.tb.history_req.connect(s.open_history); s.tb.moved.connect(s.save); s.tb.quit_req.connect(s.quit); s.tb.cancel_req.connect(s.cancel_recording)
         s.tray()
@@ -153,11 +153,11 @@ class July36:
     def quit(s):
         s.save(); s.hook.stop(); s.tb.hide(); s.qapp.quit()
     def tray(s):
-        s.tr = QSystemTrayIcon(s.icon); s.tr.setToolTip("July 36"); s.tr.show(); s.tray_menu()
+        s.tr = QSystemTrayIcon(s.icon); s.tr.setToolTip("Bayannor Kontho"); s.tr.show(); s.tray_menu()
         s.tr.activated.connect(lambda r: r in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick) and s.tb.reveal())          # click the tray icon = the toolbar is back
     def tray_menu(s):
         from .ui import icons, style; I = lambda n: icons.icon(n, "#14251a", 18); T = i18n.t; m = QMenu(); m.setStyleSheet(style.controls(13))
-        m.addAction(I("panel-left-close"), T("Show toolbar"), s.tb.reveal); m.addAction(I("book-open"), T("How to use July 36"), s.open_guide); m.addAction(I("languages"), T("Translator pad"), lambda: s.open_study()); m.addAction(I("history"), T("History"), s.open_history); m.addAction(I("settings"), T("Settings"), s.open_settings)
+        m.addAction(I("panel-left-close"), T("Show toolbar"), s.tb.reveal); m.addAction(I("book-open"), T("How to use Bayannor Kontho"), s.open_guide); m.addAction(I("languages"), T("Translator pad"), lambda: s.open_study()); m.addAction(I("history"), T("History"), s.open_history); m.addAction(I("settings"), T("Settings"), s.open_settings)
         m.addAction(I("refresh-cw"), T("Check for updates"), lambda: s.check_updates(True)); m.addSeparator(); m.addAction(I("power"), T("Quit"), s.quit)
         s.tr.setContextMenu(m); s._menu = m
     def set_ui_lang(s, code):
@@ -281,7 +281,7 @@ class July36:
                     log("gemini one-step voice translate failed: " + repr(e)[:200])
                     if getattr(e, "fatal", False): s.b.msg.emit(str(e), "err", 6000)               # then the normal two-step path below (Gemini or offline)
             s._via = "offline"; lang = s.asr_lang(); t0 = time.time(); text = s._asr(audio, lang)
-            log(f"{lang} {len(audio) / 16000:.1f}s audio -> {time.time() - t0:.1f}s: {text!r}")
+            log(f"{lang} {len(audio) / 16000:.1f}s audio -> {time.time() - t0:.1f}s, {len(text or '')} chars")
             if text is None: s.b.msg.emit("No sound from the microphone. See Settings, Microphone, Test.", "err", 6000); return
             if not text: s.b.msg.emit("Didn't catch that", "info", 1800); return
             text = clean(text, lang, s.cfg.get("auto_punct", True), gemini=(s._via == "gemini")); orig, kind = "", "voice"
@@ -290,7 +290,7 @@ class July36:
                 orig = text; text, mode = s.translator.translate(text, src, s.cfg["tr_to"]); kind = "voice+translate"; log("translated via " + mode)
             s._insert(text); history.add(kind, text, orig, s.cfg["tr_from"] if orig else lang, s.cfg["tr_to"] if orig else "")
         except TranslateError as e: s.b.msg.emit(str(e), "err", 7000)
-        except inject.Blocked: s.b.msg.emit("Can't type into an administrator window. Run July 36 as administrator.", "err", 7000)
+        except inject.Blocked: s.b.msg.emit("Can't type into an administrator window. Run Bayannor Kontho as administrator.", "err", 7000)
         except Exception as e: log(traceback.format_exc()); s.b.msg.emit("Error: " + (str(e) or e.__class__.__name__)[:80], "err", 6000)
         finally: s.b.state.emit("idle"); s.state = "idle"
     def cloud(s): return s.cfg.get("mode") == "cloud"
@@ -345,7 +345,7 @@ class July36:
                     except Exception: src = "auto"
                 s.b.msg.emit("", "info", 1); s.b.tr_card.emit((text, out, src, s.cfg["tr_to"], mode, bool(caret), rect))
         except TranslateError as e: s.b.msg.emit(str(e), "err", 7000)
-        except inject.Blocked: s.b.msg.emit("Can't reach an administrator window. Run July 36 as administrator.", "err", 7000)
+        except inject.Blocked: s.b.msg.emit("Can't reach an administrator window. Run Bayannor Kontho as administrator.", "err", 7000)
         except Exception as e: log(traceback.format_exc()); s.b.msg.emit("Error: " + (str(e) or e.__class__.__name__)[:80], "err", 6000)
         finally:
             if old is not None: time.sleep(0.4); inject.restore_clipboard(old)
@@ -421,7 +421,7 @@ class July36:
         w = UpdateToast(u, play_sound=s.cfg.get("sounds", True)); s.upd_toast_win = w
         w.go.connect(lambda x: (setattr(s, "_toast_go", True), s.show_update(x))); w.destroyed.connect(lambda *_: setattr(s, "upd_toast_win", None))
     def install_update(s, path):
-        """Called by the update window once the installer is downloaded and verified: start it, then close July 36."""
+        """Called by the update window once the installer is downloaded and verified: start it, then close Bayannor Kontho."""
         updater.install_and_restart(path); log("update installer started: " + path); s.quit()
 
     # ---------- windows ----------
@@ -447,7 +447,7 @@ class July36:
         if not os.path.isfile(path):
             os.makedirs(settings.DATA, exist_ok=True)
             with open(path, "w", encoding="utf-8") as f:
-                f.write('{\n "_help": "Change a key: put the US key letter and 4 values [normal, shift, AltGr, AltGr+shift]. Save, then change any setting (or restart July 36).",\n "_example": {"f": ["\u09be", "\u0985", "", ""]}\n}\n')
+                f.write('{\n "_help": "Change a key: put the US key letter and 4 values [normal, shift, AltGr, AltGr+shift]. Save, then change any setting (or restart Bayannor Kontho).",\n "_example": {"f": ["\u09be", "\u0985", "", ""]}\n}\n')
         try: os.startfile(path)
         except Exception: pass
     def begin_capture(s, key): s.cap_key = key; s.hook.capture()

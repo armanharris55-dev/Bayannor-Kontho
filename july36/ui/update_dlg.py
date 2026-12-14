@@ -1,4 +1,4 @@
-"""Update UI: a small pop-up card in the corner of the screen (with a sound) when a new version appears while July 36 is open,
+"""Update UI: a small pop-up card in the corner of the screen (with a sound) when a new version appears while Bayannor Kontho is open,
 and the 'What's new' window that downloads and installs it. Both are shown without stealing the keyboard focus."""
 import threading
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QPropertyAnimation, QEasingCurve, QPoint, QRectF
@@ -11,7 +11,7 @@ from ..i18n import t as tr
 
 
 class UpdateToast(QWidget):
-    """'July 36 2.6 is available' card, bottom-right of the screen. Update now / Later. Plays the update chime."""
+    """'Bayannor Kontho 2.6 is available' card, bottom-right of the screen. Update now / Later. Plays the update chime."""
     go = pyqtSignal(object); later = pyqtSignal(object)
 
     def __init__(s, upd, play_sound=True):
@@ -19,7 +19,7 @@ class UpdateToast(QWidget):
         s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.upd = upd; s.setStyleSheet(CSS)
         s.M = 16; s.resize(400 + 2 * s.M, 188 + 2 * s.M); v = QVBoxLayout(s); v.setContentsMargins(s.M + 18, s.M + 16, s.M + 18, s.M + 16); v.setSpacing(10)
         top = QHBoxLayout(); top.setSpacing(12); lg = QLabel(); pm = logo_pixmap() or app_icon()[1]; lg.setPixmap(pm.scaled(46, 46, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)); lg.setFixedSize(48, 48); top.addWidget(lg)
-        tx = QLabel(f"<span style='font-size:15px;font-weight:700'>{tr('A new version is ready')}</span><br><span style='color:{MUTED_HEX}'>July 36 <b style='color:#14251a'>{i18n.digits(upd.version)}</b> &nbsp;·&nbsp; {tr('You have')} {i18n.digits(VERSION)}</span>")
+        tx = QLabel(f"<span style='font-size:15px;font-weight:700'>{tr('A new version is ready')}</span><br><span style='color:{MUTED_HEX}'>Bayannor Kontho <b style='color:#14251a'>{i18n.digits(upd.version)}</b> &nbsp;·&nbsp; {tr('You have')} {i18n.digits(VERSION)}</span>")
         tx.setTextFormat(Qt.TextFormat.RichText); top.addWidget(tx, 1)
         x = QPushButton("×"); x.setFixedSize(28, 28); x.setCursor(Qt.CursorShape.PointingHandCursor); x.setStyleSheet(f"QPushButton{{border:none;background:transparent;font-size:20px;color:{MUTED_HEX}}}QPushButton:hover{{background:{ACCENT_L_HEX};border-radius:14px}}"); x.clicked.connect(s._later); top.addWidget(x, 0, Qt.AlignmentFlag.AlignTop); v.addLayout(top)
         note = ""
@@ -50,7 +50,7 @@ class UpdateDialog(QWidget):
     def __init__(s, app, upd, required=False, autostart=False):
         super().__init__(); s.setObjectName("root"); s.app, s.upd, s.cancel, s.busy, s.required, s.done = app, upd, False, False, required, False
         s.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
-        s.setWindowTitle("July 36 - " + tr("Update available")); s.setWindowIcon(app_icon()[0]); s.setStyleSheet(CSS); s.resize(520, 460)
+        s.setWindowTitle("Bayannor Kontho - " + tr("Update available")); s.setWindowIcon(app_icon()[0]); s.setStyleSheet(CSS); s.resize(520, 460)
         v = QVBoxLayout(s); v.setContentsMargins(26, 24, 26, 22); v.setSpacing(12)
         top = QHBoxLayout(); top.setSpacing(14); lg = QLabel(); pm = logo_pixmap() or app_icon()[1]; lg.setPixmap(pm.scaled(56, 56, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)); lg.setFixedSize(58, 58); top.addWidget(lg)
         t = QLabel(f"<span style='font-size:20px;font-weight:700'>{tr('Version')} {i18n.digits(upd.version)} {tr('is available')}</span><br><span style='color:{MUTED_HEX}'>{tr('You have version')} {i18n.digits(VERSION)}.</span>"); t.setTextFormat(Qt.TextFormat.RichText); top.addWidget(t, 1); v.addLayout(top)
@@ -58,7 +58,7 @@ class UpdateDialog(QWidget):
         if upd.notes:
             n = QTextEdit(); n.setReadOnly(True); n.setMarkdown(upd.notes[:4000]); v.addWidget(n, 1)
         else: v.addStretch(1)
-        s.msg = QLabel(tr("July 36 will close and start again by itself after the update.")); s.msg.setWordWrap(True); s.msg.setObjectName("sub"); v.addWidget(s.msg)
+        s.msg = QLabel(tr("Bayannor Kontho will close and start again by itself after the update.")); s.msg.setWordWrap(True); s.msg.setObjectName("sub"); v.addWidget(s.msg)
         s.bar = QProgressBar(); s.bar.setRange(0, 100); s.bar.setVisible(False); v.addWidget(s.bar)
         h = QHBoxLayout(); h.setSpacing(8); s.go, s.later, s.skip = QPushButton(tr("Update now")), QPushButton(tr("Later")), QPushButton(tr("Skip this version"))
         s.go.setObjectName("primary"); s.go.clicked.connect(s.start); s.later.clicked.connect(s.close); s.skip.clicked.connect(s._skip); s.skip.setObjectName("link")
@@ -83,7 +83,7 @@ class UpdateDialog(QWidget):
         else: s.bar.setRange(0, 0); s.msg.setText(f"{tr('Downloading…')} {done / 1048576:.0f} MB")
 
     def _done(s, path):
-        s.done = True; s.msg.setText(tr("Installing. July 36 will restart in a moment.")); s.bar.setRange(0, 100); s.bar.setValue(100)
+        s.done = True; s.msg.setText(tr("Installing. Bayannor Kontho will restart in a moment.")); s.bar.setRange(0, 100); s.bar.setValue(100)
         try: s.app.install_update(path)
         except updater.UpdateError as e: s._failed(str(e))
 
@@ -100,10 +100,19 @@ class UpdateMini(QWidget):
     """Small progress card in the screen corner: shown while the update downloads after the start-up screen is put away."""
     def __init__(s):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
-        s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setStyleSheet(CSS); s.M = 14; s.resize(340 + 2 * s.M, 92 + 2 * s.M)
+        s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setStyleSheet(CSS); s.M = 14; s.d = None; s.resize(340 + 2 * s.M, 112 + 2 * s.M)
         v = QVBoxLayout(s); v.setContentsMargins(s.M + 16, s.M + 12, s.M + 16, s.M + 12); v.setSpacing(8)
-        s.t = QLabel(tr("Updating…")); s.t.setObjectName("h2"); v.addWidget(s.t); s.bar = QProgressBar(); s.bar.setRange(0, 100); v.addWidget(s.bar); s.sub = QLabel(""); s.sub.setObjectName("sub"); v.addWidget(s.sub)
+        s.t = QLabel(tr("Updating…")); s.t.setObjectName("h2"); hd = QHBoxLayout(); hd.addWidget(s.t, 1)
+        for ch, fn in (("—", lambda: s._size(True)), ("□", lambda: s._size(False)), ("×", s.hide)):
+            b = QPushButton(ch); b.setFixedSize(28, 24); b.setStyleSheet("QPushButton{border:none;background:transparent;padding:0;font-size:15px}QPushButton:hover{background:#eef4ef}"); b.clicked.connect(fn); hd.addWidget(b)
+        v.addLayout(hd); s.bar = QProgressBar(); s.bar.setRange(0, 100); v.addWidget(s.bar); s.sub = QLabel(""); s.sub.setObjectName("sub"); v.addWidget(s.sub)
         ag = QGuiApplication.primaryScreen().availableGeometry(); s.move(ag.right() - s.width() + s.M - 14, ag.bottom() - s.height() + s.M - 14); s.show()
+    def _size(s, small):
+        s.bar.setVisible(not small); s.sub.setVisible(not small); h = (52 if small else 112) + 2 * s.M; y = s.y() + s.height() - h; s.resize(s.width(), h); s.move(s.x(), y)
+    def mousePressEvent(s, e): s.d = e.globalPosition().toPoint() - s.pos()
+    def mouseMoveEvent(s, e):
+        if s.d is not None: s.move(e.globalPosition().toPoint() - s.d)
+    def mouseReleaseEvent(s, e): s.d = None
     def set(s, pct, text=""): s.bar.setValue(int(pct)); s.sub.setText(text)
     def paintEvent(s, e):
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); box = QRectF(s.M, s.M, s.width() - 2 * s.M, s.height() - 2 * s.M)

@@ -152,6 +152,27 @@ class Bubble(Popup):
         else: x0 = 14 * k
         p.setPen(RED if s.kind == "err" else INK); p.setFont(font(SANS, 13 * k, s.kind != "info")); p.drawText(QRectF(x0, 0, s.box.width() - x0 - 10 * k, h), Qt.AlignmentFlag.AlignVCenter, s.text)
 
+class EdgeTab(QWidget):
+    """Square button that always stays on the right screen edge: click = show / hide the toolbar, drag = move up or down."""
+    def __init__(s, tb):
+        super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.tb, s.p0, s.moved_ = tb, None, False; s.resize(34, 46); s.setCursor(Qt.CursorShape.PointingHandCursor)
+    def place(s):
+        a = QGuiApplication.primaryScreen().availableGeometry(); y = s.tb.cfg.get("dock_y")
+        y = a.center().y() if y is None else y; s.move(a.right() + 1 - s.width(), min(max(a.top() + 60, y), a.bottom() - s.height()))
+    def paintEvent(s, e):
+        p = QPainter(s); rec = s.tb.state == "rec"; p.fillRect(s.rect(), RED if rec else WHITE); p.setPen(LINE); p.drawRect(s.rect().adjusted(0, 0, -1, -1))
+        p.drawPixmap(7, 13, icons.pixmap("eye" if s.tb.cfg.get("collapsed") else "eye-off", "#ffffff" if rec else INK_HEX, 20, 2.0))
+    def mousePressEvent(s, e): s.p0, s.moved_ = e.globalPosition().y() - s.y(), False; s.y0 = e.globalPosition().y()
+    def mouseMoveEvent(s, e):
+        if s.p0 is None: return
+        if abs(e.globalPosition().y() - s.y0) > 5: s.moved_ = True
+        if s.moved_: s.tb.cfg["dock_y"] = int(e.globalPosition().y() - s.p0); s.place()
+    def mouseReleaseEvent(s, e):
+        s.p0 = None
+        if s.moved_: s.tb.moved.emit()
+        else: s.tb.set_collapsed(not s.tb.cfg.get("collapsed"))
+
+
 class Toolbar(QWidget):
     lang_changed = pyqtSignal(str); study_req = pyqtSignal(); mode_changed = pyqtSignal(str); translate_changed = pyqtSignal(); settings_req = pyqtSignal(); guide_req = pyqtSignal(); history_req = pyqtSignal(); moved = pyqtSignal(); quit_req = pyqtSignal(); cancel_req = pyqtSignal()
     def __init__(s, cfg):
@@ -165,13 +186,13 @@ class Toolbar(QWidget):
         s.anim = QTimer(s); s.anim.timeout.connect(s.update)
         s.poll = QTimer(s); s.poll.timeout.connect(s._outside); s.poll.start(80); s.top = QTimer(s); s.top.timeout.connect(s._keep_top); s.top.start(3000)
         s.idle = QTimer(s); s.idle.timeout.connect(s._idle_tick); s.idle.start(250)
-        s.setMouseTracking(True); s.apply_scale()
+        s.setMouseTracking(True); s.apply_scale(); s.tab = EdgeTab(s); s.tab.place(); s.tab.show()
     # ---- geometry ----
     def apply_scale(s):
         """Size: overall scale (ui_scale), plus a separate width and height (tb_w, tb_h, in %). Narrower or lower = tighter cells; the text fits itself to the room."""
         k = max(0.5, min(1.6, s.cfg.get("ui_scale", 90) / 100)); s.k = k; kw = max(0.6, min(1.5, s.cfg.get("tb_w", 100) / 100)); kh = max(0.7, min(1.5, s.cfg.get("tb_h", 100) / 100))
-        s.box_h = int(42 * k) if s.cfg.get("collapsed") else int(54 * k * kh)                                           # the docked arrow is a small pill
-        s.ke = k if s.cfg.get("collapsed") else k * min(1.0, kw, kh)                 # everything INSIDE the cells (icons, text, gaps) shrinks together with a narrower or lower bar, so nothing gets cut off
+        s.box_h = int(54 * k * kh)                                           # the docked arrow is a small pill
+        s.ke = k * min(1.0, kw, kh)                 # everything INSIDE the cells (icons, text, gaps) shrinks together with a narrower or lower bar, so nothing gets cut off
         base = dict(handle=14, lang=122, mode=98, tr=106, mic=130, hist=38, gear=38, toggle=30)                      # compact: no wasted space
         s.W = {n: max(int(26 * k), int(v * k * kw)) for n, v in base.items()}; s.W["logo"] = int(48 * k)
         s.W["hist"], s.W["gear"], s.W["toggle"] = int(38 * k), int(38 * k), int(30 * k)                                # icon cells keep their size
@@ -183,14 +204,14 @@ class Toolbar(QWidget):
         s.bubble = Bubble(k); s.bubble.cancel.connect(s.cancel_req.emit); s.logo = logo_pixmap()
     def cells(s):
         x, out = 0, {}
-        if s.cfg.get("collapsed"):                                                                                 # docked: arrow + logo; the logo slides into the screen edge after 10 s, the arrow stays
+        if False:                                                                                 # docked: arrow + logo; the logo slides into the screen edge after 10 s, the arrow stays
             out = {"toggle": QRect(0, 0, int(24 * s.k), s.box_h)}; lw = int(36 * s.k * (1 - s.tuck))
             if lw > 0: out["logo"] = QRect(out["toggle"].width(), 0, lw, s.box_h)
             return out
         for n in ["handle", "lang", "mode", "tr", "mic", "hist", "gear", "toggle"]:
             out[n] = QRect(x, 0, s.W[n], s.box_h); x += s.W[n]
         return out
-    def _wpad(s): return M if s.cfg.get("collapsed") else 2 * M                                                       # docked on the right edge: no margin on that side
+    def _wpad(s): return 2 * M                                                       # docked on the right edge: no margin on that side
     def total(s): return sum(r.width() for r in s.cells().values())
     def fade_in(s):
         s.setWindowOpacity(0.0); a = QPropertyAnimation(s, b"windowOpacity", s); a.setDuration(380); a.setStartValue(0.0); a.setEndValue(1.0); a.setEasingCurve(QEasingCurve.Type.OutCubic); a.start(); s._fade = a; s.t_act = time.time()
@@ -219,14 +240,12 @@ class Toolbar(QWidget):
         if not s.faded: return
         s.faded = False; s.t_act = time.time(); s._opacity_to(1.0, 160); s.update()
     def set_collapsed(s, on):
-        a0 = s._screen_rect(); s._close_popups(); s.faded = False; s.hover = None; s.t_act = time.time(); s.setWindowOpacity(1.0); s.tk.stop(); s.tuck = s._tuck_to = 0.0
-        if on and not s.cfg.get("collapsed"):                           # remember where the full bar was
-            s.full_pos = s.pos(); s.cfg["full_pos"] = [s.full_pos.x(), s.full_pos.y()]
-        s.side = "right"; s.cfg["dock_side"] = "right"                  # the arrow always lives on the right edge
-        s.cfg["collapsed"] = bool(on); s.apply_scale()
-        if on: s._dock(s.cfg.get("dock_y"), a0)
-        else: s._undock(a0)
-        s.update(); s.moved.emit()
+        s._close_popups(); s.faded = False; s.hover = None; s.t_act = time.time(); s.setWindowOpacity(1.0)
+        s.cfg["collapsed"] = bool(on); s.apply_scale(); s.tab.place()
+        s.move(s.tab.x() - s.width() + M, s.tab.y() + s.tab.height() // 2 - s.height() // 2)          # opens beside the tab
+        s.setVisible(not on); s.tab.raise_(); s.tab.update(); s.moved.emit()
+    def showEvent(s, e):
+        if s.cfg.get("collapsed"): QTimer.singleShot(0, s.hide)
     def _screen_rect(s):
         scr = QGuiApplication.screenAt(s.frameGeometry().center()) or QGuiApplication.primaryScreen(); return scr.availableGeometry()
     def _dock_range(s, a):
@@ -250,7 +269,7 @@ class Toolbar(QWidget):
         s.update()
     def reveal(s):
         """Bring the toolbar back from the tray: open bar, top centre."""
-        s.show(); s.raise_(); s.wake()
+        s.tab.show(); s.show(); s.raise_(); s.wake()
         if s.cfg.get("collapsed"): s.set_collapsed(False)
     def _idle_tick(s):
         if not s.isVisible() or s.dragging: return
@@ -273,10 +292,10 @@ class Toolbar(QWidget):
         while px > 4.5 and QFontMetrics(f).horizontalAdvance(text) > w: px -= 0.5; f = font(SANS, px, bold)
         return f
     def _ic(s, p, name, cx, cy, size, color, stroke=2.0): p.drawPixmap(int(cx - size * s.ke / 2), int(cy - size * s.ke / 2), icons.pixmap(name, color, size * s.ke, stroke))
-    def _hl(s, p, r, color, k): p.setBrush(color); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(QRectF(r).adjusted(3 * k, 5 * k, -3 * k, -5 * k), 10 * k, 10 * k)
+    def _hl(s, p, r, color, k): p.setBrush(color); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(QRectF(r).adjusted(3 * k, 5 * k, -3 * k, -5 * k), 0, 0)
     def paintEvent(s, e):
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform); c = s.cells(); k = s.ke
-        dock = bool(s.cfg.get("collapsed")); surface(p, QRectF(M, M, s.total() + (30 * k if dock else 0), s.box_h), 15 * k, WHITE, LINE, True, M); p.translate(M, M); lang = s.cfg["lang"]
+        dock = False; surface(p, QRectF(M, M, s.total() + (30 * k if dock else 0), s.box_h), 0, WHITE, LINE, True, M); p.translate(M, M); lang = s.cfg["lang"]
         for n, r in c.items():                                                                                         # hover / pressed / state backgrounds
             if n == "handle": continue
             hv = s.hv.get(n, 0.0); col = None
@@ -289,7 +308,7 @@ class Toolbar(QWidget):
             if col is not None: s._hl(p, r, col, k)
             for rc, pos, t0 in s.ripples:
                 if rc != n: continue
-                age = (time.time() - t0) / 0.45; p.save(); pp = QRectF(r).adjusted(3 * k, 5 * k, -3 * k, -5 * k); from PyQt6.QtGui import QPainterPath; cp = QPainterPath(); cp.addRoundedRect(pp, 10 * k, 10 * k); p.setClipPath(cp)
+                age = (time.time() - t0) / 0.45; p.save(); pp = QRectF(r).adjusted(3 * k, 5 * k, -3 * k, -5 * k); from PyQt6.QtGui import QPainterPath; cp = QPainterPath(); cp.addRoundedRect(pp, 0, 0); p.setClipPath(cp)
                 rc2 = QColor(11, 122, 53, int(55 * (1 - age))); p.setBrush(rc2); p.setPen(Qt.PenStyle.NoPen); rad = max(r.width(), r.height()) * 1.1 * (1 - (1 - min(age, 1.0)) ** 3); p.drawEllipse(pos - QPointF(M, M), rad, rad); p.restore()
         if "handle" in c:
             h = c["handle"]; p.setBrush(QColor("#a9b8ad")); p.setPen(Qt.PenStyle.NoPen)                                    # grip
@@ -334,10 +353,10 @@ class Toolbar(QWidget):
             p.drawText(QRectF(r.x() + 36 * k, r.y() + ty + 16 * k, r.width() - 40 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, txt)
         s._ic(p, "history", c["hist"].center().x(), c["hist"].center().y(), 20, INK_HEX, 1.9)
         s._ic(p, "settings", c["gear"].center().x(), c["gear"].center().y(), 20, INK_HEX, 1.9)
-        s._ic(p, "chevron-right", c["toggle"].center().x(), c["toggle"].center().y(), 18, MUTED_HEX, 2.4)               # arrow: collapse the toolbar to the logo
+        s._ic(p, "x", c["toggle"].center().x(), c["toggle"].center().y(), 18, MUTED_HEX, 2.4)               # arrow: collapse the toolbar to the logo
     # ---- state ----
     def set_state(s, st):
-        s.state = st
+        s.state = st; s.tab.update()
         if st == "rec": s.anim.start(55); s.fx.start(30)
         else: s.anim.stop(); s.levels = [0.0] * 9
         if st != "idle": s.wake()
@@ -373,12 +392,12 @@ class Toolbar(QWidget):
         col = s.cfg.get("collapsed"); m.addAction(icons.icon("eye-off", INK_HEX, 18), tr("Fade now (double-click to bring back)"), s.fade).setEnabled(not col)
         m.addAction(icons.icon("chevron-left" if col else "chevron-right", INK_HEX, 18), tr("Open the toolbar") if col else tr("Collapse to the arrow"), lambda: s.set_collapsed(not col))
         m.addAction(icons.icon("eye-off", INK_HEX, 18), tr("Hide the toolbar (bring it back from the tray icon)"), s.hide_bar)
-        m.addSeparator(); m.addAction(icons.icon("book-open", INK_HEX, 18), tr("How to use July 36"), s.guide_req.emit); m.addAction(icons.icon("history", INK_HEX, 18), tr("History"), s.history_req.emit); m.addAction(icons.icon("settings", INK_HEX, 18), tr("Settings"), s.settings_req.emit)
+        m.addSeparator(); m.addAction(icons.icon("book-open", INK_HEX, 18), tr("How to use Bayannor Kontho"), s.guide_req.emit); m.addAction(icons.icon("history", INK_HEX, 18), tr("History"), s.history_req.emit); m.addAction(icons.icon("settings", INK_HEX, 18), tr("Settings"), s.settings_req.emit)
         m.addSeparator(); m.addAction(icons.icon("power", INK_HEX, 18), tr("Quit"), s.quit_req.emit)
         s.menu_open = True
         try: m.exec(gpos)
         finally: s.menu_open = False; s.t_act = time.time()
-    def hide_bar(s): s._close_popups(); s.bubble.hide(); s.hide()
+    def hide_bar(s): s._close_popups(); s.bubble.hide(); s.hide(); s.tab.hide()
     # ---- mouse: press anywhere and drag to move; a short click presses the button ----
     def _hit(s, pos):
         pos = pos - QPoint(M, M)

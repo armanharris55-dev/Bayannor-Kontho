@@ -48,7 +48,7 @@ class Splash(QWidget):
                 else: s.minimize.emit()
                 return
     def _wordmark(s, p, rect, px):
-        """'July 36' in Bungee, or the Bangla name in Baloo Da 2, centred in rect (the number in red)."""
+        """'Bayannor Kontho' in Bungee, or the Bangla name in Baloo Da 2, centred in rect (the number in red)."""
         name, bn = brand_name(); a, b = name.rsplit(" ", 1); f = font(brand_fam(bn), px); p.setFont(f); fm = QFontMetricsF(f)
         wa, wb, sp = fm.horizontalAdvance(a), fm.horizontalAdvance(b), fm.horizontalAdvance(" ") * 0.8; x = rect.center().x() - (wa + sp + wb) / 2; base = rect.center().y() + (fm.ascent() - fm.descent()) / 2
         p.setPen(INK); p.drawText(QPointF(x, base), a); p.setPen(RED); p.drawText(QPointF(x + wa + sp, base), b)

@@ -1,5 +1,5 @@
-﻿#define MyAppName "July 36"
-#define MyAppVersion "2.9.1"
+﻿#define MyAppName "Bayannor Kontho"
+#define MyAppVersion "DV0.1"
 #define MyPublisher "Possify 360"
 #define MyWeb "https://possify360.com"
 #define MyFB "https://facebook.com/YOUR_PAGE"
@@ -36,16 +36,20 @@ WelcomeLabel2=This will install [name/ver] on your computer.%n%nPowered by Possi
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: checkedonce
 
+[InstallDelete]
+Type: files; Name: "{autodesktop}\July 36.lnk"
+Type: filesandordirs; Name: "{autoprograms}\July36"
+
 [Files]
 Source: "dist\July36\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{autodesktop}\July 36"; Filename: "{app}\July36.exe"; Tasks: desktopicon
-Name: "{group}\July 36"; Filename: "{app}\July36.exe"
-Name: "{group}\Uninstall July 36"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\Bayannor Kontho"; Filename: "{app}\July36.exe"; Tasks: desktopicon
+Name: "{group}\Bayannor Kontho"; Filename: "{app}\July36.exe"
+Name: "{group}\Uninstall Bayannor Kontho"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "{app}\July36.exe"; Description: "Launch July 36"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\July36.exe"; Description: "Launch Bayannor Kontho"; Flags: nowait postinstall skipifsilent
 
 [Code]
 var P: TWizardPage;
@@ -70,7 +74,7 @@ var T: TNewStaticText;
 begin
   P := CreateCustomPage(wpWelcome, 'Powered by Possify 360', 'Visit us and follow for updates');
   T := TNewStaticText.Create(P);
-  T.Parent := P.Surface; T.Caption := 'July 36 is made by Possify 360.'; T.Top := 0; T.Left := 0;
+  T.Parent := P.Surface; T.Caption := 'Bayannor Kontho is made by Possify 360.'; T.Top := 0; T.Left := 0;
   AddLink(ScaleY(32), 'Website: possify360.com', '{#MyWeb}');
   // আসল Facebook/Instagram লিংক না বসানো পর্যন্ত বোতাম দেখানো হবে না
   if Pos('YOUR_PAGE', '{#MyFB}') = 0 then AddLink(ScaleY(56), 'Facebook', '{#MyFB}');

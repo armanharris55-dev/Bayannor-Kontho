@@ -1,4 +1,4 @@
-# July36: one-shot builder. Installs Python + Inno Setup (if missing), all libraries,
+﻿# July36: one-shot builder. Installs Python + Inno Setup (if missing), all libraries,
 # then builds installer\July36-Windows-Setup-x64.exe. Messages are ASCII on purpose (safe on every Windows console).
 $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
@@ -73,7 +73,7 @@ try {
     Run $vpy @("-m", "pip", "install", "--no-deps", "faster-whisper")
     # (pip only warns when they are not installed; PowerShell would treat that warning as an error, so errors are relaxed here)
     $oldEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-    & $vpy -m pip uninstall -y av onnxruntime 2>&1 | Out-Null
+    & $vpy -m pip uninstall -y av onnxruntime PyQt6-WebEngine PyQt6-WebEngine-Qt6 2>&1 | Out-Null
     $ErrorActionPreference = $oldEap; $global:LASTEXITCODE = 0
 
     # ---------- 4. Icon ----------
@@ -88,7 +88,7 @@ try {
     Run $vpy @("-m", "PyInstaller", "--noconfirm", "--noconsole", "--name", "July36", "--icon", "july36.ico",
         "--paths", "stubs", "--add-data", "assets;assets",
         "--collect-all", "faster_whisper", "--collect-all", "ctranslate2", "--collect-all", "sentencepiece",
-        "--exclude-module", "onnxruntime", "--exclude-module", "hf_xet", "--exclude-module", "tkinter", "--exclude-module", "matplotlib",
+        "--exclude-module", "onnxruntime", "--exclude-module", "PyQt6.QtWebEngineWidgets", "--exclude-module", "PyQt6.QtWebEngineCore", "--exclude-module", "hf_xet", "--exclude-module", "tkinter", "--exclude-module", "matplotlib",
         "--exclude-module", "scipy", "--exclude-module", "pandas", "--exclude-module", "IPython", "--exclude-module", "pytest", "main.py")
 
     # ---------- 5b. Trim files the app never uses (smaller installer) ----------
@@ -96,7 +96,7 @@ try {
     function Sz($p) { [math]::Round(((Get-ChildItem $p -Recurse -File | Measure-Object Length -Sum).Sum) / 1MB, 1) }
     $root = Join-Path $PSScriptRoot "dist\July36"; $before = Sz $root
     $names = @("opengl32sw.dll", "d3dcompiler_47.dll", "Qt6Pdf.dll", "qsvg.dll", "qpdf.dll", "qsvgicon.dll", "qtiff.dll", "qwebp.dll", "qicns.dll", "qtga.dll", "qwbmp.dll",
-               "silero_vad_v6.onnx", "silero_vad.onnx", "libportaudio32bit.dll", "libportaudio32bit-asio.dll", "libportaudio64bit-asio.dll", "libportaudioarm64.dll", "libportaudioarm64-asio.dll", "libportaudio.dylib")
+               "Qt6Quick.dll", "Qt6Qml.dll", "Qt6QmlModels.dll", "silero_vad_v6.onnx", "silero_vad.onnx", "libportaudio32bit.dll", "libportaudio32bit-asio.dll", "libportaudio64bit-asio.dll", "libportaudioarm64.dll", "libportaudioarm64-asio.dll", "libportaudio.dylib")
     foreach ($n in $names) { Get-ChildItem $root -Recurse -File -Filter $n -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue }
     Get-ChildItem $root -Recurse -Directory -Filter "translations" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     Get-ChildItem $root -Recurse -Directory -Filter "tests" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue

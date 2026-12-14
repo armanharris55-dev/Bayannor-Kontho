@@ -80,13 +80,13 @@ class Engine:
                 import ctranslate2; s.gpu = s.cfg.get("device") != "cpu" and ctranslate2.get_cuda_device_count() > 0
             except Exception: s.gpu = False
             p, th = mpath(key), min(8, os.cpu_count() or 4)
-            try: m = WhisperModel(p, device="cuda" if s.gpu else "cpu", compute_type="float16" if s.gpu else "int8", cpu_threads=th)
+            try: m = WhisperModel(p, device="cuda" if s.gpu else "cpu", compute_type="int8_float16" if s.gpu else "int8", cpu_threads=th)
             except Exception:
                 if not s.gpu: raise
                 s.gpu = False; m = WhisperModel(p, device="cpu", compute_type="int8", cpu_threads=th)
             try: list(m.transcribe(np.zeros(16000, dtype="float32"), language="bn" if key == "bn" else "en", beam_size=1, without_timestamps=True, vad_filter=False)[0])    # warm-up: the first real sentence is not slower than the rest
             except Exception: pass
-            s.models[key] = m; return m
+            s.models.clear(); s.models[key] = m; return m          # keep only one voice model in memory
 
     def _devanagari_ids(s, m):
         """Stop the Bangla model from drifting into Hindi script."""

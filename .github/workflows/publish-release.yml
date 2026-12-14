@@ -3,7 +3,7 @@
 name: Publish release
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', 'DV*']          # DV = demo build, published as a pre-release
 permissions:
   contents: write
 jobs:
@@ -28,3 +28,4 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: installer/July36-Windows-Setup-x64.exe
+          prerelease: ${{ startsWith(github.ref_name, 'DV') }}

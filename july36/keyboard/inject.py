@@ -58,7 +58,7 @@ if IS_WIN:
         finally: kernel32.CloseHandle(tok)
 
     def foreground_blocked():
-        """True when the focused window is elevated but July 36 is not (Windows would silently drop our keystrokes)."""
+        """True when the focused window is elevated but Bayannor Kontho is not (Windows would silently drop our keystrokes)."""
         try:
             if shell32.IsUserAnAdmin(): return False
             pid = wintypes.DWORD(0); user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(pid))
@@ -112,7 +112,7 @@ if IS_WIN:
             return buf.value in ("ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS", "mintty", "VirtualConsoleClass", "Progman", "WorkerW", "Shell_TrayWnd", "CabinetWClass", "ExploreWClass")
         except Exception: return False
     def fg_is_self():
-        """True when the focused window belongs to July 36 itself (its own cards and windows must not trigger the Translate button)."""
+        """True when the focused window belongs to Bayannor Kontho itself (its own cards and windows must not trigger the Translate button)."""
         try:
             pid = wintypes.DWORD(0); user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(pid)); return pid.value == kernel32.GetCurrentProcessId()
         except Exception: return False

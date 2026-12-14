@@ -59,6 +59,7 @@ def _why(e):
 
 def check(current=VERSION, api_url=None):
     """Return an Update when GitHub has a newer release that carries ASSET_NAME, otherwise None. Raises UpdateError."""
+    if str(current).upper().startswith("DV"): return None          # a demo build never updates itself
     try:
         with _open(api_url or API_URL, "application/vnd.github+json") as r: rel = json.load(r)
     except Exception as e: raise UpdateError(_why(e))
@@ -100,6 +101,7 @@ def download(u, progress=None, cancel=lambda: False, dest_dir=None):
         _rm(part); raise UpdateError("Download failed: " + _why(e))
     problem = None
     if u.size and done != u.size: problem = "the download is incomplete"
+    elif not u.sha256 and not os.environ.get("JULY36_UPDATE_TEST"): problem = "it has no checksum to verify"
     elif u.sha256 and h.hexdigest().lower() != u.sha256: problem = "the file's checksum does not match"
     else:
         with open(part, "rb") as f:
@@ -116,17 +118,17 @@ def _rm(p):
 
 
 def install_and_restart(installer, app_exe=None):
-    """Start the installer detached, so it keeps running after July 36 exits, then start July 36 again.
+    """Start the installer detached, so it keeps running after Bayannor Kontho exits, then start Bayannor Kontho again.
     The caller must quit the app right after this returns. Windows only."""
     if os.name != "nt": raise UpdateError("Installing updates is only supported on Windows.")
     app_exe = app_exe if app_exe is not None else (sys.executable if getattr(sys, "frozen", False) else None)
     bat = os.path.join(os.path.dirname(installer), "run_update.bat")
     lines = ["@echo off", "chcp 65001 >nul",                                              # UTF-8, so non-English user names in paths work
-             "ping -n 3 127.0.0.1 >nul",                                                   # let July 36 finish exiting
-             # /SILENT = progress window only; /CLOSEAPPLICATIONS closes a still-running July 36
+             "ping -n 3 127.0.0.1 >nul",                                                   # let Bayannor Kontho finish exiting
+             # /SILENT = progress window only; /CLOSEAPPLICATIONS closes a still-running Bayannor Kontho
              f'start /wait "" "{installer}" /SILENT /SP- /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS',
              ]
-    if app_exe: lines.append(f'start "" "{app_exe}"')          # also after a failed install, so the user is never left without July 36
+    if app_exe: lines.append(f'start "" "{app_exe}"')          # also after a failed install, so the user is never left without Bayannor Kontho
     lines += [f'del "{installer}" 2>nul', '(goto) 2>nul & del "%~f0"']
     try:
         with open(bat, "w", encoding="utf-8", newline="") as f: f.write("\r\n".join(lines) + "\r\n")

@@ -49,7 +49,7 @@ def online(text, src, tgt, timeout=6):
     return " ".join(x.strip() for x in out).strip()
 
 class Offline:
-    def __init__(s): s.t = s.sp = None; s.lock = threading.Lock()
+    def __init__(s): s.t = s.sp = s.timer = None; s.lock = threading.RLock()
     def _load(s):
         with s.lock:
             if s.t: return
@@ -58,14 +58,19 @@ class Offline:
             import ctranslate2, sentencepiece
             try: gpu = ctranslate2.get_cuda_device_count() > 0
             except Exception: gpu = False
-            s.t = ctranslate2.Translator(p, device="cuda" if gpu else "cpu", compute_type="float16" if gpu else "int8", inter_threads=1, intra_threads=min(8, os.cpu_count() or 4))
+            s.t = ctranslate2.Translator(p, device="cuda" if gpu else "cpu", compute_type="int8_float16" if gpu else "int8", inter_threads=1, intra_threads=min(8, os.cpu_count() or 4))
             s.sp = sentencepiece.SentencePieceProcessor(); s.sp.load(os.path.join(p, "sentencepiece.bpe.model"))
     def preload(s):
         """Load the offline translation model in the background at start-up, so the first translation is instant. Also primes it with a tiny sentence."""
-        try:
-            if nllb_path(): s._load(); s.run("Hello", "en", "bn")
-        except Exception: log(traceback.format_exc())
+        return                                   # loaded on first use only, to save RAM / GPU memory
+    def _unload(s):
+        with s.lock: s.t = s.sp = None
     def run(s, text, src, tgt):
+        with s.lock:
+            if s.timer: s.timer.cancel()
+            try: return s._run(text, src, tgt)
+            finally: s.timer = threading.Timer(180, s._unload); s.timer.daemon = True; s.timer.start()      # free the memory after 3 idle minutes
+    def _run(s, text, src, tgt):
         s._load()
         if src == "auto": src = detect(text)
         a, b = langs.BY[src][4], langs.BY[tgt][4]; out = []

@@ -1,6 +1,7 @@
 """System-wide low-level keyboard hook (WH_KEYBOARD_LL).
 Jobs: (1) push-to-talk, (2) global hotkeys, (3) Unicode Bangla typing from physical keys (Unicode mode only).
 Ctrl / Alt / Win shortcuts are never touched (the left Alt is only *observed* for push-to-talk)."""
+import re
 import sys, threading, time, traceback
 from . import inject
 import os
@@ -28,9 +29,12 @@ PRE_KAR = "\u09bf\u09c7\u09c8"            # ি ে ৈ are written BEFORE the c
 KAR_VOWEL = {"\u09bf": "\u0987", "\u09c0": "\u0988", "\u09c1": "\u0989", "\u09c2": "\u098a", "\u09c3": "\u098b", "\u09c7": "\u098f",
              "\u09c8": "\u0990", "\u09be": "\u0986", "\u09cb": "\u0993", "\u09cc": "\u0994"}
 NAV_VK = {0x08, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2E}      # backspace, page/home/end, arrows, delete: cursor context becomes unknown
-def is_cons(c): return len(c) == 1 and ("\u0995" <= c <= "\u09b9" or c in "\u09dc\u09dd\u09df\u09ce\u09f0\u09f1")
+def is_cons(c): return (len(c) == 1 or (len(c) == 2 and c[1] == "\u09bc")) and (c := c[0]) and ("\u0995" <= c <= "\u09b9" or c in "\u09dc\u09dd\u09df\u09ce\u09f0\u09f1")
 def is_word(c): return bool(c) and "\u0980" <= c <= "\u09ff" and not ("\u09e6" <= c <= "\u09ef") and c != "\u09f3"
 
+# the last syllable on screen: consonant cluster, then its vowel sign and marks
+SYL = re.compile("(?:[\u0995-\u09b9\u09dc-\u09df\u09f0\u09f1]\u09bc?\u09cd)*[\u0995-\u09b9\u09dc-\u09df\u09f0\u09f1]\u09bc?(?:\u09cd[\u09af\u09b0])*[\u09be-\u09c4\u09c7\u09c8\u09cb\u09cc\u09d7]?[\u0981-\u0983]?$")
+REPH = "\u09b0\u09cd"
 PH_NORMAL = ["`1234567890-=", "qwertyuiop[]\\", "asdfghjkl;'", "zxcvbnm,./"]
 PH_SHIFT = ["~!@#$%^&*()_+", "QWERTYUIOP{}|", 'ASDFGHJKL:"', "ZXCVBNM<>?"]
 
@@ -41,7 +45,7 @@ class Hook:
         s.keys, s.supp, s.rec, s.lock, s.fired = set(), set(), False, False, set()
         s.capturing, s.cap_all, s.cap_t, s.used_l3, s.ok, s.err = False, [], 0, False, False, ""
         s.pbuf, s.pout = "", ""                                 # Banglish: Latin letters of this word / what is typed for them
-        s.ks, s.kar, s.ws, s.lc = "idle", "", "start", ""      # kar state, waiting kar, word state (start|in|unk), last typed char
+        s.ks, s.kar, s.ws, s.lc = "idle", "", "start", ""; s.buf = ""      # kar state, waiting kar, word state (start|in|unk), last typed char
         s.reload(); s.thread = None
     def reload(s):
         s.ptt = parse(s.cfg.get("ptt", "lalt"))
@@ -70,8 +74,8 @@ class Hook:
 
     # ---- Unicode Bangla output with Bijoy-style visual kar order ----
     def _out(s, text):
-        inject.send_unicode(text); s.lc = text[-1] if text else s.lc; s.ws = "in" if is_word(s.lc) else "start"
-    def _bs(s): inject.tap(0x08)
+        inject.send_unicode(text); s.buf = (s.buf + text)[-24:]; s.lc = text[-1] if text else s.lc; s.ws = "in" if is_word(s.lc) else "start"
+    def _bs(s): inject.tap(0x08); s.buf = s.buf[:-1]
     def _emit_kar(s):
         """A kar that no consonant followed: at the start of a word it is the full vowel (ই এ ঐ), otherwise the bare sign."""
         k = s.kar; s._out((KAR_VOWEL.get(k) or k) if s.ws == "start" else k)
@@ -83,18 +87,27 @@ class Hook:
         elif s.ks == "hasanta":
             try: s._out(s.kar)
             except Exception: pass
-        s.ks = "idle"; s.ws = "unk" if unk else "start"; s.lc = ""; s.pbuf = s.pout = ""
+        s.ks = "idle"; s.ws = "unk" if unk else "start"; s.lc = ""; s.buf = ""; s.pbuf = s.pout = ""
     def _type(s, ch):
         """Type one Bangla character. Visual order: ি ে ৈ typed first are placed after the consonant (cluster)."""
         if ch in KAR_VOWEL and s.lc == "্" and s.ks == "idle":
             # Hasanta (G key) then a kar key = the whole independent vowel, the way Bijoy users type it: ্+ি -> ই, ্+ী -> ঈ, ্+ু -> উ, ্+ে -> এ ...
             s._bs(); s._out(KAR_VOWEL[ch]); return
+        if ch == REPH:                                  # reph is typed after the syllable but is stored before it
+            if s.ks == "wait": s._emit_kar()
+            s.ks = "cons" if s.ks == "cons" else "idle"
+            m = SYL.search(s.buf)
+            if m:
+                syl = m.group(0)
+                for _ in syl: s._bs()
+                s._out(REPH + syl); return
         if s.visual:
             st = s.ks
             if st == "wait":
                 if is_cons(ch): s._out(ch + s.kar); s.ks = "cons"; return
                 s._emit_kar(); s.ks = "idle"
             elif st == "cons":
+                if ch == "\u09bc" or (len(ch) > 1 and ch.startswith("\u09cd")): s._bs(); s._out(ch); s._out(s.kar); return   # phala / nukta goes before the waiting kar
                 if ch == "\u09cd": s._bs(); s._out(ch); s.ks = "hasanta"; return              # conjunct: move the kar behind the cluster
                 if s.kar == "\u09c7" and ch in ("\u09be", "\u09d7"): s._bs(); s._out("\u09cb" if ch == "\u09be" else "\u09cc"); s.ks = "idle"; return   # ে + া = ো, ে + ৗ = ৌ
                 s.ks = "idle"

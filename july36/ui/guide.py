@@ -1,4 +1,4 @@
-"""'How to use July 36': one window, every feature, a picture for each step. Pictures: assets/guide/<en|bn>/*.png (made by tools/make_guide_images.py)."""
+"""'How to use Bayannor Kontho': one window, every feature, a picture for each step. Pictures: assets/guide/<en|bn>/*.png (made by tools/make_guide_images.py)."""
 import os
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPixmap
@@ -9,24 +9,24 @@ from .. import i18n, BRAND
 # (picture, {"en": (title, [lines]), "bn": (title, [lines])})
 STEPS = [
  ("toolbar_numbered", {
-  "en": ("1. The toolbar: all the parts", ["The small bar on your screen is July 36. Each number on the picture is one part; the next steps explain them one by one.",
+  "en": ("1. The toolbar: all the parts", ["The small bar on your screen is Bayannor Kontho. Each number on the picture is one part; the next steps explain them one by one.",
      "1 Handle · 2 Language · 3 Mode · 4 Translate · 5 Microphone · 6 History · 7 Settings · 8 Arrow (collapse)."]),
-  "bn": ("১. টুলবার: সব অংশ", ["স্ক্রিনের ছোট বারটাই July 36। ছবির প্রতিটা নম্বর একেকটা অংশ; পরের ধাপগুলোয় একে একে বোঝানো আছে।",
+  "bn": ("১. টুলবার: সব অংশ", ["স্ক্রিনের ছোট বারটাই বায়ান্নর কণ্ঠ। ছবির প্রতিটা নম্বর একেকটা অংশ; পরের ধাপগুলোয় একে একে বোঝানো আছে।",
      "১ হ্যান্ডেল · ২ ভাষা · ৩ মোড · ৪ অনুবাদ · ৫ মাইক · ৬ ইতিহাস · ৭ সেটিংস · ৮ তীর (ছোট করা)।"])}),
  ("screen_layout", {
-  "en": ("2. Where the toolbar lives", ["Closed: only the July 36 logo with an arrow, on the LEFT edge of the screen (2). It stays there all the time and never covers the window buttons. Click it to open.",
+  "en": ("2. Where the toolbar lives", ["Closed: only the Bayannor Kontho logo with an arrow, on the LEFT edge of the screen (2). It stays there all the time and never covers the window buttons. Click it to open.",
      "Open: the full bar appears at the TOP CENTER of the screen (1), every time, wherever you moved it before. You can drag it by the handle while it is open.",
      "After a few seconds of not using it, the bar closes by itself to the logo on the left. When you open Settings it closes too, so it never covers the Settings window."]),
-  "bn": ("২. টুলবার কোথায় থাকে", ["বন্ধ অবস্থায়: স্ক্রিনের বাঁ কিনারায় শুধু July 36 লোগো ও একটা তীর (২)। এটা সবসময় ওখানেই থাকে, উইন্ডোর বাটনের ওপর পড়ে না। ক্লিক করলে খোলে।",
+  "bn": ("২. টুলবার কোথায় থাকে", ["বন্ধ অবস্থায়: স্ক্রিনের বাঁ কিনারায় শুধু বায়ান্নর কণ্ঠ লোগো ও একটা তীর (২)। এটা সবসময় ওখানেই থাকে, উইন্ডোর বাটনের ওপর পড়ে না। ক্লিক করলে খোলে।",
      "খোলা অবস্থায়: পুরো বার প্রতিবার স্ক্রিনের ওপরের মাঝখানে (১) আসে, আগে যেখানেই সরিয়ে থাকুন। খোলা থাকলে হ্যান্ডেল ধরে সরাতে পারবেন।",
      "কিছুক্ষণ ব্যবহার না করলে বার নিজে বাঁয়ের লোগোতে ফিরে যায়। সেটিংস খুললেও ফিরে যায়, তাই সেটিংস উইন্ডো ঢাকে না।"])}),
  ("tray_menu", {
-  "en": ("3. Taskbar and tray", ["July 36 also lives in the system tray, at the right end of the Windows taskbar. If you do not see it, click the small ^ arrow there.",
+  "en": ("3. Taskbar and tray", ["Bayannor Kontho also lives in the system tray, at the right end of the Windows taskbar. If you do not see it, click the small ^ arrow there.",
      "Right-click the logo: Show toolbar, How to use, Translator pad, History, Settings, Check for updates, Quit. Closing a window does not stop the app; choose Quit to close it completely.",
-     "Tip: drag the logo out of the ^ arrow onto the taskbar to keep it always visible. July 36 starts with Windows by itself."]),
-  "bn": ("৩. টাস্কবার ও ট্রে", ["July 36 সিস্টেম ট্রেতেও থাকে, অর্থাৎ Windows টাস্কবারের ডান প্রান্তে। না দেখলে ওখানকার ছোট ^ তীরে ক্লিক করুন।",
+     "Tip: drag the logo out of the ^ arrow onto the taskbar to keep it always visible. Bayannor Kontho starts with Windows by itself."]),
+  "bn": ("৩. টাস্কবার ও ট্রে", ["বায়ান্নর কণ্ঠ সিস্টেম ট্রেতেও থাকে, অর্থাৎ Windows টাস্কবারের ডান প্রান্তে। না দেখলে ওখানকার ছোট ^ তীরে ক্লিক করুন।",
      "লোগোতে রাইট-ক্লিক করুন: টুলবার দেখান, ব্যবহারবিধি, ট্রান্সলেটর প্যাড, ইতিহাস, সেটিংস, আপডেট দেখুন, বন্ধ করুন। উইন্ডো বন্ধ করলে অ্যাপ বন্ধ হয় না; পুরোপুরি বন্ধ করতে 'বন্ধ করুন' চাপুন।",
-     "টিপ: লোগোটা ^ থেকে টেনে টাস্কবারে রাখলে সবসময় দেখা যায়। Windows চালু হলে July 36 নিজেই চালু হয়।"])}),
+     "টিপ: লোগোটা ^ থেকে টেনে টাস্কবারে রাখলে সবসময় দেখা যায়। Windows চালু হলে বায়ান্নর কণ্ঠ নিজেই চালু হয়।"])}),
  (("cell_handle",), {
   "en": ("Part 1 · Handle", ["Press and hold the dotted handle and drag to move the bar anywhere while it is open. The next time you open it, it comes back to the top center."]),
   "bn": ("অংশ ১ · হ্যান্ডেল", ["বার খোলা থাকলে ফোঁটা ফোঁটা হ্যান্ডেল চেপে ধরে টেনে যেখানে খুশি সরান। পরেরবার খুললে আবার ওপরের মাঝখানে আসবে।"])}),
@@ -68,20 +68,20 @@ STEPS = [
   "en": ("History on the card", ["Click History on the card. Every translation of selected text is saved there; click one to read it again."]),
   "bn": ("কার্ডের ইতিহাস", ["কার্ডে 'ইতিহাস' চাপুন। সিলেক্ট করা লেখার সব অনুবাদ সেখানে জমা থাকে; যেটায় ক্লিক করবেন সেটা আবার পড়তে পারবেন।"])}),
  (None, {
-  "en": ("If something does not work", ["Nothing is typed in one program: that program runs as administrator. Start July 36 as administrator too (right-click, Run as administrator).",
+  "en": ("If something does not work", ["Nothing is typed in one program: that program runs as administrator. Start Bayannor Kontho as administrator too (right-click, Run as administrator).",
      "No voice: Settings, Microphone, pick the right microphone and press Test.", "Toolbar gone: right-click the tray logo, Show toolbar."]),
-  "bn": ("কিছু কাজ না করলে", ["কোনো প্রোগ্রামে লেখা বসছে না: ওই প্রোগ্রাম অ্যাডমিন হিসেবে চলছে। July 36-ও অ্যাডমিন হিসেবে চালান (রাইট-ক্লিক > Run as administrator)।",
+  "bn": ("কিছু কাজ না করলে", ["কোনো প্রোগ্রামে লেখা বসছে না: ওই প্রোগ্রাম অ্যাডমিন হিসেবে চলছে। বায়ান্নর কণ্ঠ-ও অ্যাডমিন হিসেবে চালান (রাইট-ক্লিক > Run as administrator)।",
      "ভয়েস নেই: সেটিংস > মাইক্রোফোনে সঠিক মাইক বেছে টেস্ট চাপুন।", "টুলবার হারিয়ে গেলে: ট্রে লোগোতে রাইট-ক্লিক > টুলবার দেখান।"])}),
 ]
 
 class GuideWindow(QWidget):
     def __init__(s):
-        super().__init__(); s.setWindowTitle(f"{BRAND} - " + i18n.t("How to use July 36")); s.setWindowIcon(app_icon()[0]); s.resize(860, 720); s.setMinimumSize(560, 480)
+        super().__init__(); s.setWindowTitle(f"{BRAND} - " + i18n.t("How to use Bayannor Kontho")); s.setWindowIcon(app_icon()[0]); s.resize(860, 720); s.setMinimumSize(560, 480)
         s.setStyleSheet(f"QWidget#g{{background:#f6f9f6}} QLabel#t{{font-size:19px;font-weight:700;color:{INK_HEX}}} QLabel#p{{font-size:14px;color:#26382d}} QFrame#c{{background:#fff;border:1px solid {LINE_HEX};border-radius:16px}}")
         s.setObjectName("g"); lang = "bn" if i18n.is_bn() else "en"
         root = QVBoxLayout(s); root.setContentsMargins(0, 0, 0, 0); sc = QScrollArea(); sc.setWidgetResizable(True); sc.setFrameShape(QFrame.Shape.NoFrame); sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); root.addWidget(sc)
         w = QWidget(); w.setObjectName("g"); v = QVBoxLayout(w); v.setContentsMargins(30, 26, 30, 30); v.setSpacing(18)
-        h = QLabel(i18n.t("How to use July 36")); h.setStyleSheet(f"font-size:28px;font-weight:800;color:{ACCENT_HEX}"); v.addWidget(h)
+        h = QLabel(i18n.t("How to use Bayannor Kontho")); h.setStyleSheet(f"font-size:28px;font-weight:800;color:{ACCENT_HEX}"); v.addWidget(h)
         sub = QLabel({"en": "Everything in one place, part by part. Scroll down.", "bn": "সবকিছু এক জায়গায়, অংশ অংশ করে। নিচে স্ক্রল করুন।"}[lang]); sub.setObjectName("p"); v.addWidget(sub)
         for pic, tx in STEPS:
             title, lines = tx[lang]; c = QFrame(); c.setObjectName("c"); cv = QVBoxLayout(c); cv.setContentsMargins(22, 18, 22, 20); cv.setSpacing(10)

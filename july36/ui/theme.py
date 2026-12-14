@@ -69,13 +69,13 @@ def brand_fam(bangla=False):
     return ([k] if k else []) + (["Nirmala UI", "Noto Sans Bengali"] if bangla else ["Impact", "Arial Black"]) + SANS
 
 def brand_name():
-    """The product name in the current app language: 'July 36' or 'জুলাই ৩৬' (bangla flag tells which font to use)."""
+    """The product name in the current app language: 'বায়ান্নর কণ্ঠ' or 'বায়ান্নর কণ্ঠ' (bangla flag tells which font to use)."""
     from .. import i18n, BRAND
-    return ("জুলাই ৩৬", True) if getattr(i18n, "lang", "en") == "bn" else (BRAND, False)
+    return ("বায়ান্নর কণ্ঠ", True) if getattr(i18n, "lang", "en") == "bn" else (BRAND, False)
 
 def wordmark_html(px, dark="#0b7a35", red="#d6202f"):
     """Rich text wordmark: 'July' in dark green + '36' in red, in the brand font."""
     f = load_fonts(); name, bn = brand_name()
-    if bn: fam = f.get("bn") or "Nirmala UI"; a, b = "জুলাই", "৩৬"
-    else: fam = f.get("en") or "Impact"; a, b = "July", "36"
+    if bn: fam = f.get("bn") or "Nirmala UI"; a, b = "বায়ান্নর", "কণ্ঠ"
+    else: fam = f.get("en") or "Impact"; a, b = "Bayannor", "Kontho"
     return f"<span style=\"font-family:'{fam}';font-size:{px}px;color:{dark}\">{a} <span style=\"color:{red}\">{b}</span></span>"

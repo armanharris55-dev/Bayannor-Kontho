@@ -122,9 +122,9 @@ class SettingsWindow(QWidget):
         lg.setPixmap(pm.scaled(44, 44, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)); lg.setFixedSize(46, 46); th.addWidget(lg)
         nm = QLabel(wordmark_html(21) + f"<br><span style='color:{MUTED_HEX};font-size:12px'>{tr('Settings')}</span>"); nm.setTextFormat(Qt.TextFormat.RichText); nm.setProperty("nolocalize", True); s.nm = nm; th.addWidget(nm, 1); sv.addWidget(top)
         s.stack = QStackedWidget(); s.grp = QButtonGroup(s); s.grp.setExclusive(True)
-        pages = [("General", "sliders-horizontal", s._general()), ("Hotkeys", "keyboard", s._hotkeys()), ("Microphone", "mic", s._mic()), ("Voice models", "audio-lines", s._models()), ("Gemini AI", "sparkles", s._gemini()),
+        pages = [("General", "sliders-horizontal", s._general()), ("Hotkeys", "keyboard", s._hotkeys()), ("Mic & voice models", "mic", s._models()), ("Gemini AI", "sparkles", s._gemini()),
                  ("Translation", "languages", s._translation()), ("Typing", "type", s._typing()), ("Updates", "refresh-cw", s._updates()), ("About", "info", s._about())]
-        groups = {0: "PREFERENCES", 2: "VOICE AND TYPING", 7: "APP"}
+        groups = {0: "PREFERENCES", 2: "VOICE AND TYPING", 6: "APP"}
         for i, (name, ic, pg) in enumerate(pages):
             if i in groups: gl = QLabel(tr(groups[i])); gl.setObjectName("grp"); sv.addWidget(gl)
             b = QPushButton(name); b.setObjectName("nav"); b.setCheckable(True); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setIcon(icons.icon(ic, "#4b6154", 20, ACCENT_D_HEX)); b.setIconSize(QSize(20, 20))
@@ -161,7 +161,7 @@ class SettingsWindow(QWidget):
         s.au = Switch(f"Start {BRAND} when Windows starts", "Ready in the tray every time you turn the PC on."); s.au.setChecked(s.cfg.get("autostart", True)); s.au.toggled.connect(s._auto); v.addWidget(s.au)
         s.ap = Switch("Add punctuation and capital letters automatically", "Voice typing adds full stops, commas and capitals for you."); s.ap.setChecked(s.cfg.get("auto_punct", True)); s.ap.toggled.connect(lambda x: s._set("auto_punct", x)); v.addWidget(s.ap)
         s.sn = Switch("Play a soft sound when recording starts and ends", "Also plays the chime when an update arrives."); s.sn.setChecked(s.cfg.get("sounds", True)); s.sn.toggled.connect(lambda x: s._set("sounds", x)); v.addWidget(s.sn)
-        s.sp = Switch("Show the start-up screen", "The loading card with the logo when July 36 opens."); s.sp.setChecked(s.cfg.get("splash", True)); s.sp.toggled.connect(lambda x: s._set("splash", x)); v.addWidget(s.sp)
+        s.sp = Switch("Show the start-up screen", "The loading card with the logo when Bayannor Kontho opens."); s.sp.setChecked(s.cfg.get("splash", True)); s.sp.toggled.connect(lambda x: s._set("splash", x)); v.addWidget(s.sp)
         c2, v2 = card("Toolbar", "Drag it from anywhere to move it. Right-click it for more options. Switch language from the toolbar's Language button.", "panel-left-close")
         s.sz = QSlider(Qt.Orientation.Horizontal); s.sz.setRange(50, 150); s.sz.setValue(s.cfg.get("ui_scale", 90)); s.szl = QLabel(f"{s.sz.value()} %"); s.szl.setFixedWidth(50)
         s.sz.valueChanged.connect(lambda x: s.szl.setText(f"{x} %")); s.sz.sliderReleased.connect(lambda: s._set("ui_scale", s.sz.value()))
@@ -211,7 +211,7 @@ class SettingsWindow(QWidget):
         s.mres = QLabel(""); s.mres.setWordWrap(True); s.mres.setTextFormat(Qt.TextFormat.RichText); [v2.addWidget(x) for x in (s.mt, s.lvl, s.mres)]
         c3, v3 = card("Permissions and status", icon="shield-check"); s.st = QLabel(); s.st.setWordWrap(True); s.st.setTextFormat(Qt.TextFormat.RichText); v3.addWidget(s.st)
         ob = btn("Open Windows microphone privacy settings", "external-link"); ob.clicked.connect(s.app.open_mic_settings); v3.addWidget(ob, 0, Qt.AlignmentFlag.AlignLeft)
-        return page("Microphone", f"Choose how {BRAND} listens.", c, c2, c3)
+        return c, c2, c3
     def _fill_mics(s):
         refresh_audio(); s.mic.clear(); s.mic.addItem("Automatic (headset if connected, else Windows default)", "")
         for _, n in input_devices(): s.mic.addItem(n, n)
@@ -227,7 +227,7 @@ class SettingsWindow(QWidget):
         s.ms.activated.connect(lambda: (s._set("model_en", s.ms.currentData()), s.app.on_model_choice())); v2.addWidget(row("English model to use", s.ms))
         s.dv = QComboBox(); [s.dv.addItem(t, k) for t, k in (("Automatic (GPU if available)", "auto"), ("CPU only", "cpu"), ("GPU (CUDA)", "cuda"))]; s.dv.setCurrentIndex(s.dv.findData(s.cfg.get("device", "auto")))
         s.dv.activated.connect(lambda: s._set("device", s.dv.currentData())); v2.addWidget(row("Run on (after restart)", s.dv))
-        return page("Voice models", "Speech recognition runs on this computer.", c, c2)
+        return page("Microphone & voice models", "Speech recognition runs on this computer.", *s._mic(), c, c2)
     def _gemini(s):
         from .. import gemini
         cm, vm = card("Mode", "Cloud = Gemini API (best spelling, ? and । chosen by the meaning of what you say). Offline = everything stays on this computer and no internet is used, so it is very fast. You can also click the Mode button on the toolbar.", "cpu")
@@ -246,7 +246,7 @@ class SettingsWindow(QWidget):
             l = QLabel(t); l.setObjectName("sub"); v2.addWidget(l)
         cv = s._help_video()
         c3, v3 = card("Good to know", icon="shield-check")
-        for t in ("The free key has daily limits. When it runs out, July 36 switches back to the offline model by itself.",
+        for t in ("The free key has daily limits. When it runs out, Bayannor Kontho switches back to the offline model by itself.",
                   "With Gemini on, your voice recording or text is sent to Google to be processed. On the free tier Google may use it to improve its products, so do not use it for private material. Turn Gemini off to stay fully offline.",
                   "The key stays on this computer in your settings file. Every person should use their own free key."):
             l = QLabel(t); l.setWordWrap(True); l.setObjectName("sub"); v3.addWidget(l)
@@ -393,7 +393,7 @@ class SettingsWindow(QWidget):
         except Exception as e: s.mres.setText(st("bad", "Could not change autostart: " + str(e))); return
         s._set("autostart", on)
     def _pk(s):
-        kind, txt, pct, can = s.app.pack_status(); s.pk.setText(st(kind, txt)); s.pb.setVisible(can); s.pb.setEnabled(can)
+        kind, txt, pct, can = s.app.pack_status(); s.pk.setText(st(kind, txt)); s.pb.setVisible(can); s.pb.setEnabled(can); b.setVisible(kind != "ok" and not s.app.engine.have(k))
         s.bar.setVisible(pct is not None)
         if pct is not None: s.bar.setValue(pct)
     def _pack(s): s.app.download_pack(); s._pk()

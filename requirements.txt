@@ -2,7 +2,7 @@ numpy
 sounddevice
 pyperclip
 PyQt6
-PyQt6-WebEngine
+tqdm
 ctranslate2
 tokenizers
 sentencepiece

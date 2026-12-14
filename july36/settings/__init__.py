@@ -34,11 +34,30 @@ DEFAULTS = {
     "auto_punct": True, "tr_select": "button", "card_w": 500, "card_h": 0, "auto_download": True, "prefer_headset": True, "kar_order": "visual",
 }
 
+def _dpapi(data, protect):
+    """Windows DPAPI: only this Windows user can decrypt."""
+    import ctypes
+    from ctypes import wintypes
+    class BLOB(ctypes.Structure): _fields_ = [("n", wintypes.DWORD), ("p", ctypes.POINTER(ctypes.c_char))]
+    buf = ctypes.create_string_buffer(data, len(data)); a, b = BLOB(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char))), BLOB()
+    f = ctypes.windll.crypt32.CryptProtectData if protect else ctypes.windll.crypt32.CryptUnprotectData
+    if not f(ctypes.byref(a), None, None, None, None, 0, ctypes.byref(b)): raise OSError("DPAPI failed")
+    try: return ctypes.string_at(b.p, b.n)
+    finally: ctypes.windll.kernel32.LocalFree(ctypes.cast(b.p, ctypes.c_void_p))
+
+def _key(v, protect):
+    if not v or not IS_WIN: return v
+    try:
+        if protect: return "dpapi:" + _dpapi(v.encode(), True).hex()
+        return _dpapi(bytes.fromhex(v[6:]), False).decode() if v.startswith("dpapi:") else v
+    except Exception: log(traceback.format_exc()); return v if protect else ""
+
 def load():
     c = dict(DEFAULTS)
     try:
         with open(CFG, encoding="utf-8") as f: c.update(json.load(f))
     except Exception: pass
+    c["gemini_key"] = _key(c.get("gemini_key", ""), False)
     if c.get("mode") not in ("cloud", "offline"): c["mode"] = "offline"                          # first start: Offline mode; the user switches to Cloud when they want
     c["auto_update"] = c["auto_install"] = True                                                    # updates are required: always checked, always installed
     return c
@@ -47,7 +66,7 @@ def save(c):
     try:
         os.makedirs(DATA, exist_ok=True)
         tmp = CFG + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f: json.dump(c, f, ensure_ascii=False, indent=1)
+        with open(tmp, "w", encoding="utf-8") as f: json.dump({**c, "gemini_key": _key(c.get("gemini_key", ""), True)}, f, ensure_ascii=False, indent=1)
         os.replace(tmp, CFG)
     except Exception: log(traceback.format_exc())
 

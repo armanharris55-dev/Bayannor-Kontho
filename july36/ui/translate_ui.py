@@ -115,7 +115,7 @@ class StudyPad(QWidget):
 
     def __init__(s, app):
         super().__init__(); s.setObjectName("root"); s.app, s.job, s.last = app, 0, ""
-        s.setWindowTitle("July 36 - " + tr("Translator")); s.setWindowIcon(app_icon()[0]); s.setStyleSheet(CSS + "QTextEdit{font-size:16px;padding:12px}"); s.resize(940, 540); s.setMinimumSize(640, 380)
+        s.setWindowTitle("Bayannor Kontho - " + tr("Translator")); s.setWindowIcon(app_icon()[0]); s.setStyleSheet(CSS + "QTextEdit{font-size:16px;padding:12px}"); s.resize(940, 540); s.setMinimumSize(640, 380)
         v = QVBoxLayout(s); v.setContentsMargins(22, 18, 22, 16); v.setSpacing(12)
         hd = QHBoxLayout(); lg = QLabel(); pm = logo_pixmap() or app_icon()[1]; lg.setPixmap(pm.scaled(30, 30, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)); hd.addWidget(lg)
         t = QLabel(tr("Translator")); t.setObjectName("h1"); t.setStyleSheet("font-size:20px"); hd.addWidget(t); hd.addStretch(1); s.mode = QLabel(""); s.mode.setObjectName("sub"); hd.addWidget(s.mode); v.addLayout(hd)
