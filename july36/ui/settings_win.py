@@ -221,7 +221,7 @@ class SettingsWindow(QWidget):
         s.au_dl = Switch("Download models automatically", "The voice model of your language and the 2.5 GB translation pack download by themselves in the background, once."); s.au_dl.setChecked(s.cfg.get("auto_download", True)); s.au_dl.toggled.connect(lambda x: s._set("auto_download", x)); v.addWidget(s.au_dl)
         s.mrow = {}
         for key, label in (("bn", "Bangla (about 1.5 GB)"), ("small", "English small (about 0.5 GB, faster)"), ("medium", "English medium (about 1.5 GB, more accurate)")):
-            lab, b = QLabel(), btn("Download", "download"); lab.setTextFormat(Qt.TextFormat.RichText); b.clicked.connect(lambda _, k=key: s.app.ensure_model(k, manual=True)); s.mrow[key] = (lab, b)
+            lab, b = QLabel(), btn("Download", "download"); lab.setTextFormat(Qt.TextFormat.RichText); b.clicked.connect(lambda _, k=key: s.app.ensure_model(k, manual=True, load=(k == s.app.cur_key()))); s.mrow[key] = (lab, b)
             w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.addWidget(lab, 1); h.addWidget(b); v.addWidget(row(label, w))
         c2, v2 = card("Options", icon="cpu"); s.ms = QComboBox(); s.ms.addItem("Small (faster)", "small"); s.ms.addItem("Medium (more accurate)", "medium"); s.ms.setCurrentIndex(s.ms.findData(s.cfg.get("model_en", "small")))
         s.ms.activated.connect(lambda: (s._set("model_en", s.ms.currentData()), s.app.on_model_choice())); v2.addWidget(row("English model to use", s.ms))

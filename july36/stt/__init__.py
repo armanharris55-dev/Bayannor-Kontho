@@ -3,6 +3,7 @@ import gc, os, re, threading, time, traceback
 import numpy as np
 from ..settings import MODEL_DIRS, DATA, log
 from ..hf import hf_download, why
+from .. import mem
 
 # Bangla: fine-tuned medium models (first one that downloads wins). English / other languages: multilingual Whisper.
 MODELS = {"bn": ["bytx/tugstugi-medium-bn-ct2", "SayedShaun/bengali-whisper-medium-ct2"],
@@ -64,7 +65,7 @@ class Engine:
             try:
                 mins = float(s.cfg.get("model_idle_min", 10) or 0)
                 if mins > 0 and s.models and not s.busy and time.time() - s.last > mins * 60:
-                    s.models.clear(); s.sup.clear(); gc.collect()
+                    s.models.clear(); s.sup.clear(); mem.trim()
             except Exception: pass
     def have(s, key): return mpath(key) is not None
 
@@ -86,6 +87,7 @@ class Engine:
         with s.locks.setdefault(key, threading.Lock()):       # one lock per model: downloading Bangla never blocks English
             if key in s.models: return s.models[key]
             s.ensure(key, cb)
+            if s.models: s.models.clear(); s.sup.clear(); mem.trim()                        # only ONE voice model in RAM at a time (two together caused 'failed to allocate memory')
             if cb: cb(100, "Loading speech engine…")
             from faster_whisper import WhisperModel
             try:
@@ -93,12 +95,14 @@ class Engine:
             except Exception: s.gpu = False
             p, th = mpath(key), max(2, min(4, os.cpu_count() or 2))
             try: m = WhisperModel(p, device="cuda" if s.gpu else "cpu", compute_type="float16" if s.gpu else "int8", cpu_threads=th)
-            except Exception:
+            except MemoryError: raise RuntimeError("Not enough free memory for this model. Close other programs or use the Small model.")
+            except Exception as e:
+                if "alloc" in str(e).lower() and not s.gpu: raise RuntimeError("Not enough free memory for this model. Close other programs or use the Small model.")
                 if not s.gpu: raise
                 s.gpu = False; m = WhisperModel(p, device="cpu", compute_type="int8", cpu_threads=th)
             try: list(m.transcribe(np.zeros(16000, dtype="float32"), language="bn" if key == "bn" else "en", beam_size=1, without_timestamps=True, vad_filter=False)[0])    # warm-up: the first real sentence is not slower than the rest
             except Exception: pass
-            s.models[key] = m; return m
+            s.models[key] = m; mem.trim(); return m
 
     def _devanagari_ids(s, m):
         """Stop the Bangla model from drifting into Hindi script."""

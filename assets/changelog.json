@@ -2,6 +2,17 @@
  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
  "releases": [
   {
+   "version": "2.9.3",
+   "date": "2026-12-15",
+   "changes": [
+    "Much lower memory: the voice model loads only when you speak (while you are speaking, so no waiting) and leaves RAM after about a minute",
+    "Only one voice model is kept in memory at a time; the English Medium memory error is fixed",
+    "A close (X) button on the Typing / Translating pill: press it and nothing is typed",
+    "The small tab on the right edge is slimmer and has a click animation",
+    "Settings opens even when it was minimized"
+   ]
+  },
+  {
    "version": "2.9.2",
    "date": "2026-12-15",
    "changes": [

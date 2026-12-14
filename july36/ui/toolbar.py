@@ -124,7 +124,7 @@ class Bubble(Popup):
     def show_msg(s, tb, text, kind="info", ms=0):
         k = s.k; s.text, s.kind = tr(text), kind; text = s.text
         if kind == "rec": w = int(112 * k)
-        else: w = min(int(440 * k), max(int(70 * k), QFontMetrics(font(SANS, 13 * k, True)).horizontalAdvance(text) + int(44 * k)))
+        else: w = min(int(440 * k), max(int(70 * k), QFontMetrics(font(SANS, 13 * k, True)).horizontalAdvance(text) + int(44 * k) + (int(30 * k) if kind == "proc" else 0)))
         h = int(32 * k); s.box = QRect(M, M, w, h); s.resize(w + 2 * M, h + 2 * M)
         if kind == "rec": s.t0 = time.time()
         s.tick.start(250) if kind in ("rec", "proc") else s.tick.stop()
@@ -132,7 +132,7 @@ class Bubble(Popup):
         if not was: pop_in(s, 5, 120)
         if ms: s.hide_t.start(ms)
     def _xrect(s): k = s.k; return QRectF(s.box.width() - 30 * k, (s.box.height() - 22 * k) / 2, 22 * k, 22 * k)
-    def _on_x(s, e): return s.kind == "rec" and s._xrect().adjusted(-4, -4, 4, 4).contains(e.position() - QPointF(M, M))
+    def _on_x(s, e): return s.kind in ("rec", "proc") and s._xrect().adjusted(-4, -4, 4, 4).contains(e.position() - QPointF(M, M))
     def mouseMoveEvent(s, e):
         h = s._on_x(e)
         if h != s.xhov: s.xhov = h; s.setCursor(Qt.CursorShape.PointingHandCursor if h else Qt.CursorShape.ArrowCursor); s.update()
@@ -150,7 +150,10 @@ class Bubble(Popup):
         if s.kind == "err": p.drawPixmap(int(10 * k), int(cy - 8 * k), icons.pixmap("triangle-alert", RED_HEX, 16 * k, 2.2)); x0 = 32 * k
         elif s.kind == "proc": x0 = 14 * k
         else: x0 = 14 * k
-        p.setPen(RED if s.kind == "err" else INK); p.setFont(font(SANS, 13 * k, s.kind != "info")); p.drawText(QRectF(x0, 0, s.box.width() - x0 - 10 * k, h), Qt.AlignmentFlag.AlignVCenter, s.text)
+        rt = (30 * k) if s.kind == "proc" else 0
+        p.setPen(RED if s.kind == "err" else INK); p.setFont(font(SANS, 13 * k, s.kind != "info")); p.drawText(QRectF(x0, 0, s.box.width() - x0 - 10 * k - rt, h), Qt.AlignmentFlag.AlignVCenter, s.text)
+        if s.kind == "proc":                                                                                      # close while typing / translating: throw the result away
+            xr = s._xrect(); p.setBrush(QColor("#eef1ee") if not s.xhov else QColor("#f9d6d9")); p.setPen(Qt.PenStyle.NoPen); p.drawEllipse(xr); p.drawPixmap(int(xr.center().x() - 7 * k), int(xr.center().y() - 7 * k), icons.pixmap("x", RED_HEX if s.xhov else MUTED_HEX, 14 * k, 2.6))
 
 class DockTab(QWidget):
     """The small square tab on the RIGHT edge of the screen. It never moves away, so the user never has to travel with the mouse:
@@ -159,16 +162,16 @@ class DockTab(QWidget):
     Drag it up/down to move it along the edge."""
     HIDE_LOGO_AFTER = 4000
     def __init__(s, tb):
-        super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.tb = tb; s.hov = False; s.p0 = None; s.dragging = False; s.lt = 0.0
+        super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.tb = tb; s.hov = False; s.p0 = None; s.dragging = False; s.lt = 0.0; s.press = False; s.pulse = 0.0; s.pt = QTimer(s); s.pt.timeout.connect(s._pulse)
         s.hide_t = QTimer(s); s.hide_t.setSingleShot(True); s.hide_t.timeout.connect(lambda: s.slide.start(16))
         s.slide = QTimer(s); s.slide.timeout.connect(s._slide)
         s.setMouseTracking(True); s.setCursor(Qt.CursorShape.PointingHandCursor); s.place()
     def _k(s): return s.tb.k if hasattr(s.tb, "k") else 0.9
-    def _aw(s): return max(22, int(28 * s._k() + 6))                                       # arrow part
-    def _lw(s): return max(22, int(28 * s._k() + 6)) + 4                                    # logo part when it is shown
+    def _aw(s): return max(16, int(18 * s._k() + 4))                                       # arrow part (slimmer)
+    def _lw(s): return max(16, int(18 * s._k() + 4)) + 4                                    # logo part when it is shown
     def _range(s, a): return a.top() + TOP_BAND, max(a.top() + TOP_BAND, a.bottom() - s.height() - 6)
     def place(s):
-        w = s._aw() + int(s._lw() * s.lt); h = max(44, int(54 * s._k() + 8)); s.resize(w, h)
+        w = s._aw() + int(s._lw() * s.lt); h = max(32, int(36 * s._k() + 6)); s.resize(w, h)
         g = s.tb.frameGeometry(); scr = QGuiApplication.screenAt(g.center()) or QGuiApplication.primaryScreen(); a = scr.availableGeometry(); lo, hi = s._range(a)
         y = s.tb.cfg.get("dock_y"); y = (a.center().y() - h // 2) if y is None else y
         s.move(a.right() + 1 - w, min(max(lo, int(y)), hi))
@@ -177,26 +180,32 @@ class DockTab(QWidget):
         if opened: s.lt = 0.0                                                                # open: only the close mark
         else: s.lt = 1.0; s.hide_t.start(s.HIDE_LOGO_AFTER)                                  # hidden: logo + arrow, the logo leaves after 4 s
         s.place(); s.update()
+    def _pulse(s):
+        s.pulse = max(0.0, s.pulse - 0.09)
+        if s.pulse <= 0 and not s.press: s.pt.stop()
+        s.update()
     def _slide(s):
         s.lt *= 0.72
         if s.lt < 0.03: s.lt = 0.0; s.slide.stop()
         s.place(); s.update()
     def paintEvent(s, e):
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform); r = s.rect(); aw = s._aw()
-        p.setBrush(HOVER if s.hov else WHITE); p.setPen(QPen(LINE, 1)); p.drawRect(r.adjusted(0, 0, 0, -1))            # square, no rounding
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(ACCENT); p.drawRect(0, 0, 3, r.height())                              # thin green edge on the inner side
+        p.setBrush(PRESS if s.press else (HOVER if s.hov else WHITE)); p.setPen(QPen(LINE, 1)); p.drawRect(r.adjusted(0, 0, 0, -1))            # square, thin border
+        if s.pulse > 0:                                                                                                  # click animation: a soft green wave
+            a = 1.0 - s.pulse; q = QColor(11, 122, 53, int(70 * s.pulse)); p.setPen(Qt.PenStyle.NoPen); p.setBrush(q); p.drawEllipse(QPointF(r.right() - aw / 2, r.center().y()), max(r.width(), r.height()) * 0.2 + a * r.height() * 0.8, max(r.width(), r.height()) * 0.2 + a * r.height() * 0.8)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(ACCENT); p.drawRect(0, 0, 2, r.height())                              # thin green edge on the inner side
         opened = s.tb.isVisible()
         if s.lt > 0.05 and not opened:
             lg = s.tb.logo or app_icon()[1]; side = aw - 6; dpr = s.devicePixelRatioF()
             sc = lg.scaled(int(side * dpr), int(side * dpr), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation); sc.setDevicePixelRatio(dpr)
             p.save(); p.setClipRect(0, 0, r.width() - aw, r.height()); p.drawPixmap(int(r.width() - aw - s._lw() * s.lt + 5), int(r.center().y() - sc.height() / dpr / 2), sc); p.restore()
-        cx = r.width() - aw // 2 + 1
-        p.drawPixmap(int(cx - 9), int(r.center().y() - 9), icons.pixmap("x" if opened else "chevron-left", MUTED_HEX if opened else ACCENT_HEX, 18, 2.6))
+        cx = r.width() - aw // 2 + 1; ic = 16 + int(3 * s.pulse)
+        p.drawPixmap(int(cx - ic / 2), int(r.center().y() - ic / 2), icons.pixmap("x" if opened else "chevron-left", MUTED_HEX if opened else ACCENT_HEX, 16 + int(3 * s.pulse), 2.6))
         s.setToolTip(tr("Hide the toolbar") if opened else tr("Show the toolbar"))
     def enterEvent(s, e): s.hov = True; s.update()
     def leaveEvent(s, e): s.hov = False; s.update()
     def mousePressEvent(s, e):
-        if e.button() == Qt.MouseButton.LeftButton: s.p0 = e.globalPosition(); s.dragging = False; s.y0 = s.y()
+        if e.button() == Qt.MouseButton.LeftButton: s.p0 = e.globalPosition(); s.dragging = False; s.y0 = s.y(); s.press = True; s.pulse = 1.0; s.pt.start(16); s.update()
     def mouseMoveEvent(s, e):
         if s.p0 is None: return
         dy = e.globalPosition().y() - s.p0.y()
@@ -206,7 +215,7 @@ class DockTab(QWidget):
             s.move(s.x(), y); s.tb.cfg["dock_y"] = y
     def mouseReleaseEvent(s, e):
         if e.button() != Qt.MouseButton.LeftButton or s.p0 is None: return
-        s.p0 = None
+        s.p0 = None; s.press = False; s.update()
         if s.dragging: s.dragging = False; s.tb.moved.emit(); return
         s.tb.set_collapsed(s.tb.isVisible())
 
@@ -459,7 +468,7 @@ class Toolbar(QWidget):
         n, s.pc = s.pc, None; s.update(); s.t_act = time.time()
         if s.faded or e.button() != Qt.MouseButton.LeftButton or n is None: return
         if s.dragging: s.dragging = False; s.moved.emit(); return
-        if n == "mic" and s.state == "rec": s.cancel_req.emit()                 # click the red mic = cancel this recording
+        if n == "mic" and s.state in ("rec", "proc"): s.cancel_req.emit()          # click the red mic = cancel this recording / this typing
         elif n == "lang": s._toggle_lang()
         elif n == "mode": s._close_popups(); s.mode_changed.emit("offline" if s.cfg.get("mode") == "cloud" else "cloud")        # one click flips Cloud <-> Offline
         elif n == "tr": s._toggle_tr()

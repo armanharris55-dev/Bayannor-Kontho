@@ -6,7 +6,7 @@ Flow: check() -> Update | None  ->  download(update, progress_cb) -> path  ->  i
 import hashlib, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from . import VERSION
 
-REPO = "armanharris55-dev/july36"
+REPO = "armanharris55-dev/Bayannor-Kontho"
 ASSET_NAME = "Bayannor-Kontho-Windows-Setup-x64.exe"          # must match OutputBaseFilename in setup.iss (every release ALSO carries a copy called July36-Windows-Setup-x64.exe, so old installed versions can still update)
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"

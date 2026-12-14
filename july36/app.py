@@ -4,7 +4,7 @@ import os, sys, threading, time, traceback
 from PyQt6.QtCore import QObject, pyqtSignal, QTimer, QPoint, QUrl
 from PyQt6.QtGui import QDesktopServices, QGuiApplication, QCursor
 from PyQt6.QtWidgets import QSystemTrayIcon, QMenu, QMessageBox
-from . import settings, history, updater, i18n, sounds
+from . import settings, history, updater, i18n, sounds, mem
 from .settings import log
 from .audio import Recorder, refresh as refresh_audio, pick as pick_mic
 from .stt import Engine, clean, model_key, SIZE_TXT
@@ -47,7 +47,7 @@ class July36:
         s.engine, s.translator = Engine(s.cfg), Translator(s.cfg)
         s.rec = Recorder(lambda v: s.b.level.emit(v)); s.state = "idle"; s.t0 = 0.0; s.cap_key = None; s.ready = False
         s.splash = s.settings_win = s.perm = s.hist_win = s.upd_win = None
-        s.busy, s.dl_pct, s.dl_txt, s.merr = set(), {}, {}, {}          # model download/load state
+        s.busy, s.dl_pct, s.dl_txt, s.merr = set(), {}, {}, {}; s._gen = 0; s._tl = threading.local()          # model download/load state
         s.hook = Hook(HookCB(s.b), s.cfg); s.tb = Toolbar(s.cfg); s.icon, s.pix = app_icon()
         b = s.b
         b.ptt_start.connect(s.on_ptt_start); b.ptt_stop.connect(s.on_ptt_stop); b.hotkey.connect(s.on_hotkey); b.captured.connect(s.on_captured)
@@ -111,9 +111,8 @@ class July36:
         """Short start-up only. The big voice model is NOT waited for. The first launch shows a longer welcome animation."""
         t0 = time.time()
         try:
-            s.b.progress.emit(15, "Starting…"); import numpy
-            s.b.progress.emit(40, "Starting…"); import ctranslate2
-            s.b.progress.emit(75, "Starting…"); import faster_whisper
+            s.b.progress.emit(15, "Starting…"); import numpy                                        # heavy libraries (ctranslate2, whisper) load only when voice is first used: low memory at start
+            s.b.progress.emit(60, "Starting…")
         except Exception: log(traceback.format_exc())
         try:
             if s._boot_update(): return                       # installing an update: the app is about to restart
@@ -137,7 +136,9 @@ class July36:
         if s.cfg.get("autostart", True):
             try: settings.set_autostart(True)                                                           # keep the start-with-Windows entry pointing at the current exe
             except Exception: pass          # open bar: always top centre; collapsed: the small arrow on the right edge
-        s.ensure_model(s.cur_key()); QTimer.singleShot(8000, s.ensure_pack)                          # 2.5 GB translation pack: starts by itself a few seconds after the app opens
+        if not s.engine.have(s.cur_key()): s.ensure_model(s.cur_key(), load=False)                  # download only; it loads into RAM when you first speak
+        QTimer.singleShot(8000, s.ensure_pack)
+        s._mem_t = QTimer(); s._mem_t.timeout.connect(s._trim_mem); s._mem_t.start(20000); QTimer.singleShot(2500, s._trim_mem)                          # 2.5 GB translation pack: starts by itself a few seconds after the app opens
         if s.cfg.get("auto_update", True):                                                          # the start-up check already ran; keep checking while the app stays open all day
             s._upd_timer = QTimer(); s._upd_timer.timeout.connect(lambda: s.cfg.get("auto_update", True) and s.check_updates()); s._upd_timer.start(updater.POLL_EVERY * 1000)
             if s._pending_toast: u, s._pending_toast = s._pending_toast, None; QTimer.singleShot(1500, lambda: s.show_toast(u))                  # declined or timed out on the start-up screen: remind once the app is open
@@ -146,6 +147,9 @@ class July36:
             try: settings.set_autostart(True)                                                         # start with Windows: ON by default (can be turned off in Settings)
             except Exception: log(traceback.format_exc())
             s.save(); s.perm = PermissionDialog(s); s.perm.show()
+    def _trim_mem(s):
+        """While nothing is happening, hand unused memory back to Windows (the number in Task Manager stays small)."""
+        if s.state == "idle" and not s.engine.busy and not s.busy: mem.trim()
     def _on_screen(s, p): return any(sc.geometry().contains(QPoint(p[0] + 40, p[1] + 20)) for sc in QGuiApplication.screens())
     def reset_pos(s): s.cfg["pos"] = None; s.tb.move(s.tb.default_pos()); s.save()
     def save(s):
@@ -177,6 +181,10 @@ class July36:
         if s.perm and s.perm.isVisible(): s.perm.close(); s.perm = PermissionDialog(s); s.perm.show()
     def cancel_recording(s):
         """The user changed their mind while recording: throw the recording away, type nothing."""
+        if s.state == "proc":                                                                   # close during "Typing…": drop the result, type nothing
+            s._gen += 1; s.state = "idle"; s.tb.set_state("idle"); s.tb.hide_bubble()
+            if s.cfg.get("sounds", True): sounds.play("cancel")
+            return
         if s.state != "rec": return
         try: s.rec.stop()
         except Exception: pass
@@ -186,15 +194,18 @@ class July36:
     # ---------- voice models: background download + load ----------
     def cur_key(s): return model_key("bn" if s.cfg["lang"] == "uni" else "en", s.cfg)
     def model_ready(s, key): return key in s.engine.models
-    def ensure_model(s, key, manual=False):
+    def ensure_model(s, key, manual=False, load=True):
         """Download (if missing) and load a model in the background. Typing/translation keep working meanwhile."""
         if key in s.engine.models or key in s.busy: return
+        if not load and s.engine.have(key): return
         if not manual and not s.engine.have(key) and not s.cfg.get("auto_download", True):
             s.tb.say("Voice model not downloaded yet. See Settings, Voice models.", "info", 5000); return
         s.busy.add(key); s.merr.pop(key, None)
         if not s.engine.have(key): s.tb.say(f"Downloading the voice model ({SIZE_TXT[key]}) in the background. Typing and translation work meanwhile.", "info", 7000)
         def run():
-            try: s.engine.load(key, lambda p, t: s.b.dl.emit(key, p, t))
+            try:
+                if load: s.engine.load(key, lambda p, t: s.b.dl.emit(key, p, t))
+                else: s.engine.ensure(key, lambda p, t: s.b.dl.emit(key, p, t))                  # just download the file, do not fill RAM
             except Exception as e: log(traceback.format_exc()); s.merr[key] = why(e); s.b.msg.emit("Voice model: " + why(e) + " — try again in Settings", "err", 8000)
             finally: s.busy.discard(key); s.dl_pct.pop(key, None); s.b.models_changed.emit()
         threading.Thread(target=run, daemon=True).start()
@@ -211,10 +222,10 @@ class July36:
         if key in s.busy:
             p = s.dl_pct.get(key, 0); return "info", (f"Downloading {p}%" if "Download" in s.dl_txt.get(key, "") else "Loading…"), False
         if key in s.merr: return "bad", s.merr[key], True
-        if s.engine.have(key): return "ok", "Installed (loads when needed)", True
+        if s.engine.have(key): return "ok", "Installed (loads when needed)", False
         return "info", "Not installed", True
     def on_model_choice(s):
-        if s.cfg["lang"] == "en": s.ensure_model(s.cur_key())
+        if s.cfg["lang"] == "en": s.ensure_model(s.cur_key(), load=False)
         s.refresh_note()
 
     # ---------- language ----------
@@ -224,11 +235,11 @@ class July36:
             s.cfg["lang"] = "uni"
             if s.cfg.get("layout") == "banglish": s.cfg["layout"] = "bijoy"
         else: s.cfg["lang"] = lang
-        s.save(); s.ensure_model(s.cur_key()); s.refresh_note(); s.tb.update()
+        s.save(); s.ensure_model(s.cur_key(), load=False); s.refresh_note(); s.tb.update()
     def on_hotkey(s, name):
         if name == "lang":
             if s.cfg["lang"] == "uni": s.set_lang("en")
-            else: s.cfg["lang"] = "uni"; s.save(); s.ensure_model(s.cur_key()); s.refresh_note(); s.tb.update()        # back to the last Bangla layout (Unicode or Banglish)
+            else: s.cfg["lang"] = "uni"; s.save(); s.ensure_model(s.cur_key(), load=False); s.refresh_note(); s.tb.update()        # back to the last Bangla layout (Unicode or Banglish)
             s.tb.say("English" if s.cfg["lang"] == "en" else ("Banglish" if s.cfg.get("layout") == "banglish" else "Unicode Bangla"), "info", 1200)
         elif name == "translate": threading.Thread(target=s._translate_selection, daemon=True).start()
 
@@ -246,10 +257,12 @@ class July36:
         key = model_key(lang, s.cfg)
         if key not in s.engine.models and not s.gemini_on():
             s.ensure_model(key)
-            if key in s.dl_pct and "Download" in s.dl_txt.get(key, ""): s.tb.say(f"Voice model downloading {s.dl_pct[key]}%. Typing and translation work meanwhile.", "info", 4000)
-            elif key in s.busy: s.tb.say("Voice engine is loading…", "info", 2500)
-            else: s.tb.say("Voice model not ready. See Settings, Voice models.", "err", 4000)
-            return
+            if key in s.dl_pct and "Download" in s.dl_txt.get(key, ""): s.tb.say(f"Voice model downloading {s.dl_pct[key]}%. Typing and translation work meanwhile.", "info", 4000); return
+            if not s.engine.have(key):
+                if key in s.busy: s.tb.say("Voice engine is loading…", "info", 2500)
+                else: s.tb.say("Voice model not ready. See Settings, Voice models.", "err", 4000)
+                return
+            # model is on disk, only not in RAM: it loads WHILE you speak, so you lose no time
         refresh_audio()                       # notice a headset that was plugged in / removed since last time
         try: s.rec.start(pick_mic(s.cfg.get("mic", ""), s.cfg.get("prefer_headset", True)))
         except Exception as e: log(traceback.format_exc()); s.tb.say("Microphone error: " + str(e)[:80], "err", 5000); return
@@ -264,9 +277,10 @@ class July36:
             if cancel and s.cfg.get("sounds", True): sounds.play("cancel")
             return
         if s.cfg.get("sounds", True): sounds.play("stop")
-        s.state = "proc"; s.tb.set_state("proc"); s.tb.say("Typing…", "proc", 0)
-        threading.Thread(target=s._process, args=(audio,), daemon=True).start()
-    def _process(s, audio):
+        s.state = "proc"; s.tb.set_state("proc"); s.tb.say("Typing…", "proc", 0); s._gen += 1
+        threading.Thread(target=s._process, args=(audio, s._gen), daemon=True).start()
+    def _process(s, audio, gen=None):
+        s._tl.gen = gen
         try:
             if s.cfg.get("tr_voice") and s.gemini_on():                       # FAST PATH: Gemini listens and translates in ONE request
                 t0 = time.time()
@@ -295,14 +309,15 @@ class July36:
         except TranslateError as e: s.b.msg.emit(str(e), "err", 7000)
         except inject.Blocked: s.b.msg.emit("Can't type into an administrator window. Run Bayannor Kontho as administrator.", "err", 7000)
         except Exception as e: log(traceback.format_exc()); s.b.msg.emit("Error: " + (str(e) or e.__class__.__name__)[:80], "err", 6000)
-        finally: s.b.state.emit("idle"); s.state = "idle"
+        finally:
+            if gen == s._gen: s.b.state.emit("idle"); s.state = "idle"                    # (a cancelled job must not reset a newer recording)
     def cloud(s): return s.cfg.get("mode") == "cloud"
     def gemini_on(s): return s.cloud() and bool(s.cfg.get("gemini_key"))
     def set_mode(s, mode):
         """Cloud (Gemini API) or Offline (this computer only). Offline = no internet used for voice or translation."""
         if mode not in ("cloud", "offline"): return
         s.cfg["mode"] = mode; s.save(); s.tb.update()
-        if mode == "offline": s.ensure_model(s.cur_key())                               # make sure the local voice model is (being) loaded
+        if mode == "offline": s.ensure_model(s.cur_key(), load=False)                  # download if missing; loads into RAM when you speak
         elif not s.cfg.get("gemini_key"): s.tb.say("Cloud mode needs a Gemini key. Settings, Gemini AI.", "err", 6000); return
         else: from . import gemini; gemini.warm(s.cfg["gemini_key"])
         s.tb.say("Cloud mode (Gemini)" if mode == "cloud" else "Offline mode", "info", 1600)
@@ -319,9 +334,13 @@ class July36:
                     log("gemini asr failed: " + repr(e)[:200])
                     if getattr(e, "fatal", False): s.b.msg.emit(str(e), "err", 6000)
         key = model_key(lang, s.cfg)
+        if key not in s.engine.models and s.engine.have(key):
+            try: s.engine.load(key)                                                      # waits for the background load started when the key was pressed
+            except Exception as e: raise TranslateError(why(e))
         if key not in s.engine.models: raise TranslateError("Gemini is not reachable and the offline voice model is not ready. See Settings, Voice models." if s.cloud() else "The offline voice model is not ready yet. See Settings, Voice models.")
         return s.engine.transcribe(audio, lang)
     def _insert(s, text):
+        if getattr(s._tl, "gen", None) != s._gen: return                                  # cancelled by the user
         if inject.foreground_blocked(): raise inject.Blocked()
         inject.paste(text); s.b.msg.emit("Done", "info", 700)
 
@@ -440,7 +459,9 @@ class July36:
             s.settings_win = SettingsWindow(s.cfg, s); s.settings_win.changed.connect(s.save)
             s.b.captured.connect(lambda c: s.settings_win and s.cap_key and (s.settings_win.captured(s.cap_key, c), setattr(s, "cap_key", None)))
         if not s.tb.cfg.get("collapsed"): s.tb.set_collapsed(True)                                  # the bar tucks away to the right edge while Settings is open
-        s.settings_win.show(); s.settings_win.raise_(); s.settings_win.activateWindow()
+        w = s.settings_win
+        if w.isMinimized(): w.showNormal()
+        w.show(); w.raise_(); w.activateWindow()
     def open_chart(s):
         want = BanglishGuide if s.cfg.get("layout") == "banglish" else BijoyGuide
         if not isinstance(getattr(s, "chart", None), want): s.chart = BanglishGuide() if want is BanglishGuide else BijoyGuide(s.cfg)

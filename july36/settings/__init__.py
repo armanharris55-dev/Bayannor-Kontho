@@ -21,7 +21,7 @@ DEFAULTS = {
     "mic": "",                     # input device name ("" = Windows default)
     "model_en": "small",           # small | medium (English / other-language speech)
     "device": "cpu",               # cpu (lightest, default) | cuda (graphics card, only if you choose it)
-    "model_idle_min": 10,          # release the speech + translation models from RAM after N idle minutes (0 = never)
+    "model_idle_min": 1,          # release the speech + translation models from RAM after N idle minutes (0 = never)
     "autostart": True, "first_run": True, "splash": True,
     "pos": None, "collapsed": False, "ui_scale": 90,
     "autohide": True, "hide_after": 4, "collapse_after": 6,   # toolbar: fade to a watermark after N s idle, collapse to the logo N s later (0 = never)
@@ -57,6 +57,9 @@ def load():
         try:
             import base64; c["gemini_key"] = _dpapi(base64.b64decode(c["gemini_key_dp"]), False).decode("utf-8")
         except Exception: log("could not read the saved Gemini key (enter it again in Settings)")
+    try:
+        if float(c.get("model_idle_min", 1) or 0) > 2: c["model_idle_min"] = 1                       # low memory: voice model leaves RAM after ~1 idle minute (old default was 10)
+    except Exception: c["model_idle_min"] = 1
     if c.get("mode") not in ("cloud", "offline"): c["mode"] = "offline"                          # first start: Offline mode; the user switches to Cloud when they want
     c["auto_update"] = c["auto_install"] = True                                                    # updates are required: always checked, always installed
     return c
