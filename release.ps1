@@ -51,5 +51,5 @@ git push origin main
 if ($LASTEXITCODE -ne 0) { throw "git push failed" }
 git tag "v$ver"
 git push origin "v$ver"
-Start-Process "https://github.com/armanharris55-dev/july36/actions"
+Start-Process "https://github.com/armanharris55-dev/Bayannor-Kontho/actions"
 Write-Host "Done. Watch the build on the Actions page; the release appears in 10-20 minutes." -ForegroundColor Green
