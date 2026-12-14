@@ -10,6 +10,7 @@ from . import icons
 from ..translate import langs
 from ..i18n import t as tr
 
+HOLD = 3.5                                                    # seconds a freshly shown card / Translate button stays no matter what the mouse does
 MODE_TXT = {"online": "Online", "gemini": "Gemini AI", "offline": "Offline", "none": ""}
 
 def lname(code): return tr(langs.name(code)) if code != "auto" else tr("Auto-detect")
@@ -53,8 +54,10 @@ class TranslateCard(QWidget):
         """A click anywhere outside the card closes it (clicks inside, dragging and resizing keep it open)."""
         try:
             import sys, ctypes, time
-            if sys.platform != "win32" or time.time() - s._t0 < 0.6: return
-            if ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000 and not s.frameGeometry().adjusted(s.M, s.M, -s.M, -s.M).contains(QCursor.pos()):
+            if sys.platform != "win32": return
+            down = bool(ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000); fresh = down and not getattr(s, "_was_down", False); s._was_down = down       # only a NEW press counts (a touch pad can keep the button "down" after a drag)
+            if time.time() - s._t0 < HOLD: return                                                                                          # the first seconds: always stay, so there is time to read it
+            if fresh and not s.frameGeometry().adjusted(s.M, s.M, -s.M, -s.M).contains(QCursor.pos()):
                 if QApplication.activePopupWidget() is None: s.close()
         except Exception: pass
     def _fill(s, orig, out, src, tgt, mode=""):
@@ -180,8 +183,9 @@ class TranslateChip(QWidget):
             pos = QCursor.pos(); g = s.frameGeometry().adjusted(s.M - 6, s.M - 6, -(s.M - 6), -(s.M - 6)); inside = g.contains(pos)
             far = not g.adjusted(-110, -90, 110, 90).contains(pos)
             down = sys.platform == "win32" and bool(ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000)
-            if time.time() - s._t0 < 0.25: return
-            if far or (down and not inside): s.close()
+            fresh = down and not getattr(s, "_was_down", False); s._was_down = down
+            if time.time() - s._t0 < HOLD: return                                                                                          # the first seconds: always stay
+            if far or (fresh and not inside): s.close()
         except Exception: pass
     def enterEvent(s, e): s.hov = True; s.setCursor(Qt.CursorShape.PointingHandCursor); s.update()
     def leaveEvent(s, e): s.hov = False; s.update()

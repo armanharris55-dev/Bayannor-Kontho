@@ -11,7 +11,7 @@ def digits(s): return str(s).translate(_DG) if lang == "bn" else str(s)
 BN = {
  # toolbar / popups / menu
  "Language": "ভাষা", "Translate": "অনুবাদ", "Voice": "ভয়েস", "Listening": "শুনছি", "Bangla": "বাংলা", "English": "ইংরেজি", "Off": "বন্ধ",
- "Fade now (double-click to bring back)": "এখনই হালকা করুন (ফেরাতে ডাবল-ক্লিক)", "Open the toolbar": "টুলবার খুলুন", "Collapse to the logo": "লোগোতে গুটিয়ে নিন",
+ "Fade now (double-click to bring back)": "এখনই হালকা করুন (ফেরাতে ডাবল-ক্লিক)", "Open the toolbar": "টুলবার খুলুন", "Collapse to the logo": "লোগোতে গুটিয়ে নিন", "Collapse to the arrow": "ছোট তীরে গুটিয়ে নিন", "Hide the toolbar (bring it back from the tray icon)": "টুলবার লুকান (ট্রে আইকন থেকে ফেরত আসবে)",
  "History": "ইতিহাস", "Settings": "সেটিংস", "Quit": "বন্ধ করুন", "Cancel recording": "রেকর্ডিং বাতিল", "Show toolbar": "টুলবার দেখান", "Check for updates": "আপডেট দেখুন", "Mode": "মোড", "Cloud": "ক্লাউড", "Offline": "অফলাইন", "Cloud mode (Gemini)": "ক্লাউড মোড (জেমিনি)", "Offline mode": "অফলাইন মোড",
  "Checking for updates…": "আপডেট দেখা হচ্ছে…", "Installing the update…": "আপডেট ইনস্টল হচ্ছে…",
  "Cloud (Gemini API)": "ক্লাউড (জেমিনি এপিআই)", "Offline (this computer only)": "অফলাইন (শুধু এই কম্পিউটারে)", "Voice typing and translation": "ভয়েস টাইপিং ও অনুবাদ", "Choose Cloud or Offline mode.": "ক্লাউড না অফলাইন মোড বেছে নিন।",

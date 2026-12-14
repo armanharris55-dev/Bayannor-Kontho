@@ -133,7 +133,7 @@ class July36:
         m = getattr(s, "mini", None)
         if m: m.close(); s.mini = None
         if s.splash: sp, s.splash = s.splash, None; sp.finish()
-        s.tb.side = "left"; s.tb._dock(s.cfg.get("dock_y")) if s.cfg.get("collapsed") else s.tb.move(s.tb.default_pos()); s.tb.show(); s.tb.fade_in()          # open bar: always top centre; collapsed: logo + arrow on the left edge
+        s.tb.side = "right"; s.tb._dock(s.cfg.get("dock_y")) if s.cfg.get("collapsed") else s.tb.move(s.tb.default_pos()); s.tb.show(); s.tb.fade_in()          # open bar: always top centre; collapsed: the small arrow on the right edge
         s.ensure_model(s.cur_key()); QTimer.singleShot(8000, s.ensure_pack)                          # 2.5 GB translation pack: starts by itself a few seconds after the app opens
         if s.cfg.get("auto_update", True):                                                          # the start-up check already ran; keep checking while the app stays open all day
             s._upd_timer = QTimer(); s._upd_timer.timeout.connect(lambda: s.cfg.get("auto_update", True) and s.check_updates()); s._upd_timer.start(updater.POLL_EVERY * 1000)
@@ -154,9 +154,10 @@ class July36:
         s.save(); s.hook.stop(); s.tb.hide(); s.qapp.quit()
     def tray(s):
         s.tr = QSystemTrayIcon(s.icon); s.tr.setToolTip("July 36"); s.tr.show(); s.tray_menu()
+        s.tr.activated.connect(lambda r: r in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick) and s.tb.reveal())          # click the tray icon = the toolbar is back
     def tray_menu(s):
         from .ui import icons, style; I = lambda n: icons.icon(n, "#14251a", 18); T = i18n.t; m = QMenu(); m.setStyleSheet(style.controls(13))
-        m.addAction(I("panel-left-close"), T("Show toolbar"), lambda: (s.tb.show(), s.tb.wake())); m.addAction(I("book-open"), T("How to use July 36"), s.open_guide); m.addAction(I("languages"), T("Translator pad"), lambda: s.open_study()); m.addAction(I("history"), T("History"), s.open_history); m.addAction(I("settings"), T("Settings"), s.open_settings)
+        m.addAction(I("panel-left-close"), T("Show toolbar"), s.tb.reveal); m.addAction(I("book-open"), T("How to use July 36"), s.open_guide); m.addAction(I("languages"), T("Translator pad"), lambda: s.open_study()); m.addAction(I("history"), T("History"), s.open_history); m.addAction(I("settings"), T("Settings"), s.open_settings)
         m.addAction(I("refresh-cw"), T("Check for updates"), lambda: s.check_updates(True)); m.addSeparator(); m.addAction(I("power"), T("Quit"), s.quit)
         s.tr.setContextMenu(m); s._menu = m
     def set_ui_lang(s, code):
@@ -435,7 +436,7 @@ class July36:
         if not s.settings_win:
             s.settings_win = SettingsWindow(s.cfg, s); s.settings_win.changed.connect(s.save)
             s.b.captured.connect(lambda c: s.settings_win and s.cap_key and (s.settings_win.captured(s.cap_key, c), setattr(s, "cap_key", None)))
-        if not s.tb.cfg.get("collapsed"): s.tb.set_collapsed(True)                                  # the bar tucks away to the left edge while Settings is open
+        if not s.tb.cfg.get("collapsed"): s.tb.set_collapsed(True)                                  # the bar tucks away to the right edge while Settings is open
         s.settings_win.show(); s.settings_win.raise_(); s.settings_win.activateWindow()
     def open_chart(s):
         want = BanglishGuide if s.cfg.get("layout") == "banglish" else BijoyGuide
