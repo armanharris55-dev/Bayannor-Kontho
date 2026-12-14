@@ -9,7 +9,6 @@ _DG = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
 def digits(s): return str(s).translate(_DG) if lang == "bn" else str(s)
 
 BN = {
- "Mic & voice models": "মাইক ও ভয়েস মডেল", "Microphone & voice models": "মাইক্রোফোন ও ভয়েস মডেল",
  # toolbar / popups / menu
  "Language": "ভাষা", "Translate": "অনুবাদ", "Voice": "ভয়েস", "Listening": "শুনছি", "Bangla": "বাংলা", "English": "ইংরেজি", "Off": "বন্ধ",
  "Fade now (double-click to bring back)": "এখনই হালকা করুন (ফেরাতে ডাবল-ক্লিক)", "Open the toolbar": "টুলবার খুলুন", "Collapse to the logo": "লোগোতে গুটিয়ে নিন", "Collapse to the arrow": "ছোট তীরে গুটিয়ে নিন", "Hide the toolbar (bring it back from the tray icon)": "টুলবার লুকান (ট্রে আইকন থেকে ফেরত আসবে)",
@@ -37,9 +36,9 @@ BN = {
  "Language and behaviour": "ভাষা ও আচরণ", "App language": "অ্যাপের ভাষা", "Typing and voice language": "টাইপিং ও ভয়েসের ভাষা", "Bangla (Unicode)": "বাংলা (ইউনিকোড)",
  "Add punctuation and capital letters automatically": "যতিচিহ্ন ও বড় হাতের অক্ষর নিজে থেকে বসান", "Show the start-up screen": "স্টার্ট-আপ স্ক্রিন দেখান",
  "Play a soft sound when recording starts and ends": "রেকর্ডিং শুরু ও শেষে হালকা শব্দ বাজান",
- "Toolbar": "টুলবার", "Drag the toolbar from anywhere to move it. Right-click it for more options.": "যেকোনো জায়গা থেকে টেনে টুলবার সরান। আরও অপশনের জন্য রাইট-ক্লিক করুন।",
+ "Toolbar": "টুলবার", "Show the toolbar": "টুলবার খুলুন", "Hide the toolbar": "টুলবার লুকান", "Drag the toolbar from anywhere to move it. Right-click it for more options.": "যেকোনো জায়গা থেকে টেনে টুলবার সরান। আরও অপশনের জন্য রাইট-ক্লিক করুন।",
  "Size": "আকার", "Fade the toolbar when I am not using it": "ব্যবহার না করলে টুলবার হালকা হয়ে যাক", "Fade after": "হালকা হবে", "Then collapse to the logo after": "এরপর লোগোতে গুটিয়ে যাবে", "Never": "কখনো না",
- "A faded toolbar is see-through, like a watermark, and ignores clicks. Double-click it to bring it back. When it is collapsed, click the logo to open it.": "হালকা টুলবার ওয়াটারমার্কের মতো স্বচ্ছ থাকে এবং ক্লিক নেয় না। ফিরিয়ে আনতে ডাবল-ক্লিক করুন। গুটিয়ে গেলে লোগোতে ক্লিক করে খুলুন।",
+ "A faded toolbar is see-through, like a watermark, and ignores clicks. Double-click it to bring it back. When it is hidden, click the eye on the right edge of the screen to open it.": "হালকা টুলবার ওয়াটারমার্কের মতো স্বচ্ছ থাকে এবং ক্লিক নেয় না। ফিরিয়ে আনতে ডাবল-ক্লিক করুন। লুকানো থাকলে স্ক্রিনের ডান পাশের চোখ চিহ্নে ক্লিক করে খুলুন।",
  "Reset toolbar position": "টুলবারের জায়গা রিসেট", "Updates": "আপডেট", "Check for updates automatically": "নিজে থেকে আপডেট দেখুন", "Check for updates now": "এখনই আপডেট দেখুন",
  # hotkeys
  "Keyboard shortcuts": "কিবোর্ড শর্টকাট", "Click a button, then press the keys you want (for example Alt, F8 or Ctrl+Shift+L). Esc cancels.": "একটি বাটনে ক্লিক করে পছন্দের কী চাপুন (যেমন Alt, F8 বা Ctrl+Shift+L)। Esc চাপলে বাতিল।",
@@ -125,10 +124,6 @@ def _one(core):
     return None
 
 def t(s):
-    r = _t(s)
-    return r.replace("Bayannor Kontho", "বায়ান্নর কণ্ঠ") if lang == "bn" and r else r
-
-def _t(s):
     """Translate one plain string or a rich-text (HTML) string. English is returned unchanged."""
     if lang != "bn" or not s: return s
     if "<" not in s:

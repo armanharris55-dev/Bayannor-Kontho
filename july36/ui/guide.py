@@ -11,22 +11,22 @@ STEPS = [
  ("toolbar_numbered", {
   "en": ("1. The toolbar: all the parts", ["The small bar on your screen is Bayannor Kontho. Each number on the picture is one part; the next steps explain them one by one.",
      "1 Handle · 2 Language · 3 Mode · 4 Translate · 5 Microphone · 6 History · 7 Settings · 8 Arrow (collapse)."]),
-  "bn": ("১. টুলবার: সব অংশ", ["স্ক্রিনের ছোট বারটাই বায়ান্নর কণ্ঠ। ছবির প্রতিটা নম্বর একেকটা অংশ; পরের ধাপগুলোয় একে একে বোঝানো আছে।",
+  "bn": ("১. টুলবার: সব অংশ", ["স্ক্রিনের ছোট বারটাই Bayannor Kontho। ছবির প্রতিটা নম্বর একেকটা অংশ; পরের ধাপগুলোয় একে একে বোঝানো আছে।",
      "১ হ্যান্ডেল · ২ ভাষা · ৩ মোড · ৪ অনুবাদ · ৫ মাইক · ৬ ইতিহাস · ৭ সেটিংস · ৮ তীর (ছোট করা)।"])}),
  ("screen_layout", {
-  "en": ("2. Where the toolbar lives", ["Closed: only the Bayannor Kontho logo with an arrow, on the LEFT edge of the screen (2). It stays there all the time and never covers the window buttons. Click it to open.",
-     "Open: the full bar appears at the TOP CENTER of the screen (1), every time, wherever you moved it before. You can drag it by the handle while it is open.",
-     "After a few seconds of not using it, the bar closes by itself to the logo on the left. When you open Settings it closes too, so it never covers the Settings window."]),
-  "bn": ("২. টুলবার কোথায় থাকে", ["বন্ধ অবস্থায়: স্ক্রিনের বাঁ কিনারায় শুধু বায়ান্নর কণ্ঠ লোগো ও একটা তীর (২)। এটা সবসময় ওখানেই থাকে, উইন্ডোর বাটনের ওপর পড়ে না। ক্লিক করলে খোলে।",
-     "খোলা অবস্থায়: পুরো বার প্রতিবার স্ক্রিনের ওপরের মাঝখানে (১) আসে, আগে যেখানেই সরিয়ে থাকুন। খোলা থাকলে হ্যান্ডেল ধরে সরাতে পারবেন।",
-     "কিছুক্ষণ ব্যবহার না করলে বার নিজে বাঁয়ের লোগোতে ফিরে যায়। সেটিংস খুললেও ফিরে যায়, তাই সেটিংস উইন্ডো ঢাকে না।"])}),
+  "en": ("2. Where the toolbar lives", ["On the RIGHT edge of the screen there is a small square tab that is always there. When the toolbar is hidden it shows the logo and an arrow; after 4 seconds only the arrow stays.",
+     "Click the arrow: the full bar opens at the TOP CENTER of the screen. The tab stays in the same place and now shows an X. Click the X and the bar hides again, so you never have to move the mouse far.",
+     "After a few seconds of not using it, the bar hides by itself (you can turn this off in Settings). When you open Settings it hides too, so it never covers the Settings window. Drag the tab up or down to move it along the edge."]),
+  "bn": ("২. টুলবার কোথায় থাকে", ["স্ক্রিনের ডান কিনারায় একটা ছোট চার কোণা ট্যাব সবসময় থাকে। টুলবার লুকানো থাকলে ওখানে লোগো ও তীর দেখা যায়, ৪ সেকেন্ড পর শুধু তীর থাকে।",
+     "তীরে ক্লিক করলে পুরো বার স্ক্রিনের ওপরের মাঝখানে খোলে। ট্যাব একই জায়গায় থাকে আর তখন ✕ দেখায়। ✕ চাপলে বার আবার লুকায়, তাই মাউস দূরে নিতে হয় না।",
+     "কিছুক্ষণ ব্যবহার না করলে বার নিজে লুকায় (সেটিংসে বন্ধ করা যায়)। সেটিংস খুললেও লুকায়, তাই সেটিংস উইন্ডো ঢাকে না। ট্যাবটা উপর-নিচে টেনে কিনারা বরাবর সরানো যায়।"])}),
  ("tray_menu", {
   "en": ("3. Taskbar and tray", ["Bayannor Kontho also lives in the system tray, at the right end of the Windows taskbar. If you do not see it, click the small ^ arrow there.",
      "Right-click the logo: Show toolbar, How to use, Translator pad, History, Settings, Check for updates, Quit. Closing a window does not stop the app; choose Quit to close it completely.",
      "Tip: drag the logo out of the ^ arrow onto the taskbar to keep it always visible. Bayannor Kontho starts with Windows by itself."]),
-  "bn": ("৩. টাস্কবার ও ট্রে", ["বায়ান্নর কণ্ঠ সিস্টেম ট্রেতেও থাকে, অর্থাৎ Windows টাস্কবারের ডান প্রান্তে। না দেখলে ওখানকার ছোট ^ তীরে ক্লিক করুন।",
+  "bn": ("৩. টাস্কবার ও ট্রে", ["Bayannor Kontho সিস্টেম ট্রেতেও থাকে, অর্থাৎ Windows টাস্কবারের ডান প্রান্তে। না দেখলে ওখানকার ছোট ^ তীরে ক্লিক করুন।",
      "লোগোতে রাইট-ক্লিক করুন: টুলবার দেখান, ব্যবহারবিধি, ট্রান্সলেটর প্যাড, ইতিহাস, সেটিংস, আপডেট দেখুন, বন্ধ করুন। উইন্ডো বন্ধ করলে অ্যাপ বন্ধ হয় না; পুরোপুরি বন্ধ করতে 'বন্ধ করুন' চাপুন।",
-     "টিপ: লোগোটা ^ থেকে টেনে টাস্কবারে রাখলে সবসময় দেখা যায়। Windows চালু হলে বায়ান্নর কণ্ঠ নিজেই চালু হয়।"])}),
+     "টিপ: লোগোটা ^ থেকে টেনে টাস্কবারে রাখলে সবসময় দেখা যায়। Windows চালু হলে Bayannor Kontho নিজেই চালু হয়।"])}),
  (("cell_handle",), {
   "en": ("Part 1 · Handle", ["Press and hold the dotted handle and drag to move the bar anywhere while it is open. The next time you open it, it comes back to the top center."]),
   "bn": ("অংশ ১ · হ্যান্ডেল", ["বার খোলা থাকলে ফোঁটা ফোঁটা হ্যান্ডেল চেপে ধরে টেনে যেখানে খুশি সরান। পরেরবার খুললে আবার ওপরের মাঝখানে আসবে।"])}),
@@ -70,7 +70,7 @@ STEPS = [
  (None, {
   "en": ("If something does not work", ["Nothing is typed in one program: that program runs as administrator. Start Bayannor Kontho as administrator too (right-click, Run as administrator).",
      "No voice: Settings, Microphone, pick the right microphone and press Test.", "Toolbar gone: right-click the tray logo, Show toolbar."]),
-  "bn": ("কিছু কাজ না করলে", ["কোনো প্রোগ্রামে লেখা বসছে না: ওই প্রোগ্রাম অ্যাডমিন হিসেবে চলছে। বায়ান্নর কণ্ঠ-ও অ্যাডমিন হিসেবে চালান (রাইট-ক্লিক > Run as administrator)।",
+  "bn": ("কিছু কাজ না করলে", ["কোনো প্রোগ্রামে লেখা বসছে না: ওই প্রোগ্রাম অ্যাডমিন হিসেবে চলছে। Bayannor Kontho-ও অ্যাডমিন হিসেবে চালান (রাইট-ক্লিক > Run as administrator)।",
      "ভয়েস নেই: সেটিংস > মাইক্রোফোনে সঠিক মাইক বেছে টেস্ট চাপুন।", "টুলবার হারিয়ে গেলে: ট্রে লোগোতে রাইট-ক্লিক > টুলবার দেখান।"])}),
 ]
 

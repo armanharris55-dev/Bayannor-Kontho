@@ -1,4 +1,4 @@
-"""Draws the July 36 logo -> assets/logo.png (512x512, transparent). Run:  python tools/make_logo.py
+"""Draws the Bayannor Kontho logo -> assets/logo.png (512x512, transparent). Run:  python tools/make_logo.py
 Theme: the July uprising: flag green + red disc, a stencil '36', protest-paint drips. Replace assets/logo.png with your own artwork any time."""
 import os, sys
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

@@ -1,5 +1,5 @@
 @echo off
-rem Run July36 directly from source (after RUN_ME.bat has created the .venv once), for quick testing.
+rem Run Bayannor Kontho directly from source (after RUN_ME.bat has created the .venv once), for quick testing.
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
   echo Run RUN_ME.bat first.

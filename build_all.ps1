@@ -1,5 +1,5 @@
-﻿# July36: one-shot builder. Installs Python + Inno Setup (if missing), all libraries,
-# then builds installer\July36-Windows-Setup-x64.exe. Messages are ASCII on purpose (safe on every Windows console).
+# Bayannor Kontho: one-shot builder. Installs Python + Inno Setup (if missing), all libraries,
+# then builds installer\Bayannor-Kontho-Windows-Setup-x64.exe. Messages are ASCII on purpose (safe on every Windows console).
 $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
 try { Start-Transcript -Path (Join-Path $PSScriptRoot "build_log.txt") -Force | Out-Null } catch {}
@@ -68,12 +68,16 @@ try {
     $vpy = (Resolve-Path ".venv\Scripts\python.exe").Path
     Run $vpy @("-m", "pip", "install", "--upgrade", "pip", "-q")
     Run $vpy @("-m", "pip", "install", "-r", "requirements.txt")
-    # faster-whisper is installed WITHOUT its dependencies "av" (28 MB) and "onnxruntime" (16 MB): July36 does not need them
+    # Old environments may still contain the embedded Chromium (PyQt6-WebEngine, ~100 MB): remove it, the app no longer uses it
+    $oldEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    & $vpy -m pip uninstall -y PyQt6-WebEngine PyQt6-WebEngine-Qt6 2>&1 | Out-Null
+    $ErrorActionPreference = $oldEap; $global:LASTEXITCODE = 0
+    # faster-whisper is installed WITHOUT its dependencies "av" (28 MB) and "onnxruntime" (16 MB): Bayannor Kontho does not need them
     # (stubs\av replaces PyAV, silence trimming replaces the Silero VAD). This is what keeps the installer small.
     Run $vpy @("-m", "pip", "install", "--no-deps", "faster-whisper")
     # (pip only warns when they are not installed; PowerShell would treat that warning as an error, so errors are relaxed here)
     $oldEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-    & $vpy -m pip uninstall -y av onnxruntime PyQt6-WebEngine PyQt6-WebEngine-Qt6 2>&1 | Out-Null
+    & $vpy -m pip uninstall -y av onnxruntime 2>&1 | Out-Null
     $ErrorActionPreference = $oldEap; $global:LASTEXITCODE = 0
 
     # ---------- 4. Icon ----------
@@ -85,29 +89,40 @@ try {
     Step "5/6  Building the app (PyInstaller)"
     if (Test-Path "dist") { Remove-Item "dist" -Recurse -Force }
     if (Test-Path "build") { Remove-Item "build" -Recurse -Force }
-    Run $vpy @("-m", "PyInstaller", "--noconfirm", "--noconsole", "--name", "July36", "--icon", "july36.ico",
+    Run $vpy @("-m", "PyInstaller", "--noconfirm", "--noconsole", "--name", "BayannorKontho", "--icon", "july36.ico",
         "--paths", "stubs", "--add-data", "assets;assets",
         "--collect-all", "faster_whisper", "--collect-all", "ctranslate2", "--collect-all", "sentencepiece",
-        "--exclude-module", "onnxruntime", "--exclude-module", "PyQt6.QtWebEngineWidgets", "--exclude-module", "PyQt6.QtWebEngineCore", "--exclude-module", "hf_xet", "--exclude-module", "tkinter", "--exclude-module", "matplotlib",
-        "--exclude-module", "scipy", "--exclude-module", "pandas", "--exclude-module", "IPython", "--exclude-module", "pytest", "main.py")
+        "--exclude-module", "onnxruntime", "--exclude-module", "hf_xet", "--exclude-module", "tkinter", "--exclude-module", "matplotlib",
+        "--exclude-module", "scipy", "--exclude-module", "pandas", "--exclude-module", "IPython", "--exclude-module", "pytest",
+        "--exclude-module", "PyQt6.QtWebEngineCore", "--exclude-module", "PyQt6.QtWebEngineWidgets", "--exclude-module", "PyQt6.QtWebEngineQuick", "--exclude-module", "PyQt6.QtWebChannel",
+        "--exclude-module", "PyQt6.QtQml", "--exclude-module", "PyQt6.QtQuick", "--exclude-module", "PyQt6.QtQuickWidgets", "--exclude-module", "PyQt6.QtOpenGL", "--exclude-module", "PyQt6.QtOpenGLWidgets",
+        "--exclude-module", "PyQt6.QtPdf", "--exclude-module", "PyQt6.QtPdfWidgets", "--exclude-module", "PyQt6.QtMultimedia", "--exclude-module", "PyQt6.QtNetwork", "--exclude-module", "PyQt6.QtDBus",
+        "--exclude-module", "PyQt6.QtSql", "--exclude-module", "PyQt6.QtTest", "--exclude-module", "PyQt6.QtBluetooth", "--exclude-module", "PyQt6.QtPositioning", "--exclude-module", "PyQt6.Qt3DCore",
+        "--exclude-module", "numpy.f2py", "--exclude-module", "numpy.distutils", "--exclude-module", "distutils", "--exclude-module", "unittest", "--exclude-module", "pydoc", "main.py")
 
     # ---------- 5b. Trim files the app never uses (smaller installer) ----------
     Step "5b/6  Trimming unused files"
     function Sz($p) { [math]::Round(((Get-ChildItem $p -Recurse -File | Measure-Object Length -Sum).Sum) / 1MB, 1) }
-    $root = Join-Path $PSScriptRoot "dist\July36"; $before = Sz $root
+    $root = Join-Path $PSScriptRoot "dist\BayannorKontho"; $before = Sz $root
     $names = @("opengl32sw.dll", "d3dcompiler_47.dll", "Qt6Pdf.dll", "qsvg.dll", "qpdf.dll", "qsvgicon.dll", "qtiff.dll", "qwebp.dll", "qicns.dll", "qtga.dll", "qwbmp.dll",
-               "Qt6Quick.dll", "Qt6Qml.dll", "Qt6QmlModels.dll", "silero_vad_v6.onnx", "silero_vad.onnx", "libportaudio32bit.dll", "libportaudio32bit-asio.dll", "libportaudio64bit-asio.dll", "libportaudioarm64.dll", "libportaudioarm64-asio.dll", "libportaudio.dylib")
+               "silero_vad_v6.onnx", "silero_vad.onnx", "Qt6WebEngineCore.dll", "Qt6WebEngineWidgets.dll", "Qt6WebChannel.dll", "QtWebEngineProcess.exe", "icudtl.dat", "v8_context_snapshot.bin", "qtwebengine_resources.pak", "qtwebengine_resources_100p.pak", "qtwebengine_resources_200p.pak", "qtwebengine_devtools_resources.pak",
+               "Qt6Quick.dll", "Qt6Qml.dll", "Qt6QmlModels.dll", "Qt6QmlWorkerScript.dll", "Qt6OpenGL.dll", "Qt6Network.dll", "Qt6VirtualKeyboard.dll", "Qt6DBus.dll", "qnetworklistmanager.dll", "qgif.dll", "qtuiotouchplugin.dll", "qminimal.dll", "qoffscreen.dll", "qdirect2d.dll", "qschannelbackend.dll", "qcertonlybackend.dll", "qopensslbackend.dll",
+               "libportaudio32bit.dll", "libportaudio32bit-asio.dll", "libportaudio64bit-asio.dll", "libportaudioarm64.dll", "libportaudioarm64-asio.dll", "libportaudio.dylib")
     foreach ($n in $names) { Get-ChildItem $root -Recurse -File -Filter $n -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue }
     Get-ChildItem $root -Recurse -Directory -Filter "translations" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     Get-ChildItem $root -Recurse -Directory -Filter "tests" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    Get-ChildItem $root -Recurse -Directory -Filter "QtWebEngine*" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    Get-ChildItem $root -Recurse -Directory -Filter "__pycache__" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host ("App folder: $before MB -> " + (Sz $root) + " MB")
-    if (Test-Path "models") { Copy-Item "models" "dist\July36\models" -Recurse -Force }
+    Write-Host "Biggest files left (for a size check):"
+    Get-ChildItem $root -Recurse -File | Sort-Object Length -Descending | Select-Object -First 12 | ForEach-Object { Write-Host ("  {0,7:N1} MB  {1}" -f ($_.Length / 1MB), $_.Name) }
+    if (Test-Path "models") { Copy-Item "models" "dist\BayannorKontho\models" -Recurse -Force }
 
     # ---------- 6. Installer (Inno Setup) ----------
     Step "6/6  Building installer"
     Run $iscc @("setup.iss")
 
-    $exe = Join-Path $PSScriptRoot "installer\July36-Windows-Setup-x64.exe"
+    $exe = Join-Path $PSScriptRoot "installer\Bayannor-Kontho-Windows-Setup-x64.exe"
     if (-not (Test-Path $exe)) { throw "Installer was not created." }
     $mb = [math]::Round((Get-Item $exe).Length / 1MB, 1)
     Write-Host ""

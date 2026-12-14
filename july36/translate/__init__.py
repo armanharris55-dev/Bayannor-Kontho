@@ -1,5 +1,5 @@
 """Translation: online (Google web endpoint) when the internet works, offline NLLB-200 (CTranslate2) otherwise."""
-import json, os, re, threading, traceback, urllib.parse, urllib.request
+import gc, json, os, re, threading, time, traceback, urllib.parse, urllib.request
 from ..settings import DATA, MODEL_DIRS, log
 from ..hf import hf_download
 from . import langs
@@ -49,29 +49,40 @@ def online(text, src, tgt, timeout=6):
     return " ".join(x.strip() for x in out).strip()
 
 class Offline:
-    def __init__(s): s.t = s.sp = s.timer = None; s.lock = threading.RLock()
+    """Offline NLLB translator. Loaded the first time it is needed (or when the Translate popup opens) and released after idle minutes, so it does not sit in RAM all day."""
+    def __init__(s, cfg=None):
+        s.t = s.sp = None; s.lock = threading.Lock(); s.cfg = cfg if cfg is not None else {}; s.last = time.time(); s.busy = 0
+        threading.Thread(target=s._janitor, daemon=True).start()
+    def _janitor(s):
+        while True:
+            time.sleep(30)
+            try:
+                mins = float(s.cfg.get("model_idle_min", 10) or 0)
+                if mins > 0 and s.t is not None and not s.busy and time.time() - s.last > mins * 60:
+                    with s.lock: s.t = s.sp = None
+                    gc.collect()
+            except Exception: pass
     def _load(s):
         with s.lock:
             if s.t: return
             p = nllb_path()
             if not p: raise TranslateError("Offline translation pack is not installed (Settings > Translation).")
             import ctranslate2, sentencepiece
-            try: gpu = ctranslate2.get_cuda_device_count() > 0
+            try: gpu = s.cfg.get("device") == "cuda" and ctranslate2.get_cuda_device_count() > 0          # graphics card only when the user chose it
             except Exception: gpu = False
-            s.t = ctranslate2.Translator(p, device="cuda" if gpu else "cpu", compute_type="int8_float16" if gpu else "int8", inter_threads=1, intra_threads=min(8, os.cpu_count() or 4))
+            s.t = ctranslate2.Translator(p, device="cuda" if gpu else "cpu", compute_type="float16" if gpu else "int8", inter_threads=1, intra_threads=max(2, min(4, os.cpu_count() or 2)))
             s.sp = sentencepiece.SentencePieceProcessor(); s.sp.load(os.path.join(p, "sentencepiece.bpe.model"))
     def preload(s):
         """Load the offline translation model in the background at start-up, so the first translation is instant. Also primes it with a tiny sentence."""
-        return                                   # loaded on first use only, to save RAM / GPU memory
-    def _unload(s):
-        with s.lock: s.t = s.sp = None
+        try:
+            if nllb_path(): s._load(); s.run("Hello", "en", "bn")
+        except Exception: log(traceback.format_exc())
     def run(s, text, src, tgt):
-        with s.lock:
-            if s.timer: s.timer.cancel()
-            try: return s._run(text, src, tgt)
-            finally: s.timer = threading.Timer(180, s._unload); s.timer.daemon = True; s.timer.start()      # free the memory after 3 idle minutes
+        s.busy += 1
+        try: return s._run(text, src, tgt)
+        finally: s.busy -= 1; s.last = time.time()
     def _run(s, text, src, tgt):
-        s._load()
+        s._load(); s.last = time.time()
         if src == "auto": src = detect(text)
         a, b = langs.BY[src][4], langs.BY[tgt][4]; out = []
         for ch in _chunks(text, 400):
@@ -81,7 +92,7 @@ class Offline:
         return " ".join(out).strip()
 
 class Translator:
-    def __init__(s, cfg): s.cfg, s.off = cfg, Offline()
+    def __init__(s, cfg): s.cfg, s.off = cfg, Offline(cfg)
     def translate(s, text, src, tgt):
         """src may be 'auto'. Returns (translated_text, mode) with mode 'online' or 'offline'."""
         if not text.strip() or src == tgt: return text, "none"

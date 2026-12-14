@@ -6,13 +6,13 @@ Flow: check() -> Update | None  ->  download(update, progress_cb) -> path  ->  i
 import hashlib, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from . import VERSION
 
-REPO = "armanharris55-dev/Bayannor-Kontho"
-ASSET_NAME = "July36-Windows-Setup-x64.exe"          # must match OutputBaseFilename in setup.iss
+REPO = "armanharris55-dev/july36"
+ASSET_NAME = "Bayannor-Kontho-Windows-Setup-x64.exe"          # must match OutputBaseFilename in setup.iss (every release ALSO carries a copy called July36-Windows-Setup-x64.exe, so old installed versions can still update)
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"
-UPDATE_DIR = os.path.join(tempfile.gettempdir(), "July36-update")
+UPDATE_DIR = os.path.join(tempfile.gettempdir(), "BayannorKontho-update")
 CHECK_EVERY = 6 * 3600
-POLL_EVERY = 600                                     # while the app is open it asks GitHub every 10 minutes (about 6 requests an hour, far below GitHub's limit)
+POLL_EVERY = 1800                                    # while the app is open it asks GitHub every 30 minutes (GitHub allows 60 anonymous requests an hour per network)
 
 
 class UpdateError(Exception):
@@ -42,8 +42,12 @@ def is_newer(remote, local=VERSION):
     except ValueError: return False
 
 
+_VERIFIED = {}                                       # installer path -> sha256 that was checked when it was downloaded
+
+
 def _open(url, accept=None, timeout=20):
-    h = {"User-Agent": f"July36/{VERSION}"}
+    if not str(url).lower().startswith("https://"): raise UpdateError("Refusing a non-HTTPS address.")
+    h = {"User-Agent": f"BayannorKontho/{VERSION}"}
     if accept: h["Accept"] = accept
     return urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=timeout)
 
@@ -59,7 +63,6 @@ def _why(e):
 
 def check(current=VERSION, api_url=None):
     """Return an Update when GitHub has a newer release that carries ASSET_NAME, otherwise None. Raises UpdateError."""
-    if str(current).upper().startswith("DV"): return None          # a demo build never updates itself
     try:
         with _open(api_url or API_URL, "application/vnd.github+json") as r: rel = json.load(r)
     except Exception as e: raise UpdateError(_why(e))
@@ -68,10 +71,11 @@ def check(current=VERSION, api_url=None):
     asset = next((a for a in rel.get("assets", []) if a.get("name") == ASSET_NAME), None)
     if not asset: raise UpdateError(f"Release {tag} has no file named {ASSET_NAME}.")
     url = asset.get("browser_download_url") or ""
-    if not url.startswith(DOWNLOAD_PREFIX) and not os.environ.get("JULY36_UPDATE_TEST"):      # only ever download from our own repo
+    if not url.startswith(DOWNLOAD_PREFIX) and not (os.environ.get("JULY36_UPDATE_TEST") and not getattr(sys, "frozen", False)):      # only ever download from our own repo
         raise UpdateError("The update file is not hosted in the official repository.")
     digest = asset.get("digest") or ""                                                       # GitHub adds "sha256:<hex>" to release assets
     sha = digest.split(":", 1)[1].lower() if digest.lower().startswith("sha256:") else ""
+    if not sha: raise UpdateError("The release has no checksum (SHA-256), so it was not downloaded.")        # an update is only accepted when its checksum can be verified
     return Update(tag.lstrip("vV"), tag, (rel.get("body") or "").strip(), url, int(asset.get("size") or 0), sha, rel.get("html_url") or "")
 
 
@@ -101,14 +105,13 @@ def download(u, progress=None, cancel=lambda: False, dest_dir=None):
         _rm(part); raise UpdateError("Download failed: " + _why(e))
     problem = None
     if u.size and done != u.size: problem = "the download is incomplete"
-    elif not u.sha256 and not os.environ.get("JULY36_UPDATE_TEST"): problem = "it has no checksum to verify"
     elif u.sha256 and h.hexdigest().lower() != u.sha256: problem = "the file's checksum does not match"
     else:
         with open(part, "rb") as f:
             if f.read(2) != b"MZ": problem = "it is not a Windows program"
     if problem:
         _rm(part); raise UpdateError("The update was rejected: " + problem + ". Nothing was installed.")
-    os.replace(part, final)
+    os.replace(part, final); _VERIFIED[final] = h.hexdigest().lower()
     return final
 
 
@@ -121,6 +124,12 @@ def install_and_restart(installer, app_exe=None):
     """Start the installer detached, so it keeps running after Bayannor Kontho exits, then start Bayannor Kontho again.
     The caller must quit the app right after this returns. Windows only."""
     if os.name != "nt": raise UpdateError("Installing updates is only supported on Windows.")
+    want = _VERIFIED.get(installer)                                                           # check the file again just before it runs: nothing may have swapped it since the download
+    if want:
+        h = hashlib.sha256()
+        with open(installer, "rb") as f:
+            for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
+        if h.hexdigest().lower() != want: _rm(installer); raise UpdateError("The downloaded update changed on disk, so it was deleted. Nothing was installed.")
     app_exe = app_exe if app_exe is not None else (sys.executable if getattr(sys, "frozen", False) else None)
     bat = os.path.join(os.path.dirname(installer), "run_update.bat")
     lines = ["@echo off", "chcp 65001 >nul",                                              # UTF-8, so non-English user names in paths work

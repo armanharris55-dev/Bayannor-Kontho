@@ -122,9 +122,9 @@ class SettingsWindow(QWidget):
         lg.setPixmap(pm.scaled(44, 44, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)); lg.setFixedSize(46, 46); th.addWidget(lg)
         nm = QLabel(wordmark_html(21) + f"<br><span style='color:{MUTED_HEX};font-size:12px'>{tr('Settings')}</span>"); nm.setTextFormat(Qt.TextFormat.RichText); nm.setProperty("nolocalize", True); s.nm = nm; th.addWidget(nm, 1); sv.addWidget(top)
         s.stack = QStackedWidget(); s.grp = QButtonGroup(s); s.grp.setExclusive(True)
-        pages = [("General", "sliders-horizontal", s._general()), ("Hotkeys", "keyboard", s._hotkeys()), ("Mic & voice models", "mic", s._models()), ("Gemini AI", "sparkles", s._gemini()),
+        pages = [("General", "sliders-horizontal", s._general()), ("Hotkeys", "keyboard", s._hotkeys()), ("Microphone", "mic", s._mic()), ("Voice models", "audio-lines", s._models()), ("Gemini AI", "sparkles", s._gemini()),
                  ("Translation", "languages", s._translation()), ("Typing", "type", s._typing()), ("Updates", "refresh-cw", s._updates()), ("About", "info", s._about())]
-        groups = {0: "PREFERENCES", 2: "VOICE AND TYPING", 6: "APP"}
+        groups = {0: "PREFERENCES", 2: "VOICE AND TYPING", 7: "APP"}
         for i, (name, ic, pg) in enumerate(pages):
             if i in groups: gl = QLabel(tr(groups[i])); gl.setObjectName("grp"); sv.addWidget(gl)
             b = QPushButton(name); b.setObjectName("nav"); b.setCheckable(True); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setIcon(icons.icon(ic, "#4b6154", 20, ACCENT_D_HEX)); b.setIconSize(QSize(20, 20))
@@ -176,7 +176,7 @@ class SettingsWindow(QWidget):
         s.ah = Switch("Fade the toolbar when I am not using it", "Keeps your screen clear while you work."); s.ah.setChecked(s.cfg.get("autohide", True)); s.ah.toggled.connect(lambda x: s._set("autohide", x)); v2.addWidget(s.ah)
         s.ha = secs((2, 3, 4, 5, 6, 8, 10, 15, 20, 30), int(s.cfg.get("hide_after", 4))); s.ha.activated.connect(lambda: s._set("hide_after", s.ha.currentData())); v2.addWidget(row("Fade after", s.ha))
         s.ca = secs((3, 4, 5, 6, 8, 10, 15, 20, 30, 60), int(s.cfg.get("collapse_after", 6)), True); s.ca.activated.connect(lambda: s._set("collapse_after", s.ca.currentData())); v2.addWidget(row("Then collapse to the logo after", s.ca))
-        n = QLabel("A faded toolbar is see-through and ignores clicks. Double-click it to bring it back. When it is collapsed, click the logo to open it."); n.setWordWrap(True); n.setObjectName("sub"); v2.addWidget(n)
+        n = QLabel("A faded toolbar is see-through and ignores clicks. Double-click it to bring it back. When it is hidden, click the eye on the right edge of the screen to open it."); n.setWordWrap(True); n.setObjectName("sub"); v2.addWidget(n)
         rp = btn("Reset toolbar position", "rotate-ccw"); rp.clicked.connect(lambda: s.app.reset_pos()); v2.addWidget(rp, 0, Qt.AlignmentFlag.AlignLeft)
         return page("General", None, c, c2)
     def _updates(s):
@@ -211,7 +211,7 @@ class SettingsWindow(QWidget):
         s.mres = QLabel(""); s.mres.setWordWrap(True); s.mres.setTextFormat(Qt.TextFormat.RichText); [v2.addWidget(x) for x in (s.mt, s.lvl, s.mres)]
         c3, v3 = card("Permissions and status", icon="shield-check"); s.st = QLabel(); s.st.setWordWrap(True); s.st.setTextFormat(Qt.TextFormat.RichText); v3.addWidget(s.st)
         ob = btn("Open Windows microphone privacy settings", "external-link"); ob.clicked.connect(s.app.open_mic_settings); v3.addWidget(ob, 0, Qt.AlignmentFlag.AlignLeft)
-        return c, c2, c3
+        return page("Microphone", f"Choose how {BRAND} listens.", c, c2, c3)
     def _fill_mics(s):
         refresh_audio(); s.mic.clear(); s.mic.addItem("Automatic (headset if connected, else Windows default)", "")
         for _, n in input_devices(): s.mic.addItem(n, n)
@@ -225,9 +225,9 @@ class SettingsWindow(QWidget):
             w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.addWidget(lab, 1); h.addWidget(b); v.addWidget(row(label, w))
         c2, v2 = card("Options", icon="cpu"); s.ms = QComboBox(); s.ms.addItem("Small (faster)", "small"); s.ms.addItem("Medium (more accurate)", "medium"); s.ms.setCurrentIndex(s.ms.findData(s.cfg.get("model_en", "small")))
         s.ms.activated.connect(lambda: (s._set("model_en", s.ms.currentData()), s.app.on_model_choice())); v2.addWidget(row("English model to use", s.ms))
-        s.dv = QComboBox(); [s.dv.addItem(t, k) for t, k in (("Automatic (GPU if available)", "auto"), ("CPU only", "cpu"), ("GPU (CUDA)", "cuda"))]; s.dv.setCurrentIndex(s.dv.findData(s.cfg.get("device", "auto")))
+        s.dv = QComboBox(); [s.dv.addItem(t, k) for t, k in (("CPU only (lightest on memory and power)", "cpu"), ("GPU (CUDA): faster, but uses the graphics card", "cuda"))]; s.dv.setCurrentIndex(s.dv.findData("cuda" if s.cfg.get("device") == "cuda" else "cpu"))
         s.dv.activated.connect(lambda: s._set("device", s.dv.currentData())); v2.addWidget(row("Run on (after restart)", s.dv))
-        return page("Microphone & voice models", "Speech recognition runs on this computer.", *s._mic(), c, c2)
+        return page("Voice models", "Speech recognition runs on this computer.", c, c2)
     def _gemini(s):
         from .. import gemini
         cm, vm = card("Mode", "Cloud = Gemini API (best spelling, ? and । chosen by the meaning of what you say). Offline = everything stays on this computer and no internet is used, so it is very fast. You can also click the Mode button on the toolbar.", "cpu")
@@ -264,11 +264,7 @@ class SettingsWindow(QWidget):
         play = btn("▶   Play the video", None, "primary", "#ffffff"); play.setMinimumHeight(54); holder.addWidget(play)
         def go():
             if not vid: QDesktopServices.openUrl(QUrl(url)); return
-            try: from PyQt6.QtWebEngineWidgets import QWebEngineView
-            except Exception: QDesktopServices.openUrl(QUrl(url)); return             # no embedded browser in this build: open the video in the normal browser
-            play.hide(); w = QWebEngineView(); w.setMinimumHeight(330); w.setMaximumHeight(380)
-            w.setHtml(f'<html><body style="margin:0;background:#000"><iframe width="100%" height="100%" style="border:0;position:absolute;inset:0" src="https://www.youtube.com/embed/{vid}?rel=0&modestbranding=1&autoplay=1" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></body></html>', QUrl("https://www.youtube.com/"))
-            holder.addWidget(w); s._vid = w
+            QDesktopServices.openUrl(QUrl(url))        # lean build: no embedded Chromium (it cost ~100 MB and a GPU process); the video opens in the normal browser
         play.clicked.connect(go); return c
     def sync_mode(s):
         if hasattr(s, "md"): s.md.setCurrentIndex(s.md.findData(s.cfg.get("mode", "offline")))
@@ -393,7 +389,7 @@ class SettingsWindow(QWidget):
         except Exception as e: s.mres.setText(st("bad", "Could not change autostart: " + str(e))); return
         s._set("autostart", on)
     def _pk(s):
-        kind, txt, pct, can = s.app.pack_status(); s.pk.setText(st(kind, txt)); s.pb.setVisible(can); s.pb.setEnabled(can); b.setVisible(kind != "ok" and not s.app.engine.have(k))
+        kind, txt, pct, can = s.app.pack_status(); s.pk.setText(st(kind, txt)); s.pb.setVisible(can); s.pb.setEnabled(can)
         s.bar.setVisible(pct is not None)
         if pct is not None: s.bar.setValue(pct)
     def _pack(s): s.app.download_pack(); s._pk()

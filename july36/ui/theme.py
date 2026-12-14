@@ -17,12 +17,25 @@ def font(families, px, bold=False, italic=False, spacing=0.0):
     if spacing: f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, spacing)
     return f
 
-def shadow(p, box, radius, size=10, strength=34, dy=3):
-    """Soft drop shadow under a rounded box (painted as stacked translucent rounded rectangles)."""
+_SH = {}
+def _shadow_paint(p, box, radius, size, strength, dy):
     p.setPen(Qt.PenStyle.NoPen)
     for i in range(size, 0, -1):
         a = int(strength * (1 - i / (size + 1)) ** 2.2 / 3.2); c = QColor(8, 30, 15, a); p.setBrush(c)
         p.drawRoundedRect(QRectF(box).adjusted(-i, -i + dy, i, i + dy), radius + i, radius + i)
+
+def shadow(p, box, radius, size=10, strength=34, dy=3):
+    """Soft drop shadow under a box. Painted ONCE into a small pixmap and then only copied: repainting the toolbar every frame
+    used to redraw ten translucent rectangles each time (CPU/GPU heavy on weak PCs)."""
+    box = QRectF(box); dpr = p.device().devicePixelRatioF(); key = (int(box.width()), int(box.height()), int(radius * 10), size, strength, dy, dpr)
+    pm = _SH.get(key)
+    if pm is None:
+        pad = size + dy + 2; w, h = int(box.width()) + 2 * pad, int(box.height()) + 2 * pad
+        pm = QPixmap(int(w * dpr), int(h * dpr)); pm.setDevicePixelRatio(dpr); pm.fill(Qt.GlobalColor.transparent)
+        q = QPainter(pm); q.setRenderHint(QPainter.RenderHint.Antialiasing); _shadow_paint(q, QRectF(pad, pad, int(box.width()), int(box.height())), radius, size, strength, dy); q.end()
+        if len(_SH) > 24: _SH.clear()
+        _SH[key] = pm
+    pad = size + dy + 2; p.drawPixmap(int(box.x()) - pad, int(box.y()) - pad, pm)
 
 def surface(p, box, radius, fill=WHITE, border=LINE, sh=True, size=10):
     if sh: shadow(p, box, radius, size)
@@ -46,7 +59,7 @@ def app_icon():
         pm = lg.scaled(256, 256, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation); return QIcon(pm), pm
     pm = QPixmap(256, 256); pm.fill(Qt.GlobalColor.transparent); p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setBrush(ACCENT_D); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(8, 8, 240, 240, 52, 52)
-    p.setPen(WHITE); p.setFont(font(SANS, 120, True)); p.drawText(QRectF(0, 0, 256, 256), Qt.AlignmentFlag.AlignCenter, "36"); p.end()
+    p.setPen(WHITE); p.setFont(font(SANS, 120, True)); p.drawText(QRectF(0, 0, 256, 256), Qt.AlignmentFlag.AlignCenter, "52"); p.end()
     return QIcon(pm), pm
 
 # ---------- brand fonts: Bungee (English wordmark) and Baloo Da 2 (Bangla wordmark), bundled in assets/fonts ----------
@@ -69,13 +82,13 @@ def brand_fam(bangla=False):
     return ([k] if k else []) + (["Nirmala UI", "Noto Sans Bengali"] if bangla else ["Impact", "Arial Black"]) + SANS
 
 def brand_name():
-    """The product name in the current app language: 'বায়ান্নর কণ্ঠ' or 'বায়ান্নর কণ্ঠ' (bangla flag tells which font to use)."""
+    """The product name in the current app language: 'Bayannor Kontho' or 'বায়ান্নর কন্ঠ' (bangla flag tells which font to use)."""
     from .. import i18n, BRAND
-    return ("বায়ান্নর কণ্ঠ", True) if getattr(i18n, "lang", "en") == "bn" else (BRAND, False)
+    return ("বায়ান্নর কন্ঠ", True) if getattr(i18n, "lang", "en") == "bn" else (BRAND, False)
 
 def wordmark_html(px, dark="#0b7a35", red="#d6202f"):
-    """Rich text wordmark: 'July' in dark green + '36' in red, in the brand font."""
+    """Rich text wordmark: first word dark green + second word red, in the brand font."""
     f = load_fonts(); name, bn = brand_name()
-    if bn: fam = f.get("bn") or "Nirmala UI"; a, b = "বায়ান্নর", "কণ্ঠ"
+    if bn: fam = f.get("bn") or "Nirmala UI"; a, b = "বায়ান্নর", "কন্ঠ"
     else: fam = f.get("en") or "Impact"; a, b = "Bayannor", "Kontho"
     return f"<span style=\"font-family:'{fam}';font-size:{px}px;color:{dark}\">{a} <span style=\"color:{red}\">{b}</span></span>"

@@ -100,19 +100,10 @@ class UpdateMini(QWidget):
     """Small progress card in the screen corner: shown while the update downloads after the start-up screen is put away."""
     def __init__(s):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
-        s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setStyleSheet(CSS); s.M = 14; s.d = None; s.resize(340 + 2 * s.M, 112 + 2 * s.M)
+        s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setStyleSheet(CSS); s.M = 14; s.resize(340 + 2 * s.M, 92 + 2 * s.M)
         v = QVBoxLayout(s); v.setContentsMargins(s.M + 16, s.M + 12, s.M + 16, s.M + 12); v.setSpacing(8)
-        s.t = QLabel(tr("Updating…")); s.t.setObjectName("h2"); hd = QHBoxLayout(); hd.addWidget(s.t, 1)
-        for ch, fn in (("—", lambda: s._size(True)), ("□", lambda: s._size(False)), ("×", s.hide)):
-            b = QPushButton(ch); b.setFixedSize(28, 24); b.setStyleSheet("QPushButton{border:none;background:transparent;padding:0;font-size:15px}QPushButton:hover{background:#eef4ef}"); b.clicked.connect(fn); hd.addWidget(b)
-        v.addLayout(hd); s.bar = QProgressBar(); s.bar.setRange(0, 100); v.addWidget(s.bar); s.sub = QLabel(""); s.sub.setObjectName("sub"); v.addWidget(s.sub)
+        s.t = QLabel(tr("Updating…")); s.t.setObjectName("h2"); v.addWidget(s.t); s.bar = QProgressBar(); s.bar.setRange(0, 100); v.addWidget(s.bar); s.sub = QLabel(""); s.sub.setObjectName("sub"); v.addWidget(s.sub)
         ag = QGuiApplication.primaryScreen().availableGeometry(); s.move(ag.right() - s.width() + s.M - 14, ag.bottom() - s.height() + s.M - 14); s.show()
-    def _size(s, small):
-        s.bar.setVisible(not small); s.sub.setVisible(not small); h = (52 if small else 112) + 2 * s.M; y = s.y() + s.height() - h; s.resize(s.width(), h); s.move(s.x(), y)
-    def mousePressEvent(s, e): s.d = e.globalPosition().toPoint() - s.pos()
-    def mouseMoveEvent(s, e):
-        if s.d is not None: s.move(e.globalPosition().toPoint() - s.d)
-    def mouseReleaseEvent(s, e): s.d = None
     def set(s, pct, text=""): s.bar.setValue(int(pct)); s.sub.setText(text)
     def paintEvent(s, e):
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); box = QRectF(s.M, s.M, s.width() - 2 * s.M, s.height() - 2 * s.M)

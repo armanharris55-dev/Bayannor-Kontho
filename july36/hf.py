@@ -3,7 +3,8 @@ import json, os, shutil, time, urllib.error, urllib.parse, urllib.request
 HF = "https://huggingface.co"
 
 def _open(url, headers=None, timeout=30):
-    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "July36/1.0", **(headers or {})}), timeout=timeout)
+    if not url.startswith("https://"): raise ValueError("HTTPS only")
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "BayannorKontho/1.0", **(headers or {})}), timeout=timeout)
 
 def hf_list(repo, only=None):
     with _open(f"{HF}/api/models/{repo}/tree/main?recursive=true") as r: items = json.load(r)
@@ -48,11 +49,7 @@ def hf_download(repo, dest, cb=None, only=None, must="model.bin"):
         if err: raise err
         os.replace(part, out)
     if os.path.isdir(dest): shutil.rmtree(dest, ignore_errors=True)
-    for attempt in range(20):                 # Windows antivirus can lock fresh files for a moment
-        try: os.replace(tmp, dest); return
-        except PermissionError:
-            if attempt == 19: raise
-            time.sleep(1)
+    os.replace(tmp, dest)
 
 def why(e):
     if isinstance(e, urllib.error.HTTPError): return f"Server error (HTTP {e.code})"

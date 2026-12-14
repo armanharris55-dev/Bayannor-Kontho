@@ -2,13 +2,23 @@
  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
  "releases": [
   {
+   "version": "2.9.2",
+   "date": "2026-12-15",
+   "changes": [
+    "New name: Bayannor Kontho (বায়ান্নর কন্ঠ), with the new logo",
+    "Toolbar is square. A small tab on the right edge of the screen is always there: arrow to open, X to hide",
+    "Much lighter: smaller download, the graphics card is not used unless you choose it, and the voice and translation models are released from memory when idle",
+    "Privacy and security: dictated text is no longer written to the log, the Gemini key is stored encrypted, updates are verified again before they run"
+   ]
+  },
+  {
    "version": "2.9",
    "date": "2026-12-14",
    "changes": [
     "Select text with a mouse or touch pad and let go: the Translate button now appears reliably (the right-click button is gone)",
     "Toolbar: the collapsed logo stays on the left edge; the open bar always appears at the top centre; it tucks away while Settings is open",
     "Typing settings tidied: the long key list is hidden until you ask for it",
-    "How to use July 36: a picture for every toolbar part and for translating selected text"
+    "How to use Bayannor Kontho: a picture for every toolbar part and for translating selected text"
    ]
   },
   {
@@ -19,7 +29,7 @@
     "Translation card: drag it anywhere, resize it (size is remembered), and read earlier translations with History",
     "Toolbar is shorter, with separate width and height sliders; text fits the size",
     "Offline translation pack (about 2.5 GB) and voice models download by themselves in the background, only once",
-    "New How to use July 36 guide with pictures, part by part (tray menu, toolbar menu)"
+    "New How to use Bayannor Kontho guide with pictures, part by part (tray menu, toolbar menu)"
    ]
   },
   {
@@ -60,7 +70,7 @@
    "version": "1.0",
    "date": "2026-12-01",
    "changes": [
-    "First release of July 36: voice typing, Bijoy Unicode keyboard, translation"
+    "First release of Bayannor Kontho: voice typing, Bijoy Unicode keyboard, translation"
    ]
   }
  ]

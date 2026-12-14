@@ -1,5 +1,5 @@
 """Speech-to-text with faster-whisper (offline once the model is on disk)."""
-import os, re, threading, traceback
+import gc, os, re, threading, time, traceback
 import numpy as np
 from ..settings import MODEL_DIRS, DATA, log
 from ..hf import hf_download, why
@@ -54,6 +54,18 @@ def trim_silence(a, sr=16000):
 class Engine:
     def __init__(s, cfg):
         s.cfg, s.models, s.locks, s.gpu, s.sup = cfg, {}, {}, False, {}
+        s.last, s.busy = time.time(), 0
+        threading.Thread(target=s._janitor, daemon=True).start()
+    def _janitor(s):
+        """Low-memory mode: when nobody has used voice typing for a while, the speech model is released (RAM goes back to Windows).
+        The next time you speak it loads again in a few seconds. cfg "model_idle_min" (default 10; 0 = keep it loaded)."""
+        while True:
+            time.sleep(30)
+            try:
+                mins = float(s.cfg.get("model_idle_min", 10) or 0)
+                if mins > 0 and s.models and not s.busy and time.time() - s.last > mins * 60:
+                    s.models.clear(); s.sup.clear(); gc.collect()
+            except Exception: pass
     def have(s, key): return mpath(key) is not None
 
     def ensure(s, key, cb=None):
@@ -77,16 +89,16 @@ class Engine:
             if cb: cb(100, "Loading speech engine…")
             from faster_whisper import WhisperModel
             try:
-                import ctranslate2; s.gpu = s.cfg.get("device") != "cpu" and ctranslate2.get_cuda_device_count() > 0
+                import ctranslate2; s.gpu = s.cfg.get("device") == "cuda" and ctranslate2.get_cuda_device_count() > 0     # the graphics card is used only when YOU choose it in Settings
             except Exception: s.gpu = False
-            p, th = mpath(key), min(8, os.cpu_count() or 4)
-            try: m = WhisperModel(p, device="cuda" if s.gpu else "cpu", compute_type="int8_float16" if s.gpu else "int8", cpu_threads=th)
+            p, th = mpath(key), max(2, min(4, os.cpu_count() or 2))
+            try: m = WhisperModel(p, device="cuda" if s.gpu else "cpu", compute_type="float16" if s.gpu else "int8", cpu_threads=th)
             except Exception:
                 if not s.gpu: raise
                 s.gpu = False; m = WhisperModel(p, device="cpu", compute_type="int8", cpu_threads=th)
             try: list(m.transcribe(np.zeros(16000, dtype="float32"), language="bn" if key == "bn" else "en", beam_size=1, without_timestamps=True, vad_filter=False)[0])    # warm-up: the first real sentence is not slower than the rest
             except Exception: pass
-            s.models.clear(); s.models[key] = m; return m          # keep only one voice model in memory
+            s.models[key] = m; return m
 
     def _devanagari_ids(s, m):
         """Stop the Bangla model from drifting into Hindi script."""
@@ -109,7 +121,11 @@ class Engine:
         peak = float(np.max(np.abs(audio))) if len(audio) else 0.0
         if peak < 0.005: return None
         audio = trim_silence((audio / peak * 0.9).astype("float32")); dur = len(audio) / 16000
-        m = s.load(model_key(lang, s.cfg))
+        s.busy += 1
+        try: return s._run(audio, lang, dur)
+        finally: s.busy -= 1; s.last = time.time()
+    def _run(s, audio, lang, dur):
+        m = s.load(model_key(lang, s.cfg)); s.last = time.time()
         sup = [-1] + (s._devanagari_ids(m) if lang == "bn" else [])
         segs, _ = m.transcribe(audio, language=lang, task="transcribe", beam_size=2 if s.gpu else 1, suppress_tokens=sup,
                                temperature=[0.0, 0.2, 0.4], compression_ratio_threshold=2.0, log_prob_threshold=-1.0,

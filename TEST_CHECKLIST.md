@@ -1,7 +1,7 @@
-# July36 test checklist (tick each on a real Windows PC)
+# Bayannor Kontho test checklist (tick each on a real Windows PC)
 Before anything: Settings > Microphone > **Test** must show a level above 0.03 (otherwise fix the Windows microphone first).
 
-- [ ] Start: a small splash in the MIDDLE of the screen (not full screen) for a few seconds, then the toolbar appears and stays on top; only ONE July36 in Task Manager.
+- [ ] Start: a small splash in the MIDDLE of the screen (not full screen) for a few seconds, then the toolbar appears and stays on top; only ONE Bayannor Kontho in Task Manager.
 - [ ] First run: the toolbar is usable immediately; the mic cell shows `↓ NN%` while the voice model downloads; Unicode typing and selection-translate work during the download; voice works after it finishes.
 - [ ] History (clock icon) lists dictations/translations; Copy result works.
 - [ ] Drag the toolbar by pressing on ANY part of it (also the mic or language cell); a short click still works as a button.
@@ -18,7 +18,7 @@ Before anything: Settings > Microphone > **Test** must show a level above 0.03 (
 - [ ] **Translate voice**: Translate button, From Bangla -> To English, tick *Translate my voice*, say a Bangla sentence -> English text typed.
 - [ ] **Translate typed text**: type Bangla in Notepad, select it, Ctrl+Shift+T -> replaced by English; try English -> Bangla too.
 - [ ] Unplug the internet: translation still works after installing the offline pack (Settings > Translation).
-- [ ] Focus an app "Run as administrator": July36 shows the "run as administrator" message instead of failing silently.
+- [ ] Focus an app "Run as administrator": Bayannor Kontho shows the "run as administrator" message instead of failing silently.
 - [ ] Settings: change push-to-talk key (click, press e.g. F8) and use it; Start with Windows on/off; toolbar size; reset position.
 - [ ] Collapse (chevron) -> small tab; click again expands; position is remembered after restart.
 - [ ] Tray icon: Show, Settings, Quit all work.
@@ -30,9 +30,9 @@ Before anything: Settings > Microphone > **Test** must show a level above 0.03 (
 - [ ] Kar typing (Unicode mode, Bijoy order): `d` then `j` -> কি; `c`,`j`,`h` -> কো; `d`,`j`,`g`,`k` -> ক্তি; Backspace right after `d` cancels it. Switch to "Unicode order" in Settings and check ক then `d` -> কি.
 - [ ] Plug in a headset: Settings ▸ Microphone ▸ Test (or just dictate) uses the headset; unplug it: back to the Windows default microphone.
 
-## July 36 branding and effects
-- [ ] The name is জুলাই 36 / July 36 everywhere: splash, window titles, tray tooltip, Settings, About, installer, desktop shortcut, Start menu. No "Kotha" left.
+## Bayannor Kontho branding and effects
+- [ ] The name is জুলাই 36 / Bayannor Kontho everywhere: splash, window titles, tray tooltip, Settings, About, installer, desktop shortcut, Start menu. No "Kotha" left.
 - [ ] First launch: animated splash (floating letters, pulsing logo, shimmering bar, welcome word changing every second, ~4 s). Later launches: shorter splash. The toolbar fades in afterwards.
 - [ ] Touch effects: a soft ripple where you click a toolbar cell, smooth hover colour, pressed colour, popups fade in and rise slightly, the REC dot pulses while recording.
 - [ ] About: website, Instagram, Facebook, the red "Order a custom website" button and the developer portfolio button open the right pages. The small "Possify 360" link at the bottom-left of Settings opens the website.
-- [ ] Auto-update still offers a newer GitHub release named July36-Windows-Setup-x64.exe (uninstall the old Kotha first; this is a new app id).
+- [ ] Auto-update still offers a newer GitHub release named Bayannor-Kontho-Windows-Setup-x64.exe (uninstall the old Kotha first; this is a new app id).

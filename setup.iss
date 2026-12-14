@@ -1,5 +1,5 @@
 ﻿#define MyAppName "Bayannor Kontho"
-#define MyAppVersion "DV0.1"
+#define MyAppVersion "2.9.2"
 #define MyPublisher "Possify 360"
 #define MyWeb "https://possify360.com"
 #define MyFB "https://facebook.com/YOUR_PAGE"
@@ -12,16 +12,16 @@ AppVersion={#MyAppVersion}
 AppPublisher={#MyPublisher}
 AppPublisherURL={#MyWeb}
 AppSupportURL={#MyWeb}
-DefaultDirName={autopf}\July36
-DefaultGroupName=July36
+DefaultDirName={autopf}\BayannorKontho
+DefaultGroupName=Bayannor Kontho
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 SetupIconFile=july36.ico
-UninstallDisplayIcon={app}\July36.exe
+UninstallDisplayIcon={app}\BayannorKontho.exe
 OutputDir=installer
-OutputBaseFilename=July36-Windows-Setup-x64
+OutputBaseFilename=Bayannor-Kontho-Windows-Setup-x64
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -36,20 +36,23 @@ WelcomeLabel2=This will install [name/ver] on your computer.%n%nPowered by Possi
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: checkedonce
 
+[Files]
+Source: "dist\BayannorKontho\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+; compatibility copy: versions installed BEFORE the rename restart "July36.exe" after an update, and old shortcuts / start-up entries point to it
+Source: "dist\BayannorKontho\BayannorKontho.exe"; DestDir: "{app}"; DestName: "July36.exe"; Flags: ignoreversion
+
 [InstallDelete]
 Type: files; Name: "{autodesktop}\July 36.lnk"
-Type: filesandordirs; Name: "{autoprograms}\July36"
-
-[Files]
-Source: "dist\July36\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Type: files; Name: "{group}\July 36.lnk"
+Type: files; Name: "{group}\Uninstall July 36.lnk"
 
 [Icons]
-Name: "{autodesktop}\Bayannor Kontho"; Filename: "{app}\July36.exe"; Tasks: desktopicon
-Name: "{group}\Bayannor Kontho"; Filename: "{app}\July36.exe"
+Name: "{autodesktop}\Bayannor Kontho"; Filename: "{app}\BayannorKontho.exe"; Tasks: desktopicon
+Name: "{group}\Bayannor Kontho"; Filename: "{app}\BayannorKontho.exe"
 Name: "{group}\Uninstall Bayannor Kontho"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "{app}\July36.exe"; Description: "Launch Bayannor Kontho"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\BayannorKontho.exe"; Description: "Launch Bayannor Kontho"; Flags: nowait postinstall skipifsilent
 
 [Code]
 var P: TWizardPage;

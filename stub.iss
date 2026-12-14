@@ -1,4 +1,4 @@
-﻿; July36 WEB installer (tiny): downloads the full installer, checks its SHA-256, then runs it.
+; Bayannor Kontho WEB installer (tiny): downloads the full installer, checks its SHA-256, then runs it.
 ; Built by make_stub.ps1 (passes /DFullUrl and /DFullSha). Needs Inno Setup 6.1 or newer.
 #if VER < EncodeVer(6,1,0)
   #error Inno Setup 6.1 or newer is required (download support).
@@ -20,7 +20,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 SetupIconFile=july36.ico
 OutputDir=installer
-OutputBaseFilename=July36-Web-Setup
+OutputBaseFilename=Bayannor-Kontho-Web-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -29,7 +29,7 @@ WizardStyle=modern
 WelcomeLabel2=This small installer downloads Bayannor Kontho (about 40 MB) and then installs it.%n%nAn internet connection is needed for this step.%n%nPowered by Possify 360.
 
 [Run]
-Filename: "{tmp}\July36-Full-Setup.exe"; StatusMsg: "Starting the Bayannor Kontho installer..."; Flags: waituntilterminated
+Filename: "{tmp}\Bayannor-Kontho-Full-Setup.exe"; StatusMsg: "Starting the Bayannor Kontho installer..."; Flags: waituntilterminated
 
 [Code]
 var DownloadPage: TDownloadWizardPage;
@@ -48,7 +48,7 @@ function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   if CurPageID = wpReady then begin
     DownloadPage.Clear;
-    DownloadPage.Add('{#FullUrl}', 'July36-Full-Setup.exe', '{#FullSha}');
+    DownloadPage.Add('{#FullUrl}', 'Bayannor-Kontho-Full-Setup.exe', '{#FullSha}');
     DownloadPage.Show;
     try
       try

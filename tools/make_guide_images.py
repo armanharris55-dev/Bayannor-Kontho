@@ -58,7 +58,7 @@ def make(lang, out):
     # tray menu
     from july36.ui import icons, style
     I = lambda n: icons.icon(n, "#14251a", 18); T = i18n.t; m = QMenu(); m.setStyleSheet(style.controls(13))
-    m.addAction(I("panel-left-close"), T("Show toolbar")); m.addAction(I("book-open"), T("How to use July 36")); m.addAction(I("languages"), T("Translator pad")); m.addAction(I("history"), T("History")); m.addAction(I("settings"), T("Settings"))
+    m.addAction(I("panel-left-close"), T("Show toolbar")); m.addAction(I("book-open"), T("How to use Bayannor Kontho")); m.addAction(I("languages"), T("Translator pad")); m.addAction(I("history"), T("History")); m.addAction(I("settings"), T("Settings"))
     m.addAction(I("refresh-cw"), T("Check for updates")); m.addSeparator(); m.addAction(I("power"), T("Quit")); m.ensurePolished(); m.resize(m.sizeHint()); save("tray_menu", on_desk(m.grab(), pad=14))
     # translate card + chip
     from july36.ui.translate_ui import TranslateCard, TranslateChip
