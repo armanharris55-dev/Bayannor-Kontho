@@ -9,7 +9,6 @@ _DG = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
 def digits(s): return str(s).translate(_DG) if lang == "bn" else str(s)
 
 BN = {
- "Coming soon": "শীঘ্রই আসছে", "Voice commands are on the way.": "ভয়েস কমান্ড আসছে।", "Voice commands are coming soon": "ভয়েস কমান্ড শীঘ্রই আসছে",
  # toolbar / popups / menu
  "Language": "ভাষা", "Translate": "অনুবাদ", "Voice": "ভয়েস", "Listening": "শুনছি", "Bangla": "বাংলা", "English": "ইংরেজি", "Off": "বন্ধ",
  "Fade now (double-click to bring back)": "এখনই হালকা করুন (ফেরাতে ডাবল-ক্লিক)", "Open the toolbar": "টুলবার খুলুন", "Collapse to the logo": "লোগোতে গুটিয়ে নিন", "Collapse to the arrow": "ছোট তীরে গুটিয়ে নিন", "Hide the toolbar (bring it back from the tray icon)": "টুলবার লুকান (ট্রে আইকন থেকে ফেরত আসবে)",
@@ -157,6 +156,17 @@ def localize(root):
         except Exception: pass
 
 BN.update({
+ "Not set": "সেট করা নেই", "not saved yet": "এখনো সেভ হয়নি", "Save hotkeys": "হটকি সেভ করুন", "Clear": "মুছুন", "Saved. Your hotkeys work now.": "সেভ হয়েছে। আপনার হটকি এখন কাজ করবে।", "Two actions use the same keys. Change one of them.": "দুটি কাজে একই কী দেওয়া হয়েছে। একটি বদলান।",
+ "No keys are set at first. Click a button, press the keys you want (for example Alt, F8 or Ctrl+Shift+L), then click Save. Esc cancels.": "শুরুতে কোনো কী সেট করা নেই। একটি বাটনে ক্লিক করে পছন্দের কী চাপুন (যেমন Alt, F8 বা Ctrl+Shift+L), তারপর সেভ চাপুন। Esc দিলে বাতিল।",
+ "Nothing is set for you. You choose your own keys.": "আপনার জন্য কিছু আগে থেকে সেট করা নেই। নিজের কী নিজে বেছে নিন।", "Set your push-to-talk key first: Settings, Hotkeys, then Save": "আগে পুশ-টু-টক কী সেট করুন: সেটিংস, হটকি, তারপর সেভ",
+ "Everything important in one place.": "সব দরকারি জিনিস এক জায়গায়।", "Voice mode and Gemini key": "ভয়েস মোড ও Gemini কী", "Downloads": "ডাউনলোড",
+ "Pick Cloud or Offline and paste your free Gemini key. All the details are on the page Voice mode and Translate.": "ক্লাউড বা অফলাইন বেছে নিন এবং বিনামূল্যের Gemini কী পেস্ট করুন। সব বিস্তারিত ভয়েস মোড ও অনুবাদ পেজে আছে।",
+ "The voice models and the offline translation pack download in the background. Details are on the pages Voice models and Voice mode and Translate.": "ভয়েস মডেল ও অফলাইন অনুবাদ প্যাক পেছনে ডাউনলোড হয়। বিস্তারিত ভয়েস মডেল এবং ভয়েস মোড ও অনুবাদ পেজে আছে।",
+ "Bangla voice model (about 1.5 GB)": "বাংলা ভয়েস মডেল (প্রায় ১.৫ জিবি)", "English voice model (about 0.5 GB)": "ইংরেজি ভয়েস মডেল (প্রায় ০.৫ জিবি)", "English (about 0.5 GB)": "ইংরেজি (প্রায় ০.৫ জিবি)",
+ "Download the offline translation pack (about 2.5 GB)": "অফলাইন অনুবাদ প্যাক ডাউনলোড (প্রায় ২.৫ জিবি)",
+ "Select text anywhere: a Translate button appears beside the side tab of the screen. Click it.": "যেকোনো জায়গায় টেক্সট সিলেক্ট করুন: স্ক্রিনের পাশের ট্যাবের কাছে একটি অনুবাদ বাটন আসবে। সেটিতে ক্লিক করুন।",
+ "Bijoy 52 style: type ি ে ৈ before the consonant. Switch between English, Unicode and Banglish from the toolbar's Language button.": "বিজয় ৫২ স্টাইল: ি ে ৈ ব্যঞ্জনের আগে টাইপ করুন। ইংরেজি, ইউনিকোড ও বাংলিশ টুলবারের ভাষা বাটন থেকে বদলান।",
+ "How Bangla typing works.": "বাংলা টাইপিং যেভাবে কাজ করে।", "To translate typed text: select it, then click the Translate button that appears beside the side tab.": "লেখা অনুবাদ করতে: সিলেক্ট করুন, তারপর পাশের ট্যাবের কাছে আসা অনুবাদ বাটনে ক্লিক করুন।",
  "Hotkeys and Typing": "হটকি ও টাইপিং", "Voice mode and Translate": "ভয়েস মোড ও অনুবাদ", "Voice commands": "ভয়েস কমান্ড", "Voice commands: every press is a command / back to typing": "ভয়েস কমান্ড: প্রতিবার কমান্ড / আবার টাইপিং",
  "Control the computer with your voice.": "নিজের কণ্ঠে কম্পিউটার চালান।",
  "Say what you want done: open or close an app, minimise or snap a window, screen off, lock, volume. Works in Bangla and English, offline, and uses no extra memory.": "যা করাতে চান বলুন: অ্যাপ খোলা বা বন্ধ, উইন্ডো মিনিমাইজ বা পাশে সাজানো, স্ক্রিন বন্ধ, লক, ভলিউম। বাংলা ও ইংরেজি দুটোতেই চলে, অফলাইনে, বাড়তি মেমরি লাগে না।",

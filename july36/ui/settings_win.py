@@ -68,18 +68,6 @@ def btn(text, icon=None, name=None, color=INK_HEX):
     if name: b.setObjectName(name)
     return b
 
-def coming_soon(inner):
-    """The real page stays visible but blurred and locked, with a 'Coming soon' badge on top."""
-    from PyQt6.QtWidgets import QGraphicsBlurEffect, QStackedLayout
-    host = QWidget(); st = QStackedLayout(host); st.setStackingMode(QStackedLayout.StackingMode.StackAll)
-    be = QGraphicsBlurEffect(); be.setBlurRadius(9); inner.setGraphicsEffect(be); inner.setEnabled(False)
-    ov = QWidget(); ol = QVBoxLayout(ov); ol.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    b = QFrame(); b.setObjectName("soon"); b.setStyleSheet("QFrame#soon{background:rgba(255,255,255,225);border-radius:18px}QLabel{background:transparent}")
-    bl = QVBoxLayout(b); bl.setContentsMargins(40, 26, 40, 26); bl.setSpacing(6)
-    t = QLabel(tr("Coming soon")); t.setObjectName("h1"); t.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    u = QLabel(tr("Voice commands are on the way.")); u.setObjectName("sub"); u.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    bl.addWidget(t); bl.addWidget(u); ol.addWidget(b); st.addWidget(inner); st.addWidget(ov); st.setCurrentWidget(ov); return host
-
 def page(title, sub, *cards):
     sc = QScrollArea(); sc.setWidgetResizable(True); sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     w = QWidget(); w.setObjectName("page"); w.setStyleSheet("QWidget#page{background:transparent}"); v = QVBoxLayout(w); v.setContentsMargins(34, 28, 34, 28); v.setSpacing(16)
@@ -144,8 +132,8 @@ class SettingsWindow(QWidget):
         s.stack = QStackedWidget(); s.grp = QButtonGroup(s); s.grp.setExclusive(True)
         gen_, hk_, mic_, mod_, gem_ = s._general(), s._hotkeys(), s._mic(), s._models(), s._gemini(); trn_, typ_ = s._translation(), s._typing()
         pages = [("General", "sliders-horizontal", gen_), ("Hotkeys and Typing", "keyboard", merge(hk_, typ_, "Hotkeys and Typing")), ("Microphone", "mic", mic_), ("Voice models", "audio-lines", mod_),
-                 ("Voice mode and Translate", "sparkles", merge(gem_, trn_, "Voice mode and Translate")), ("Voice commands", "wand-sparkles", s._commands()), ("Updates", "refresh-cw", s._updates()), ("About", "info", s._about())]
-        groups = {0: "PREFERENCES", 2: "VOICE AND TYPING", 6: "APP"}
+                 ("Voice mode and Translate", "sparkles", merge(gem_, trn_, "Voice mode and Translate")), ("Updates", "refresh-cw", s._updates()), ("About", "info", s._about())]
+        groups = {0: "PREFERENCES", 2: "VOICE AND TYPING", 5: "APP"}
         for i, (name, ic, pg) in enumerate(pages):
             if i in groups: gl = QLabel(tr(groups[i])); gl.setObjectName("grp"); sv.addWidget(gl)
             b = QPushButton(name); b.setObjectName("nav"); b.setCheckable(True); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setIcon(icons.icon(ic, "#4b6154", 20, ACCENT_D_HEX)); b.setIconSize(QSize(20, 20))
@@ -178,6 +166,22 @@ class SettingsWindow(QWidget):
 
     # ----- pages -----
     def _general(s):
+        from .. import gemini
+        ck, vk = card("Voice mode and Gemini key", "Pick Cloud or Offline and paste your free Gemini key. All the details are on the page Voice mode and Translate.", "sparkles")
+        s.mdb = []; vk.addWidget(row("Voice typing and translation", s._mode_buttons()))
+        s.gk2 = QLineEdit(s.cfg.get("gemini_key", "")); s.gk2.setEchoMode(QLineEdit.EchoMode.Password); s.gk2.setPlaceholderText("Paste your key here (it starts with AIza)"); s.gk2.setClearButtonEnabled(True); s.gk2.editingFinished.connect(lambda: s._gk_sync(s.gk2))
+        eye2 = btn("", "eye-off"); eye2.setCheckable(True); eye2.setToolTip("Show or hide the key"); eye2.setFixedWidth(42); eye2.toggled.connect(lambda on: s.gk2.setEchoMode(QLineEdit.EchoMode.Normal if on else QLineEdit.EchoMode.Password))
+        gf2 = btn("Get free key", "external-link", "primary", "#ffffff"); gf2.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(gemini.KEY_URL)))
+        kw = QWidget(); kh = QHBoxLayout(kw); kh.setContentsMargins(0, 0, 0, 0); kh.setSpacing(8); kh.addWidget(s.gk2, 1); kh.addWidget(eye2); kh.addWidget(gf2); vk.addWidget(kw)
+        tb2 = btn("Test the key", "circle-check"); tb2.clicked.connect(lambda: s._gtest(s.gk2)); s.gs2 = QLabel(""); s.gs2.setWordWrap(True); s.gs2.setTextFormat(Qt.TextFormat.RichText)
+        r2 = QWidget(); rh2 = QHBoxLayout(r2); rh2.setContentsMargins(0, 0, 0, 0); rh2.addWidget(tb2); rh2.addWidget(s.gs2, 1); vk.addWidget(r2)
+        cd, vd = card("Downloads", "The voice models and the offline translation pack download in the background. Details are on the pages Voice models and Voice mode and Translate.", "download")
+        s.mrow2 = {}
+        for key, label in (("bn", "Bangla voice model (about 1.5 GB)"), ("small", "English voice model (about 0.5 GB)")):
+            lab, b = QLabel(), btn("Download", "download"); lab.setTextFormat(Qt.TextFormat.RichText); b.clicked.connect(lambda _, k=key: s.app.ensure_model(k, manual=True, load=(k == s.app.cur_key()))); s.mrow2[key] = (lab, b)
+            ww = QWidget(); hh = QHBoxLayout(ww); hh.setContentsMargins(0, 0, 0, 0); hh.addWidget(lab, 1); hh.addWidget(b); vd.addWidget(row(label, ww))
+        s.pk2 = QLabel(); s.pk2.setWordWrap(True); s.pk2.setTextFormat(Qt.TextFormat.RichText); s.pb2 = btn("Download the offline translation pack (about 2.5 GB)", "download"); s.pb2.clicked.connect(s._pack); s.bar2 = QProgressBar(); s.bar2.setVisible(False)
+        [vd.addWidget(x) for x in (s.pk2, s.pb2, s.bar2)]; vd.setAlignment(s.pb2, Qt.AlignmentFlag.AlignLeft)
         c, v = card("App", icon="sliders-horizontal")
         s.au = Switch(f"Start {BRAND} when Windows starts", "Ready in the tray every time you turn the PC on."); s.au.setChecked(s.cfg.get("autostart", True)); s.au.toggled.connect(s._auto); v.addWidget(s.au)
         s.ap = Switch("Add punctuation and capital letters automatically", "Voice typing adds full stops, commas and capitals for you."); s.ap.setChecked(s.cfg.get("auto_punct", True)); s.ap.toggled.connect(lambda x: s._set("auto_punct", x)); v.addWidget(s.ap)
@@ -194,12 +198,10 @@ class SettingsWindow(QWidget):
             ww = QWidget(); hh = QHBoxLayout(ww); hh.setContentsMargins(0, 0, 0, 0); hh.addWidget(sl, 1); hh.addWidget(lb); v2.addWidget(row(label, ww)); return sl
         s.tw = dim("tb_w", 60, 140, "Toolbar width"); s.th = dim("tb_h", 70, 140, "Toolbar height")
         nw = QLabel("Narrower or lower makes the toolbar shorter; the words inside shrink to fit. Wider or taller gives them more room."); nw.setWordWrap(True); nw.setObjectName("sub"); v2.addWidget(nw)
-        s.ah = Switch("Fade the toolbar when I am not using it", "Keeps your screen clear while you work."); s.ah.setChecked(s.cfg.get("autohide", False)); s.ah.toggled.connect(lambda x: s._set("autohide", x)); v2.addWidget(s.ah)
-        s.ha = secs((2, 3, 4, 5, 6, 8, 10, 15, 20, 30), int(s.cfg.get("hide_after", 4))); s.ha.activated.connect(lambda: s._set("hide_after", s.ha.currentData())); v2.addWidget(row("Fade after", s.ha))
-        s.ca = secs((3, 4, 5, 6, 8, 10, 15, 20, 30, 60), int(s.cfg.get("collapse_after", 6)), True); s.ca.activated.connect(lambda: s._set("collapse_after", s.ca.currentData())); v2.addWidget(row("Then collapse to the logo after", s.ca))
+        s.ah = Switch("Fade the toolbar when I am not using it", "Keeps your screen clear while you work."); s.ah.setChecked(s.cfg.get("autohide", True)); s.ah.toggled.connect(lambda x: s._set("autohide", x)); v2.addWidget(s.ah)
         n = QLabel("A faded toolbar is see-through and ignores clicks. Double-click it to bring it back. When it is hidden, click the eye on the right edge of the screen to open it."); n.setWordWrap(True); n.setObjectName("sub"); v2.addWidget(n)
         rp = btn("Reset toolbar position", "rotate-ccw"); rp.clicked.connect(lambda: s.app.reset_pos()); v2.addWidget(rp, 0, Qt.AlignmentFlag.AlignLeft)
-        return page("General", None, c, c2)
+        return page("General", "Everything important in one place.", ck, cd, c2, c)
     def _updates(s):
         c, v = card("Updates", icon="refresh-cw")
         s.ui1 = QLabel(); s.ui1.setTextFormat(Qt.TextFormat.RichText); s.ui1.setObjectName("big"); v.addWidget(s.ui1)
@@ -220,10 +222,28 @@ class SettingsWindow(QWidget):
         fmt = lambda ts: _t.strftime("%d %b %Y, %I:%M %p", _t.localtime(float(ts))) if ts else tr("never")
         s.ui1.setText(f"{tr('Installed version')}: <b>{VERSION}</b>"); s.ui2.setText(f"{tr('Installed on')}: {fmt(s.cfg.get('installed_on'))}<br>{tr('Last checked')}: {fmt(s.cfg.get('last_update_check'))}")
     def _hotkeys(s):
-        c, v = card("Keyboard shortcuts", "Click a button, then press the keys you want (for example Alt, F8 or Ctrl+Shift+L). Esc cancels.", "keyboard"); s.hk = {}
-        for key, label in (("ptt", "Push-to-talk (hold, speak, release)"), ("hk_lang", "Switch language"), ("hk_translate", "Translate selected text"), ("hk_command", "Voice commands: every press is a command / back to typing")):
-            b = QPushButton(nice(s.cfg[key])); b.setMinimumHeight(36); b.clicked.connect(lambda _, k=key: s._capture(k)); s.hk[key] = b; v.addWidget(row(label, b))
-        return page("Hotkeys", "Everything can be changed.", c)
+        c, v = card("Keyboard shortcuts", "No keys are set at first. Click a button, press the keys you want (for example Alt, F8 or Ctrl+Shift+L), then click Save. Esc cancels.", "keyboard"); s.hk = {}; s.hk_new = {}
+        for key, label in (("ptt", "Push-to-talk (hold, speak, release)"), ("hk_lang", "Switch language"), ("hk_translate", "Translate selected text")):
+            b = QPushButton(); b.setMinimumHeight(36); b.clicked.connect(lambda _, k=key: s._capture(k)); s.hk[key] = b
+            x = QPushButton(); x.setIcon(icons.icon("x", "#14251a", 14)); x.setIconSize(QSize(14, 14)); x.setFixedSize(36, 36); x.setToolTip(tr("Clear")); x.clicked.connect(lambda _, k=key: s._hk_clear(k))
+            w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(6); h.addWidget(b, 1); h.addWidget(x); v.addWidget(row(label, w))
+        s.hk_save = btn("Save hotkeys", "circle-check", "primary", "#ffffff"); s.hk_save.setMinimumHeight(38); s.hk_save.clicked.connect(s._hk_save); s.hk_msg = QLabel(""); s.hk_msg.setWordWrap(True); s.hk_msg.setTextFormat(Qt.TextFormat.RichText)
+        r = QWidget(); rh = QHBoxLayout(r); rh.setContentsMargins(0, 0, 0, 0); rh.setSpacing(12); rh.addWidget(s.hk_save); rh.addWidget(s.hk_msg, 1); v.addWidget(r); s._hk_show()
+        return page("Hotkeys", "Nothing is set for you. You choose your own keys.", c)
+    def _hk_val(s, k): return s.hk_new[k] if k in s.hk_new else s.cfg.get(k, "")
+    def _hk_show(s):
+        for k, b in s.hk.items():
+            val = s._hk_val(k); b.setText((nice(val) if val else tr("Not set")) + (("     (" + tr("not saved yet") + ")") if k in s.hk_new else ""))
+        s.hk_save.setEnabled(bool(s.hk_new))
+    def _hk_clear(s, k):
+        if s.cfg.get(k, ""): s.hk_new[k] = ""
+        else: s.hk_new.pop(k, None)
+        s.hk_msg.setText(""); s._hk_show()
+    def _hk_save(s):
+        final = {k: s._hk_val(k) for k in s.hk}; used = [v for v in final.values() if v]
+        if len(used) != len(set(used)): s.hk_msg.setText(st("bad", "Two actions use the same keys. Change one of them.")); return
+        for k, val in s.hk_new.items(): s.cfg[k] = val
+        s.hk_new.clear(); s.changed.emit(); s._hk_show(); s.hk_msg.setText(st("ok", "Saved. Your hotkeys work now."))
     def _commands(s):
         c, v = card("Voice commands", "Say what you want done: open or close an app, minimise or snap a window, screen off, lock, volume. Works in Bangla and English, offline, and uses no extra memory.", "wand-sparkles")
         s.cm_on = Switch("Turn voice commands on", "Off until you switch it on. Then hold the push-to-talk key and say your name first, for example: কণ্ঠ, এক্সেল খোলো."); s.cm_on.setChecked(s.cfg.get("cmd_enable", False)); s.cm_on.toggled.connect(s._cm_toggle); v.addWidget(s.cm_on)
@@ -239,7 +259,7 @@ class SettingsWindow(QWidget):
         sf = QLabel("Closing asks the app politely, so it can still ask you to save your work. Shut down and restart always ask you first and wait 10 seconds, so you can say no."); sf.setWordWrap(True); sf.setObjectName("sub"); v2.addWidget(sf)
         c3, v3 = card("My own apps", "Add any program, file or web address under a name you say (Bangla or English).", "folder-open")
         eb = btn("Edit my apps list", "external-link"); eb.clicked.connect(lambda: s.app.edit_apps()); v3.addWidget(eb, 0, Qt.AlignmentFlag.AlignLeft)
-        return coming_soon(page("Voice commands", "Control the computer with your voice.", c, c2, c3))
+        return page("Voice commands", "Control the computer with your voice.", c, c2, c3)
     def _cm_toggle(s, on): s._set("cmd_enable", on); s.cm_always.setEnabled(on); s.cm_name.setEnabled(on)
     def sync_cmd(s):
         for w, k in ((s.cm_on, "cmd_enable"), (s.cm_always, "cmd_always")): w.blockSignals(True); w.setChecked(bool(s.cfg.get(k))); w.blockSignals(False); w.update()
@@ -260,26 +280,21 @@ class SettingsWindow(QWidget):
         c, v = card("Voice models", "Models download in the background. Until one is ready you can already type Unicode Bangla and translate selected text; voice starts the moment the download finishes.", "audio-lines")
         s.au_dl = Switch("Download models automatically", "The voice model of your language and the 2.5 GB translation pack download by themselves in the background, once."); s.au_dl.setChecked(s.cfg.get("auto_download", True)); s.au_dl.toggled.connect(lambda x: s._set("auto_download", x)); v.addWidget(s.au_dl)
         s.mrow = {}
-        for key, label in (("bn", "Bangla (about 1.5 GB)"), ("small", "English small (about 0.5 GB, faster)"), ("medium", "English medium (about 1.5 GB, more accurate)")):
+        for key, label in (("bn", "Bangla (about 1.5 GB)"), ("small", "English (about 0.5 GB)")):
             lab, b = QLabel(), btn("Download", "download"); lab.setTextFormat(Qt.TextFormat.RichText); b.clicked.connect(lambda _, k=key: s.app.ensure_model(k, manual=True, load=(k == s.app.cur_key()))); s.mrow[key] = (lab, b)
             w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.addWidget(lab, 1); h.addWidget(b); v.addWidget(row(label, w))
-        c2, v2 = card("Options", icon="cpu"); s.ms = QComboBox(); s.ms.addItem("Small (faster)", "small"); s.ms.addItem("Medium (more accurate)", "medium"); s.ms.setCurrentIndex(s.ms.findData(s.cfg.get("model_en", "small")))
-        s.ms.activated.connect(lambda: (s._set("model_en", s.ms.currentData()), s.app.on_model_choice())); v2.addWidget(row("English model to use", s.ms))
-        s.dv = QComboBox(); [s.dv.addItem(t, k) for t, k in (("CPU only (lightest on memory and power)", "cpu"), ("GPU (CUDA): faster, but uses the graphics card", "cuda"))]; s.dv.setCurrentIndex(s.dv.findData("cuda" if s.cfg.get("device") == "cuda" else "cpu"))
-        s.dv.activated.connect(lambda: s._set("device", s.dv.currentData())); v2.addWidget(row("Run on (after restart)", s.dv))
-        return page("Voice models", "Speech recognition runs on this computer.", c, c2)
+        return page("Voice models", "Speech recognition runs on this computer.", c)
     def _gemini(s):
         from .. import gemini
         cm, vm = card("Mode", "Cloud = Gemini API (best spelling, ? and । chosen by the meaning of what you say). Offline = everything stays on this computer and no internet is used, so it is very fast. You can also click the Mode button on the toolbar.", "cpu")
-        s.md = QComboBox(); s.md.addItem("Cloud (Gemini API)", "cloud"); s.md.addItem("Offline (this computer only)", "offline"); s.md.setCurrentIndex(s.md.findData(s.cfg.get("mode", "offline")))
-        s.md.activated.connect(lambda: s.app.set_mode(s.md.currentData())); vm.addWidget(row("Voice typing and translation", s.md))
+        vm.addWidget(row("Voice typing and translation", s._mode_buttons()))
         c, v = card("Gemini API key", "Used in Cloud mode: add a free Google Gemini key. In Offline mode the key is not used.", "sparkles")
         s.gk = QLineEdit(s.cfg.get("gemini_key", "")); s.gk.setEchoMode(QLineEdit.EchoMode.Password); s.gk.setPlaceholderText("Paste your key here (it starts with AIza)"); s.gk.setClearButtonEnabled(True)
-        s.gk.editingFinished.connect(lambda: s._set("gemini_key", s.gk.text().strip()))
+        s.gk.editingFinished.connect(lambda: s._gk_sync(s.gk))
         eye = btn("", "eye-off"); eye.setCheckable(True); eye.setToolTip("Show or hide the key"); eye.setFixedWidth(42); eye.toggled.connect(lambda on: s.gk.setEchoMode(QLineEdit.EchoMode.Normal if on else QLineEdit.EchoMode.Password))
         gf = btn("Get free key", "external-link", "primary", "#ffffff"); gf.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(gemini.KEY_URL)))
         w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(8); h.addWidget(s.gk, 1); h.addWidget(eye); h.addWidget(gf); v.addWidget(w)
-        tb = btn("Test the key", "circle-check"); tb.clicked.connect(s._gtest); s.gs = QLabel(""); s.gs.setWordWrap(True); s.gs.setTextFormat(Qt.TextFormat.RichText)
+        tb = btn("Test the key", "circle-check"); tb.clicked.connect(lambda: s._gtest(s.gk)); s.gs = QLabel(""); s.gs.setWordWrap(True); s.gs.setTextFormat(Qt.TextFormat.RichText)
         r = QWidget(); rh = QHBoxLayout(r); rh.setContentsMargins(0, 0, 0, 0); rh.addWidget(tb); rh.addWidget(s.gs, 1); v.addWidget(r)
         c2, v2 = card("How to get the free key", icon="info")
         for t in ("1.  Click Get free key. Google AI Studio opens in your browser.", "2.  Sign in with a Google account and click Create API key.", "3.  Copy the key, paste it above, then click Test the key."):
@@ -306,25 +321,38 @@ class SettingsWindow(QWidget):
             if not vid: QDesktopServices.openUrl(QUrl(url)); return
             QDesktopServices.openUrl(QUrl(url))        # lean build: no embedded Chromium (it cost ~100 MB and a GPU process); the video opens in the normal browser
         play.clicked.connect(go); return c
+    def _mode_buttons(s):
+        """Cloud / Offline as two buttons (no drop-down). Every copy of the switch is kept in step by sync_mode()."""
+        w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(8); btns = {}
+        for code, label in (("cloud", "Cloud (Gemini API)"), ("offline", "Offline (this computer only)")):
+            b = QPushButton(label); b.setCheckable(True); b.setMinimumHeight(38); b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setStyleSheet(f"QPushButton{{border:1px solid {LINE_HEX};border-radius:10px;background:#ffffff;font-weight:600}}QPushButton:checked{{background:{ACCENT_L_HEX};border-color:{ACCENT_HEX};color:{ACCENT_D_HEX}}}")
+            b.clicked.connect(lambda _, c=code: (s.app.set_mode(c), s.sync_mode())); h.addWidget(b, 1); btns[code] = b
+        s.mdb.append(btns); s._mode_one(btns); return w
+    def _mode_one(s, btns):
+        cur = s.cfg.get("mode", "offline")
+        for c, b in btns.items(): b.setChecked(c == cur)
     def sync_mode(s):
-        if hasattr(s, "md"): s.md.setCurrentIndex(s.md.findData(s.cfg.get("mode", "offline")))
-    def _gtest(s):
+        for btns in getattr(s, "mdb", []): s._mode_one(btns)
+    def _gk_sync(s, w):
+        key = w.text().strip(); s._set("gemini_key", key); o = s.gk2 if w is s.gk else s.gk
+        if o.text().strip() != key: o.setText(key)
+    def _gtest(s, src=None):
         from .. import gemini
-        key = s.gk.text().strip(); s._set("gemini_key", key); s.gs.setText(st("info", "Testing…"))
+        w = src or s.gk; key = w.text().strip(); s._gk_sync(w)
+        for l in (s.gs, s.gs2): l.setText(st("info", "Testing…"))
         def run():
             try: gemini.test(key, s.cfg.get("gemini_model", "")); s.gem_result.emit("ok")
             except Exception as e: s.gem_result.emit(str(e)[:160] or "failed")
         threading.Thread(target=run, daemon=True).start()
-    def _gdone(s, r): s.gs.setText(st("ok", "The key works. Gemini is ready.") if r == "ok" else st("bad", r))
+    def _gdone(s, r):
+        t = st("ok", "The key works. Gemini is ready.") if r == "ok" else st("bad", r)
+        for l in (s.gs, s.gs2): l.setText(t)
     def _translation(s):
         c, v = card("Translation engine", icon="languages"); s.on = Switch("Use online translation when the internet works"); s.on.setChecked(s.cfg.get("tr_online", True)); s.on.toggled.connect(lambda x: s._set("tr_online", x)); v.addWidget(s.on)
         s.pk = QLabel(); s.pk.setWordWrap(True); s.pk.setTextFormat(Qt.TextFormat.RichText); s.pb = btn("Download the offline pack now (about 2.5 GB, non-commercial licence)", "download"); s.pb.clicked.connect(s._pack); s.bar = QProgressBar(); s.bar.setVisible(False)
         [v.addWidget(x) for x in (s.pk, s.pb, s.bar)]; v.setAlignment(s.pb, Qt.AlignmentFlag.AlignLeft); s._pk()
-        c0, v0 = card("Selected text", "Select text anywhere and press the translate hotkey.", "pointer")
-        s.ts = QComboBox(); s.ts.addItem("Automatic: replace in text boxes, show a card on web pages", "auto"); s.ts.addItem("Always show a card above the text", "popup"); s.ts.addItem("Always replace the selected text", "replace")
-        s.ts.setCurrentIndex(max(0, s.ts.findData(s.cfg.get("tr_selection", "auto")))); s.ts.activated.connect(lambda: s._set("tr_selection", s.ts.currentData())); v0.addWidget(row("When I translate selected text", s.ts))
-        s.tsel = QComboBox(); s.tsel.addItem("Show the small Translate button (click it to translate)", "button"); s.tsel.addItem("Translate at once and show the card", "auto"); s.tsel.addItem("Do nothing", "off")
-        s.tsel.setCurrentIndex(max(0, s.tsel.findData(s.cfg.get("tr_select", "off")))); s.tsel.activated.connect(lambda: s._set("tr_select", s.tsel.currentData())); v0.addWidget(row("When I select text and let go of the mouse", s.tsel))
+        c0, v0 = card("Selected text", "Select text anywhere: a Translate button appears beside the side tab of the screen. Click it.", "pointer")
         def cdim(key, lo, hi, label, auto_txt=None):                                  # size of the translation card; it can also be resized by dragging its corner
             sl = QSlider(Qt.Orientation.Horizontal); sl.setRange(lo, hi); sl.setValue(int(s.cfg.get(key, 0)) or lo); lb = QLabel(); lb.setFixedWidth(110); lb.setObjectName("sub")
             sl.valueChanged.connect(lambda x: lb.setText(f"{x} px" if not (auto_txt and x <= lo) else auto_txt)); sl.sliderReleased.connect(lambda: s._set(key, 0 if (auto_txt and sl.value() <= lo) else sl.value())); lb.setText(f"{sl.value()} px" if not (auto_txt and sl.value() <= lo) else auto_txt)
@@ -337,11 +365,7 @@ class SettingsWindow(QWidget):
         from .chart_win import KeyboardView, bijoy_html, banglish_html
         from ..keyboard.layout import effective
         from PyQt6.QtWidgets import QTextBrowser
-        c, v = card("Keyboard", "Pick how you type Bangla. Switch between English, Unicode and Banglish from the toolbar's Language button.", "type")
-        s.ly = QComboBox(); s.ly.addItem("Bijoy 52 (Unicode)", "bijoy"); s.ly.addItem("Banglish: type ami, get আমি", "banglish"); s.ly.addItem("Bangla national layout (BDS 1738)", "national"); s.ly.setCurrentIndex(max(0, s.ly.findData(s.cfg.get("layout", "bijoy"))))
-        s.ly.activated.connect(lambda: (s._set("layout", s.ly.currentData()), s._guide())); v.addWidget(row("Layout", s.ly))
-        s.ko = QComboBox(); s.ko.addItem("Bijoy style: type ি ে ৈ BEFORE the consonant", "visual"); s.ko.addItem("Unicode order: type ি ে ৈ AFTER the consonant", "unicode"); s.ko.setCurrentIndex(s.ko.findData(s.cfg.get("kar_order", "visual")))
-        s.ko.activated.connect(lambda: s._set("kar_order", s.ko.currentData())); s.kor = row("Kar typing order", s.ko); v.addWidget(s.kor)
+        c, v = card("Keyboard", "Bijoy 52 style: type ি ে ৈ before the consonant. Switch between English, Unicode and Banglish from the toolbar's Language button.", "type")
         s.kv = KeyboardView(s.cfg); s.kvc, kvv = card("Keyboard map", "Every key and what it types. Big letter = the key, red = with Shift, grey = with Right Alt (AltGr)."); kvv.addWidget(s.kv)
         s.gd = QTextBrowser(); s.gd.setFrameShape(QFrame.Shape.NoFrame); s.gd.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); s.gd.setStyleSheet("background:transparent"); s.gd.setOpenExternalLinks(True)
         s.gdc, gv = card("Full key list"); gv.addWidget(s.gd)
@@ -354,13 +378,13 @@ class SettingsWindow(QWidget):
             l = QLabel("•  " + t); l.setWordWrap(True); l.setStyleSheet("padding:3px 0"); v2.addWidget(l)
         eb = btn("Edit the key layout file (advanced: change single keys)", "file-text"); eb.clicked.connect(s.app.edit_layout); v2.addWidget(eb, 0, Qt.AlignmentFlag.AlignLeft)
         s._guide_fns = (bijoy_html, banglish_html, effective); s._guide()
-        return page("Typing", "Choose how you type Bangla. Everything below follows your choice.", c, s.kvc, c2, s.gdc)
+        return page("Typing", "How Bangla typing works.", c, s.kvc, c2, s.gdc)
     def _guide(s):
         """Show the key picture and the full list for the chosen layout (right inside this page)."""
         import os
         from ..settings import DATA
         bj, bl, eff = s._guide_fns; name = s.cfg.get("layout", "bijoy"); ban = name == "banglish"
-        s.kvc.setVisible(not ban); s.kor.setVisible(not ban); s.kv.cfg = s.cfg; s.kv.reload()
+        s.kvc.setVisible(not ban); s.kv.cfg = s.cfg; s.kv.reload()
         s.gd.setHtml(bl() if ban else bj(name, eff(os.path.join(DATA, "layout.json"), name))); s._fit_guide()
     def _fit_guide(s):
         w = max(300, s.gd.viewport().width() or 640); s.gd.document().setTextWidth(w); s.gd.setFixedHeight(int(s.gd.document().size().height()) + 14)
@@ -409,8 +433,8 @@ class SettingsWindow(QWidget):
     # ----- actions -----
     def _capture(s, key): s.cap_key = key; s.hk[key].setText(tr("Press the keys…")); s.app.begin_capture(key)
     def captured(s, key, chord):
-        if chord and chord != "esc": s.cfg[key] = chord; s.changed.emit()
-        s.hk[key].setText(nice(s.cfg[key]))
+        if chord and chord != "esc": s.hk_new[key] = chord; s.hk_msg.setText("")
+        s._hk_show()
     def _test(s):
         s.mt.setEnabled(False); s.mres.setText(st("info", "Speak now…")); s.lvl.setValue(0); dev = pick(s.cfg.get("mic", ""), s.cfg.get("prefer_headset", True))
         def run():
@@ -429,18 +453,22 @@ class SettingsWindow(QWidget):
         except Exception as e: s.mres.setText(st("bad", "Could not change autostart: " + str(e))); return
         s._set("autostart", on)
     def _pk(s):
-        kind, txt, pct, can = s.app.pack_status(); s.pk.setText(st(kind, txt)); s.pb.setVisible(can); s.pb.setEnabled(can)
-        s.bar.setVisible(pct is not None)
-        if pct is not None: s.bar.setValue(pct)
+        kind, txt, pct, can = s.app.pack_status()
+        for pk, pb, bar in ((s.pk, s.pb, s.bar), (s.pk2, s.pb2, s.bar2)):
+            pk.setText(st(kind, txt)); pb.setVisible(can); pb.setEnabled(can); bar.setVisible(pct is not None)
+            if pct is not None: bar.setValue(pct)
     def _pack(s): s.app.download_pack(); s._pk()
     def _pack_prog(s, pct, msg):
-        s.bar.setValue(max(0, pct))
+        for bar in (s.bar, s.bar2): bar.setValue(max(0, pct))
         if pct >= 100 or pct < 0:
-            s.bar.setVisible(False); s._pk()
-            if pct < 0: s.pk.setText(st("bad", "Download failed: " + msg))
+            for bar in (s.bar, s.bar2): bar.setVisible(False)
+            s._pk()
+            if pct < 0:
+                for pk in (s.pk, s.pk2): pk.setText(st("bad", "Download failed: " + msg))
     def _status(s):
-        for k, (lab, b) in s.mrow.items():
-            kind, txt, can = s.app.model_status(k); lab.setText(st(kind, txt)); b.setEnabled(can)
+        for rows in (s.mrow, s.mrow2):
+            for k, (lab, b) in rows.items():
+                kind, txt, can = s.app.model_status(k); lab.setText(st(kind, txt)); b.setEnabled(can)
         s._upd_text(); s._pk(); h = s.app.hook
         s.st.setText(st("ok", "Keyboard hook running") if h.ok else st("bad", "Keyboard hook: " + (h.err or "not running")))
         s.st.setText(s.st.text() + "<br>" + (st("warn", f"The focused app runs as administrator. Start {BRAND} as administrator to type into it.") if s.app.elevated_issue() else st("ok", "Window access normal")))

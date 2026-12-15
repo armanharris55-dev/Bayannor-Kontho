@@ -138,6 +138,7 @@ class July36:
             except Exception: pass          # open bar: always top centre; collapsed: the small arrow on the right edge
         if not s.engine.have(s.cur_key()): s.ensure_model(s.cur_key(), load=False)                  # download only; it loads into RAM when you first speak
         QTimer.singleShot(8000, s.ensure_pack)
+        if not s.cfg.get("ptt"): QTimer.singleShot(1500, lambda: s.tb.say("Set your push-to-talk key first: Settings, Hotkeys, then Save", "info", 8000))
         s._mem_t = QTimer(); s._mem_t.timeout.connect(s._trim_mem); s._mem_t.start(8000); QTimer.singleShot(2500, s._trim_mem)                          # 2.5 GB translation pack: starts by itself a few seconds after the app opens
         if s.cfg.get("auto_update", True):                                                          # the start-up check already ran; keep checking while the app stays open all day
             s._upd_timer = QTimer(); s._upd_timer.timeout.connect(lambda: s.cfg.get("auto_update", True) and s.check_updates()); s._upd_timer.start(updater.POLL_EVERY * 1000)
@@ -243,10 +244,10 @@ class July36:
             s.tb.say("English" if s.cfg["lang"] == "en" else ("Banglish" if s.cfg.get("layout") == "banglish" else "Unicode Bangla"), "info", 1200)
         elif name == "translate": threading.Thread(target=s._translate_selection, daemon=True).start()
         elif name == "command":                                                                       # quick switch: every voice press is a command <-> voice types text
-            if not s.cfg.get("cmd_enable", False): s.tb.say("Voice commands are coming soon", "info", 3000); return
+            if not commands.LIVE or not s.cfg.get("cmd_enable", False): return                          # coming soon
             on = not s.cfg.get("cmd_always"); s.cfg["cmd_always"] = on
             s.save(); s.tb.say("Command mode ON: what you say is a command" if on else "Command mode OFF: voice types text again", "info", 2200)
-            if s.settings_win: s.settings_win.sync_cmd()
+            if s.settings_win and hasattr(s.settings_win, "cm_on"): s.settings_win.sync_cmd()
 
     # ---------- voice ----------
     def asr_lang(s):
@@ -319,7 +320,7 @@ class July36:
             if gen == s._gen: s.b.state.emit("idle"); s.state = "idle"                    # (a cancelled job must not reset a newer recording)
     def _try_command(s, text):
         """True = the sentence was meant as a voice command and has been handled (it is not typed). Never logs what you said."""
-        if not s.cfg.get("cmd_enable", False) or s.cfg.get("tr_voice"): return False                # OFF until you turn it on in Settings
+        if not commands.LIVE or not s.cfg.get("cmd_enable", False) or s.cfg.get("tr_voice"): return False                # OFF until you turn it on in Settings
         always = bool(s.cfg.get("cmd_always")); cmd = commands.parse(text, s.cfg.get("cmd_name", ""), need_wake=not always, pending=commands.pending())
         if cmd is None: return False                                                                  # ordinary dictation
         if getattr(s._tl, "gen", None) != s._gen: return True                                         # cancelled while it was being understood
@@ -396,7 +397,7 @@ class July36:
         try:
             if getattr(s, "chip", None): s.chip.close()
         except Exception: pass
-        s.chip = TranslateChip(x, y); s.chip.clicked.connect(lambda: threading.Timer(0.25, lambda: threading.Thread(target=s._translate_selection, daemon=True).start()).start())
+        s.chip = TranslateChip(x, y, dock=s.tb.dock_tab); s.chip.clicked.connect(lambda: threading.Timer(0.25, lambda: threading.Thread(target=s._translate_selection, daemon=True).start()).start())
     def on_select_end(s, x, y, ib=False):
         """The user dragged / double-clicked and let go of the mouse. 'button' (default): if text really is selected, the small Translate button
         appears at once. 'auto': the translation card appears by itself. 'off': nothing. (Works with a mouse and with a laptop touch pad.)"""

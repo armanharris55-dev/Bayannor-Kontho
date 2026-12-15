@@ -195,20 +195,23 @@ class StudyPad(QWidget):
 class TranslateChip(QWidget):
     """A small 'Translate' pill that appears next to the mouse after a right-click. Click it to translate the selected text. Fades away by itself."""
     clicked = pyqtSignal()
-    def __init__(s, x, y):
+    def __init__(s, x, y, dock=None):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool | Qt.WindowType.WindowDoesNotAcceptFocus)
+        s.dock = dock
         s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose); s.setMouseTracking(True); s.hov = False
         s.M = 10; s.label = tr("Translate"); s.resize(122 + 2 * s.M, 36 + 2 * s.M); g = (QGuiApplication.screenAt(QPoint(x, y)) or QGuiApplication.primaryScreen()).availableGeometry()
         px = max(g.left(), min(x - 60 - s.M, g.right() - s.width())); py = y - s.height() - 6 + s.M
         if py < g.top(): py = y + 30
-        s.move(px, py); s.show(); QTimer.singleShot(12000, s.close)
+        if dock is not None:                                                                       # always the same place: right beside the side tab
+            px = dock.x() - s.width() + s.M - 6; py = dock.y() + dock.height() // 2 - s.height() // 2
+        s.move(px, py); s.show(); QTimer.singleShot(20000 if dock is not None else 12000, s.close)
         s._t0 = __import__("time").time(); s._watch = QTimer(s); s._watch.timeout.connect(s._away); s._watch.start(70)
     def _away(s):
         """The button goes away by itself when the user clicks somewhere else, or moves the pointer well away from it."""
         try:
             import sys, ctypes, time
             pos = QCursor.pos(); g = s.frameGeometry().adjusted(s.M - 6, s.M - 6, -(s.M - 6), -(s.M - 6)); inside = g.contains(pos)
-            far = not g.adjusted(-110, -90, 110, 90).contains(pos)
+            far = s.dock is None and not g.adjusted(-110, -90, 110, 90).contains(pos)        # beside the tab it stays until clicked or until you click elsewhere
             down = sys.platform == "win32" and bool(ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000)
             fresh = down and not getattr(s, "_was_down", False); s._was_down = down
             if time.time() - s._t0 < HOLD: return                                                                                          # the first seconds: always stay

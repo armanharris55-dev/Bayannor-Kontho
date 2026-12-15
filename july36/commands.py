@@ -5,6 +5,7 @@ import json, os, re, subprocess, sys, time, unicodedata
 from . import i18n, settings
 
 IS_WIN = sys.platform == "win32"
+LIVE = False                                                       # voice commands are "coming soon": the code is here, nothing in the app switches it on yet
 UNKNOWN = ("unknown",)
 BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 

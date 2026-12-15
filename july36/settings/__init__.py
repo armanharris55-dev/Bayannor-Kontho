@@ -15,10 +15,10 @@ MODEL_DIRS = [os.path.join(DATA, "models")] + [os.path.join(l, "models") for l i
 
 DEFAULTS = {
     "lang": "uni",                 # "uni" = Unicode Bangla, "en" = English
-    "ptt": "lalt",                 # push-to-talk chord
-    "hk_lang": "ctrl+shift+l",     # switch language
-    "hk_translate": "ctrl+shift+t",  # translate the selected text
-    "hk_command": "ctrl+shift+k",    # voice commands: every voice press is a command / back to typing
+    "ptt": "",                     # push-to-talk chord: NO default, the user sets it in Settings and saves it
+    "hk_lang": "",                 # switch language (no default)
+    "hk_translate": "",            # translate the selected text (no default)
+    "hk_command": "",    # voice commands: every voice press is a command / back to typing
     "cmd_enable": False, "cmd_always": False, "cmd_name": "কণ্ঠ",   # voice commands: on; need your name first (False) or every press is a command (True); the name
     "mic": "",                     # input device name ("" = Windows default)
     "model_en": "small",           # small | medium (English / other-language speech)
@@ -26,7 +26,7 @@ DEFAULTS = {
     "model_idle_min": 1,          # release the speech + translation models from RAM after N idle minutes (0 = never)
     "autostart": True, "first_run": True, "splash": True,
     "pos": None, "collapsed": False, "ui_scale": 90,
-    "autohide": False, "hide_after": 4, "collapse_after": 6,   # toolbar: fade to a watermark after N s idle, collapse to the logo N s later (0 = never)
+    "autohide": True, "hide_after": 4, "collapse_after": 6,   # toolbar: fade to a watermark after N s idle, collapse to the logo N s later (0 = never)
     "mode": "",                    # "cloud" = Gemini API, "offline" = everything on this computer (no internet used); "" = decide on first start
     "auto_install": True,          # at start-up: download and install a new version by itself
     "gemini_key": "", "gemini_voice": True, "gemini_translate": True, "gemini_model": "",   # optional free Gemini API key (Google AI Studio)
@@ -34,7 +34,7 @@ DEFAULTS = {
     "layout": "bijoy",             # bijoy | national
     "tr_from": "bn", "tr_to": "en", "tr_voice": False, "tr_selection": "auto", "tr_chip": True, "tr_online": True,
     "auto_update": True, "skip_version": "", "last_update_check": 0,
-    "auto_punct": True, "tr_select": "off", "card_w": 500, "card_h": 0, "auto_download": True, "prefer_headset": True, "kar_order": "visual",
+    "auto_punct": True, "tr_select": "button", "card_w": 500, "card_h": 0, "auto_download": True, "prefer_headset": True, "kar_order": "visual",
 }
 
 def _dpapi(data, protect):
@@ -59,13 +59,14 @@ def load():
         try:
             import base64; c["gemini_key"] = _dpapi(base64.b64decode(c["gemini_key_dp"]), False).decode("utf-8")
         except Exception: log("could not read the saved Gemini key (enter it again in Settings)")
-    if not c.get("ui_v294"):
-        c.update(ui_v294=True, autohide=False, collapsed=False, tr_select="off")        # old defaults faded the bar and sent Ctrl+C after every text selection
-    c["cmd_enable"] = False                                                              # voice commands: coming soon
     try:
         if float(c.get("model_idle_min", 1) or 0) > 2: c["model_idle_min"] = 1                       # low memory: voice model leaves RAM after ~1 idle minute (old default was 10)
     except Exception: c["model_idle_min"] = 1
     if c.get("mode") not in ("cloud", "offline"): c["mode"] = "offline"                          # first start: Offline mode; the user switches to Cloud when they want
+    c["model_en"], c["device"] = "small", "cpu"                                                    # fixed: the lightest choices, no drop-downs for them
+    c["kar_order"], c["tr_select"], c["tr_selection"], c["hide_after"], c["collapse_after"] = "visual", "button", "auto", 4, 6
+    if c.get("layout") not in ("bijoy", "banglish"): c["layout"] = "bijoy"                       # Bijoy 52 is the standard; Banglish is switched from the toolbar's Language button
+    c["cmd_enable"] = False                                                                       # voice commands: coming soon
     c["auto_update"] = c["auto_install"] = True                                                    # updates are required: always checked, always installed
     return c
 
