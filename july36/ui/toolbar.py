@@ -192,7 +192,7 @@ class DockTab(QWidget):
     def _area(s):
         g = s.tb.frameGeometry(); scr = QGuiApplication.screenAt(g.center()) or QGuiApplication.primaryScreen(); return scr.availableGeometry()
     def place(s):
-        k = s._k(); s.fl = max(4, int(6 * k)); body = max(30, int(40 * k)); w = body + 2 * s.fl; h = max(int(13 * k), s.fl + 6)      # small: must not cover Chrome's tabs / close / new-tab buttons; s.resize(w, h); a = s._area()
+        k = s._k(); s.fl = max(4, int(6 * k)); body = max(30, int(40 * k)); w = body + 2 * s.fl; h = max(int(13 * k), s.fl + 6); s.resize(w, h); a = s._area()      # small: must not cover Chrome tabs / close / new-tab buttons
         cx = s.tb.cfg.get("dock_x"); cx = a.center().x() if cx is None else int(cx)
         s.move(min(max(a.left(), cx - w // 2), a.right() - w + 1), a.top())                       # flush with the top edge of the screen
     def _path(s, closed):
