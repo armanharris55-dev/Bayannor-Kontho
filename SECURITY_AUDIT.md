@@ -23,3 +23,12 @@ Checked: static scan (bandit, pyflakes), manual read of updater, downloads, conf
 * **Online translate** sends the selected text to Google's public endpoint when "online translation" is on; **Cloud mode** sends audio/text to Google Gemini. Offline mode never uses the internet.
 * **Model downloads** come from fixed Hugging Face repositories over HTTPS, checked by size only.
 * **GitHub Actions** use version tags (`@v4`); pin them to commit hashes if you want a stricter build chain.
+
+
+## Voice commands (v2.9.4)
+* **Off by default.** Nothing is listened for or acted on until the user switches "Voice commands" on in Settings.
+* **No always-listening microphone.** Commands use the same push-to-talk key as typing: the microphone is open only while the key is held.
+* **Fixed actions only.** The code (`july36/commands.py`, standard library + ctypes) can open an app from the Start Menu or the user's own `apps.json`, send a normal close request to a window, minimise / maximise / snap a window, turn the screen off, lock, change volume, press media keys, and start Windows' own shutdown / restart / sleep / sign-out. It never runs free text as a command, never uses a shell with spoken words, and never kills a process.
+* **Risky actions ask first.** Shut down, restart, sleep and sign out wait for "yes" (12 s). Shut down and restart then wait 10 s and can be stopped by saying "no" (`shutdown /a`).
+* **Privacy.** The recognised sentence is never written to the log or the history; when a command is not understood it is shown in the bubble only.
+* **Resources.** No extra library, no extra model, no GPU. Idle cost is zero: the module is plain text matching that runs once per spoken sentence.

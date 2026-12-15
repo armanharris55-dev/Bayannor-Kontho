@@ -127,6 +127,7 @@ try {
     $mb = [math]::Round((Get-Item $exe).Length / 1MB, 1)
     Write-Host ""
     Write-Host "DONE. $exe  ($mb MB)" -ForegroundColor Green
+    if ($mb -gt 80) { Write-Host "NOTE: the installer is $mb MB (goal: under 80 MB). Send the list of biggest files printed above." -ForegroundColor Yellow }
     Write-Host "Upload this .exe to GitHub Releases (Cloudflare Pages limit is 25 MiB)."
     Write-Host "For a tiny file to hand to clients, upload it first, then run:  .\\make_stub.ps1 -Url <direct download link>"
     Start-Process explorer.exe (Join-Path $PSScriptRoot "installer")

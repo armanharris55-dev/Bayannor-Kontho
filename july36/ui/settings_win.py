@@ -76,6 +76,14 @@ def page(title, sub, *cards):
     for c in cards: v.addWidget(c)
     v.addStretch(1); sc.setWidget(w); return sc
 
+def merge(a, b, title):
+    """Put every card of page b under page a (one button in the side bar instead of two) and give the joined page its new title."""
+    la, lb = a.widget().layout(), b.widget().layout()
+    ws = [lb.itemAt(i).widget() for i in range(lb.count())]
+    for w in ws:
+        if w is not None and w.objectName() != "h1": lb.removeWidget(w); la.insertWidget(la.count() - 1, w)
+    la.itemAt(0).widget().setText(title); b.deleteLater(); return a
+
 def secs(values, cur, never=False):
     """Drop-down of seconds (a spin box looks poor in this flat style). 0 = Never."""
     c = QComboBox(); vals = ([0] if never else []) + list(values)
@@ -115,16 +123,17 @@ SANS_ = ["Segoe UI Variable Text", "Segoe UI", "Nirmala UI", "Noto Sans", "DejaV
 class SettingsWindow(QWidget):
     changed = pyqtSignal(); mic_result = pyqtSignal(str); pack_progress = pyqtSignal(int, str); gem_result = pyqtSignal(str)
     def __init__(s, cfg, app):
-        super().__init__(); s.setObjectName("root"); s.cfg, s.app = cfg, app; s.setWindowTitle(f"{BRAND} - {tr('Settings')}"); s.setWindowIcon(app_icon()[0]); s.setStyleSheet(CSS); s.resize(960, 680); s.setMinimumSize(820, 560)
+        super().__init__(); s.setObjectName("root"); s.cfg, s.app = cfg, app; s.setWindowTitle(f"{BRAND} - {tr('Settings')}"); s.setWindowIcon(app_icon()[0]); s.setStyleSheet(CSS); s.resize(980, 740); s.setMinimumSize(820, 600)
         root = QHBoxLayout(s); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0)
         side = QFrame(); side.setObjectName("side"); side.setFixedWidth(244); sv = QVBoxLayout(side); sv.setContentsMargins(12, 0, 12, 0); sv.setSpacing(2)
         top = QWidget(); th = QHBoxLayout(top); th.setContentsMargins(8, 22, 6, 14); th.setSpacing(11); lg = QLabel(); pm = logo_pixmap() or app_icon()[1]
         lg.setPixmap(pm.scaled(44, 44, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)); lg.setFixedSize(46, 46); th.addWidget(lg)
-        nm = QLabel(wordmark_html(21) + f"<br><span style='color:{MUTED_HEX};font-size:12px'>{tr('Settings')}</span>"); nm.setTextFormat(Qt.TextFormat.RichText); nm.setProperty("nolocalize", True); s.nm = nm; th.addWidget(nm, 1); sv.addWidget(top)
+        nm = QLabel(wordmark_html(19, stacked=True) + f"<br><span style='color:{MUTED_HEX};font-size:12px'>{tr('Settings')}</span>"); nm.setTextFormat(Qt.TextFormat.RichText); nm.setProperty("nolocalize", True); nm.setWordWrap(False); s.nm = nm; th.addWidget(nm, 1); top.setFixedHeight(112); sv.addWidget(top)
         s.stack = QStackedWidget(); s.grp = QButtonGroup(s); s.grp.setExclusive(True)
-        pages = [("General", "sliders-horizontal", s._general()), ("Hotkeys", "keyboard", s._hotkeys()), ("Microphone", "mic", s._mic()), ("Voice models", "audio-lines", s._models()), ("Gemini AI", "sparkles", s._gemini()),
-                 ("Translation", "languages", s._translation()), ("Typing", "type", s._typing()), ("Updates", "refresh-cw", s._updates()), ("About", "info", s._about())]
-        groups = {0: "PREFERENCES", 2: "VOICE AND TYPING", 7: "APP"}
+        gen_, hk_, mic_, mod_, gem_ = s._general(), s._hotkeys(), s._mic(), s._models(), s._gemini(); trn_, typ_ = s._translation(), s._typing()
+        pages = [("General", "sliders-horizontal", gen_), ("Hotkeys and Typing", "keyboard", merge(hk_, typ_, "Hotkeys and Typing")), ("Microphone", "mic", mic_), ("Voice models", "audio-lines", mod_),
+                 ("Voice mode and Translate", "sparkles", merge(gem_, trn_, "Voice mode and Translate")), ("Voice commands", "wand-sparkles", s._commands()), ("Updates", "refresh-cw", s._updates()), ("About", "info", s._about())]
+        groups = {0: "PREFERENCES", 2: "VOICE AND TYPING", 6: "APP"}
         for i, (name, ic, pg) in enumerate(pages):
             if i in groups: gl = QLabel(tr(groups[i])); gl.setObjectName("grp"); sv.addWidget(gl)
             b = QPushButton(name); b.setObjectName("nav"); b.setCheckable(True); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setIcon(icons.icon(ic, "#4b6154", 20, ACCENT_D_HEX)); b.setIconSize(QSize(20, 20))
@@ -200,9 +209,28 @@ class SettingsWindow(QWidget):
         s.ui1.setText(f"{tr('Installed version')}: <b>{VERSION}</b>"); s.ui2.setText(f"{tr('Installed on')}: {fmt(s.cfg.get('installed_on'))}<br>{tr('Last checked')}: {fmt(s.cfg.get('last_update_check'))}")
     def _hotkeys(s):
         c, v = card("Keyboard shortcuts", "Click a button, then press the keys you want (for example Alt, F8 or Ctrl+Shift+L). Esc cancels.", "keyboard"); s.hk = {}
-        for key, label in (("ptt", "Push-to-talk (hold, speak, release)"), ("hk_lang", "Switch language"), ("hk_translate", "Translate selected text")):
+        for key, label in (("ptt", "Push-to-talk (hold, speak, release)"), ("hk_lang", "Switch language"), ("hk_translate", "Translate selected text"), ("hk_command", "Voice commands: every press is a command / back to typing")):
             b = QPushButton(nice(s.cfg[key])); b.setMinimumHeight(36); b.clicked.connect(lambda _, k=key: s._capture(k)); s.hk[key] = b; v.addWidget(row(label, b))
         return page("Hotkeys", "Everything can be changed.", c)
+    def _commands(s):
+        c, v = card("Voice commands", "Say what you want done: open or close an app, minimise or snap a window, screen off, lock, volume. Works in Bangla and English, offline, and uses no extra memory.", "wand-sparkles")
+        s.cm_on = Switch("Turn voice commands on", "Off until you switch it on. Then hold the push-to-talk key and say your name first, for example: কণ্ঠ, এক্সেল খোলো."); s.cm_on.setChecked(s.cfg.get("cmd_enable", False)); s.cm_on.toggled.connect(s._cm_toggle); v.addWidget(s.cm_on)
+        s.cm_always = Switch("Every voice press is a command (no name needed)", tr("Voice typing is paused while this is on.") + " " + tr("Quick switch:") + " " + nice(s.cfg.get("hk_command", ""))); s.cm_always.setChecked(s.cfg.get("cmd_always", False)); s.cm_always.toggled.connect(lambda x: s._set("cmd_always", x)); v.addWidget(s.cm_always)
+        s.cm_name = QLineEdit(s.cfg.get("cmd_name", "")); s.cm_name.setPlaceholderText("কণ্ঠ"); s.cm_name.setProperty("nolocalize", True); s.cm_name.editingFinished.connect(lambda: s._set("cmd_name", s.cm_name.text().strip())); v.addWidget(row("Your name for it (you can write several, separated by commas)", s.cm_name)); s.cm_always.setEnabled(s.cm_on.isChecked()); s.cm_name.setEnabled(s.cm_on.isChecked())
+        c2, v2 = card("What you can say", icon="book-open")
+        ex = QLabel("<b>Apps</b><br>open Excel &nbsp;·&nbsp; এক্সেল খোলো &nbsp;·&nbsp; close Chrome &nbsp;·&nbsp; ক্রোম বন্ধ করো &nbsp;·&nbsp; open camera &nbsp;·&nbsp; ক্যামেরা চালু করো<br><br>"
+                    "<b>Windows</b><br>minimize browser &nbsp;·&nbsp; ব্রাউজার মিনিমাইজ করো &nbsp;·&nbsp; maximize &nbsp;·&nbsp; close this window &nbsp;·&nbsp; browser left &nbsp;·&nbsp; ব্রাউজার ডান পাশে &nbsp;·&nbsp; split screen<br><br>"
+                    "<b>Search, then open</b><br>search excel, then: open 1 &nbsp;·&nbsp; open it<br><br>"
+                    "<b>PC</b><br>screen off &nbsp;·&nbsp; স্ক্রিন বন্ধ করো &nbsp;·&nbsp; lock &nbsp;·&nbsp; volume up / down / mute &nbsp;·&nbsp; ভলিউম বাড়াও &nbsp;·&nbsp; play / pause &nbsp;·&nbsp; next song &nbsp;·&nbsp; show desktop &nbsp;·&nbsp; screenshot<br><br>"
+                    "<b>Power (asks first: say yes or no)</b><br>shut down the PC &nbsp;·&nbsp; পিসি বন্ধ করো &nbsp;·&nbsp; restart &nbsp;·&nbsp; রিস্টার্ট &nbsp;·&nbsp; sleep &nbsp;·&nbsp; স্লিপ &nbsp;·&nbsp; sign out")
+        ex.setTextFormat(Qt.TextFormat.RichText); ex.setWordWrap(True); v2.addWidget(ex)
+        sf = QLabel("Closing asks the app politely, so it can still ask you to save your work. Shut down and restart always ask you first and wait 10 seconds, so you can say no."); sf.setWordWrap(True); sf.setObjectName("sub"); v2.addWidget(sf)
+        c3, v3 = card("My own apps", "Add any program, file or web address under a name you say (Bangla or English).", "folder-open")
+        eb = btn("Edit my apps list", "external-link"); eb.clicked.connect(lambda: s.app.edit_apps()); v3.addWidget(eb, 0, Qt.AlignmentFlag.AlignLeft)
+        return page("Voice commands", "Control the computer with your voice.", c, c2, c3)
+    def _cm_toggle(s, on): s._set("cmd_enable", on); s.cm_always.setEnabled(on); s.cm_name.setEnabled(on)
+    def sync_cmd(s):
+        for w, k in ((s.cm_on, "cmd_enable"), (s.cm_always, "cmd_always")): w.blockSignals(True); w.setChecked(bool(s.cfg.get(k))); w.blockSignals(False); w.update()
     def _mic(s):
         c, v = card("Input device", f"Automatic = a connected headset or Bluetooth headphones are used at once; when you remove them {BRAND} goes back to the Windows default microphone.", "mic")
         s.mic = QComboBox(); s.mic.activated.connect(lambda: s._set("mic", s.mic.currentData())); v.addWidget(row("Microphone", s.mic)); s._fill_mics()
@@ -404,7 +432,7 @@ class SettingsWindow(QWidget):
         s._upd_text(); s._pk(); h = s.app.hook
         s.st.setText(st("ok", "Keyboard hook running") if h.ok else st("bad", "Keyboard hook: " + (h.err or "not running")))
         s.st.setText(s.st.text() + "<br>" + (st("warn", f"The focused app runs as administrator. Start {BRAND} as administrator to type into it.") if s.app.elevated_issue() else st("ok", "Window access normal")))
-    def closeEvent(s, e): s.app.save(); e.accept()
+    def closeEvent(s, e): s.app.save(); e.accept(); QTimer.singleShot(800, __import__("july36.mem", fromlist=["trim"]).trim)
 
 class PermissionDialog(QWidget):
     done = pyqtSignal(); tested = pyqtSignal(float)

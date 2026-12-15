@@ -40,12 +40,13 @@ class Hook:
         s.cb, s.cfg, s.mode = cb, cfg, cfg.get("lang", "uni")
         s.keys, s.supp, s.rec, s.lock, s.fired = set(), set(), False, False, set()
         s.capturing, s.cap_all, s.cap_t, s.used_l3, s.ok, s.err = False, [], 0, False, False, ""
+        s.copy_t = 0.0                                          # when YOU last pressed Ctrl+C / Ctrl+X (our own copies are never seen here)
         s.pbuf, s.pout = "", ""                                 # Banglish: Latin letters of this word / what is typed for them
         s.ks, s.kar, s.ws, s.lc = "idle", "", "start", ""      # kar state, waiting kar, word state (start|in|unk), last typed char
         s.reload(); s.thread = None
     def reload(s):
         s.ptt = parse(s.cfg.get("ptt", "lalt"))
-        s.hot = {"lang": parse(s.cfg.get("hk_lang", "")), "translate": parse(s.cfg.get("hk_translate", ""))}
+        s.hot = {"lang": parse(s.cfg.get("hk_lang", "")), "translate": parse(s.cfg.get("hk_translate", "")), "command": parse(s.cfg.get("hk_command", ""))}
         s.mode = s.cfg.get("lang", "uni"); s.visual = s.cfg.get("kar_order", "visual") == "visual"; s.ks = "idle"
         s.banglish = s.cfg.get("layout", "bijoy") == "banglish"; s.pbuf = s.pout = ""
         s.layout = effective(os.path.join(DATA, "layout.json"), s.cfg.get("layout", "bijoy"))
@@ -163,6 +164,7 @@ class Hook:
             if s.rec and not s._exact(s.ptt) and not all(r & s.keys for r in s.ptt): s._stop_rec(False)
             return False
         # ---- key down ----
+        if name in ("c", "x", "insert") and s.keys & {"lctrl", "rctrl"}: s.copy_t = time.time()
         ptt_names = set().union(*s.ptt) if s.ptt else set()
         if s.rec:
             if name == "esc": s.lock = True; s.supp.add(ident); s._stop_rec(True); return True

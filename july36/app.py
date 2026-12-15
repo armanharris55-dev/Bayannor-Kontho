@@ -4,7 +4,7 @@ import os, sys, threading, time, traceback
 from PyQt6.QtCore import QObject, pyqtSignal, QTimer, QPoint, QUrl
 from PyQt6.QtGui import QDesktopServices, QGuiApplication, QCursor
 from PyQt6.QtWidgets import QSystemTrayIcon, QMenu, QMessageBox
-from . import settings, history, updater, i18n, sounds, mem
+from . import settings, history, updater, i18n, sounds, mem, commands
 from .settings import log
 from .audio import Recorder, refresh as refresh_audio, pick as pick_mic
 from .stt import Engine, clean, model_key, SIZE_TXT
@@ -138,7 +138,7 @@ class July36:
             except Exception: pass          # open bar: always top centre; collapsed: the small arrow on the right edge
         if not s.engine.have(s.cur_key()): s.ensure_model(s.cur_key(), load=False)                  # download only; it loads into RAM when you first speak
         QTimer.singleShot(8000, s.ensure_pack)
-        s._mem_t = QTimer(); s._mem_t.timeout.connect(s._trim_mem); s._mem_t.start(20000); QTimer.singleShot(2500, s._trim_mem)                          # 2.5 GB translation pack: starts by itself a few seconds after the app opens
+        s._mem_t = QTimer(); s._mem_t.timeout.connect(s._trim_mem); s._mem_t.start(8000); QTimer.singleShot(2500, s._trim_mem)                          # 2.5 GB translation pack: starts by itself a few seconds after the app opens
         if s.cfg.get("auto_update", True):                                                          # the start-up check already ran; keep checking while the app stays open all day
             s._upd_timer = QTimer(); s._upd_timer.timeout.connect(lambda: s.cfg.get("auto_update", True) and s.check_updates()); s._upd_timer.start(updater.POLL_EVERY * 1000)
             if s._pending_toast: u, s._pending_toast = s._pending_toast, None; QTimer.singleShot(1500, lambda: s.show_toast(u))                  # declined or timed out on the start-up screen: remind once the app is open
@@ -242,6 +242,11 @@ class July36:
             else: s.cfg["lang"] = "uni"; s.save(); s.ensure_model(s.cur_key(), load=False); s.refresh_note(); s.tb.update()        # back to the last Bangla layout (Unicode or Banglish)
             s.tb.say("English" if s.cfg["lang"] == "en" else ("Banglish" if s.cfg.get("layout") == "banglish" else "Unicode Bangla"), "info", 1200)
         elif name == "translate": threading.Thread(target=s._translate_selection, daemon=True).start()
+        elif name == "command":                                                                       # quick switch: every voice press is a command <-> voice types text
+            if not s.cfg.get("cmd_enable", False): s.tb.say("Turn on voice commands in Settings first", "info", 3000); return
+            on = not s.cfg.get("cmd_always"); s.cfg["cmd_always"] = on
+            s.save(); s.tb.say("Command mode ON: what you say is a command" if on else "Command mode OFF: voice types text again", "info", 2200)
+            if s.settings_win: s.settings_win.sync_cmd()
 
     # ---------- voice ----------
     def asr_lang(s):
@@ -297,11 +302,12 @@ class July36:
                 except Exception as e:
                     log("gemini one-step voice translate failed: " + repr(e)[:200])
                     if getattr(e, "fatal", False): s.b.msg.emit(str(e), "err", 6000)               # then the normal two-step path below (Gemini or offline)
-            s._via = "offline"; lang = s.asr_lang(); t0 = time.time(); text = s._asr(audio, lang)
+            s._via = "offline"; lang = s.asr_lang(); t0 = time.time(); s.engine.hint = commands.vocab(lang) if (s.cfg.get("cmd_enable") and s.cfg.get("cmd_always")) else ""; text = s._asr(audio, lang)
             log(f"{lang} {len(audio) / 16000:.1f}s audio -> {time.time() - t0:.1f}s ({len(text or '')} chars)")      # never write what the user said into the log
             if text is None: s.b.msg.emit("No sound from the microphone. See Settings, Microphone, Test.", "err", 6000); return
             if not text: s.b.msg.emit("Didn't catch that", "info", 1800); return
             text = clean(text, lang, s.cfg.get("auto_punct", True), gemini=(s._via == "gemini")); orig, kind = "", "voice"
+            if s._try_command(text): return                                                          # a voice command (open Excel, minimise the browser ...): done, nothing is typed
             if s.cfg.get("tr_voice"):
                 s.b.msg.emit("Translating…", "proc", 0); src = s.cfg["tr_from"] if s.cfg["tr_from"] != "auto" else (lang if lang in langs.BY else "en")
                 orig = text; text, mode = s.translator.translate(text, src, s.cfg["tr_to"]); kind = "voice+translate"; log("translated via " + mode)
@@ -311,6 +317,17 @@ class July36:
         except Exception as e: log(traceback.format_exc()); s.b.msg.emit("Error: " + (str(e) or e.__class__.__name__)[:80], "err", 6000)
         finally:
             if gen == s._gen: s.b.state.emit("idle"); s.state = "idle"                    # (a cancelled job must not reset a newer recording)
+    def _try_command(s, text):
+        """True = the sentence was meant as a voice command and has been handled (it is not typed). Never logs what you said."""
+        if not s.cfg.get("cmd_enable", False) or s.cfg.get("tr_voice"): return False                # OFF until you turn it on in Settings
+        always = bool(s.cfg.get("cmd_always")); cmd = commands.parse(text, s.cfg.get("cmd_name", ""), need_wake=not always, pending=commands.pending())
+        if cmd is None: return False                                                                  # ordinary dictation
+        if getattr(s._tl, "gen", None) != s._gen: return True                                         # cancelled while it was being understood
+        if cmd == commands.UNKNOWN: s.b.msg.emit(i18n.t("Not understood:") + " " + text.strip()[:48], "info", 3500); return True             # shows what was heard; it is never saved
+        msg, kind = commands.run(cmd); s.b.msg.emit(msg, kind, 3500); return True
+    def edit_apps(s):
+        try: os.startfile(commands.ensure_apps_file())
+        except Exception: log(traceback.format_exc())
     def cloud(s): return s.cfg.get("mode") == "cloud"
     def gemini_on(s): return s.cloud() and bool(s.cfg.get("gemini_key"))
     def set_mode(s, mode):
@@ -348,7 +365,7 @@ class July36:
     def _translate_selection(s):
         """Hotkey on selected text. In a text box (a caret exists) the translation replaces the text; on web pages and other read-only text it
         appears in a card above the selection. Settings, Translation can force one or the other."""
-        old = None
+        old = None; t0 = time.time()
         try:
             if inject.foreground_blocked(): raise inject.Blocked()
             caret, rect = inject.caret_info()
@@ -370,7 +387,9 @@ class July36:
         except inject.Blocked: s.b.msg.emit("Can't reach an administrator window. Run Bayannor Kontho as administrator.", "err", 7000)
         except Exception as e: log(traceback.format_exc()); s.b.msg.emit("Error: " + (str(e) or e.__class__.__name__)[:80], "err", 6000)
         finally:
-            if old is not None: time.sleep(0.4); inject.restore_clipboard(old)
+            if old is not None:
+                time.sleep(0.4)
+                if s.hook.copy_t < t0: inject.restore_clipboard(old)
     def show_tr_chip(s, x, y):
         """Right-click somewhere: show the small Translate chip. Nothing is copied until the user clicks it (so no app is disturbed)."""
         if not s.ready or s.state != "idle": return
@@ -388,16 +407,16 @@ class July36:
         if now - getattr(s, "_probe_t", 0) < 0.5 or getattr(s, "_probing", False): return
         s._probe_t = now
         def probe():
-            s._probing = True; old = None
+            s._probing = True; old = None; t0 = time.time()
             try:
                 time.sleep(0.15)
                 if inject.fg_is_self() or inject.fg_noprobe() or inject.foreground_blocked(): return
-                text, old = inject.copy_selection(0.5)
+                text, old = inject.copy_selection(0.5, auto=True, copied=lambda: s.hook.copy_t)
                 log(f"select probe: ibeam={ib} text={len(text.strip())}")
                 if text.strip(): s.b.rclick.emit(x, y)
             except Exception: log(traceback.format_exc())
             finally:
-                if old is not None: inject.restore_clipboard(old)
+                if old is not None and s.hook.copy_t < t0: inject.restore_clipboard(old)          # if you pressed Ctrl+C yourself, your copy stays
                 s._probing = False
         threading.Thread(target=probe, daemon=True).start()
     def show_tr_card(s, d):
@@ -406,7 +425,7 @@ class July36:
         if getattr(s, "tr_card_win", None):
             try: s.tr_card_win.close()
             except Exception: pass
-        w = TranslateCard(text, out, src, tgt, mode, can_replace, rect, s.cfg); s.tr_card_win = w; w.destroyed.connect(lambda *_: s.save())
+        w = TranslateCard(text, out, src, tgt, mode, can_replace, rect, s.cfg, translate=s.translator.translate); s.tr_card_win = w; w.destroyed.connect(lambda *_: s.save())
         w.replace.connect(lambda t: threading.Timer(0.25, lambda: inject.paste(t, restore=False)).start()); w.study.connect(lambda o, a, b: s.open_study(o, a, b))
         w.show(); w.raise_(); w.activateWindow()
     def open_study(s, text=None, src=None, tgt=None):

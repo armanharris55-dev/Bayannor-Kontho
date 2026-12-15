@@ -48,6 +48,18 @@ if IS_WIN:
     def _combo(mod, key): _send([_ki(mod), _ki(key), _ki(key, 0, KEYUP), _ki(mod, 0, KEYUP)])
     def ctrl_v(): _combo(0x11, 0x56)
     def ctrl_c(): _combo(0x11, 0x43)
+    def clip_seq():
+        """Windows counts every change of the clipboard. Comparing this number tells us whether a copy happened, without writing anything into it."""
+        try: return int(user32.GetClipboardSequenceNumber())
+        except Exception: return 0
+    def clip_plain():
+        """True when the clipboard is empty or holds text only, so borrowing it for a moment cannot lose a picture or files."""
+        try: return user32.CountClipboardFormats() == 0 or bool(user32.IsClipboardFormatAvailable(13))
+        except Exception: return True
+    def keys_down():
+        """Is Shift / Ctrl / Alt / Win held down right now?"""
+        try: return any(user32.GetAsyncKeyState(v) & 0x8000 for v in (0x10, 0x11, 0x12, 0x5B, 0x5C))
+        except Exception: return False
 
     def _elevated(h):
         tok = ctypes.c_void_p(); el = wintypes.DWORD(0); ret = wintypes.DWORD(0)
@@ -126,6 +138,9 @@ else:
     def send_unicode(text): pass
     def ctrl_v(): pass
     def ctrl_c(): pass
+    def clip_seq(): return 0
+    def clip_plain(): return True
+    def keys_down(): return False
     def foreground_blocked(): return False
 
 def _clip():
@@ -138,21 +153,44 @@ def paste(text, restore=True):
     pc = _clip(); old = None
     try: old = pc.paste()
     except Exception: pass
-    pc.copy(text); time.sleep(0.03)
+    pc.copy(text); seq = clip_seq(); time.sleep(0.03)
     ctrl_v()
     if restore and old is not None:
         def back():
             time.sleep(0.5)
+            if seq and clip_seq() != seq: return                      # you copied something in the meantime: keep that
             try: pc.copy(old)
             except Exception: pass
         threading.Thread(target=back, daemon=True).start()
 
-def copy_selection(timeout=0.7):
-    """Copy the selected text of the focused app. Returns (text, old_clipboard)."""
-    pc = _clip(); old = None
+_last_seq = 0
+def copy_selection(timeout=0.7, auto=False, copied=None):
+    """Copy the selected text of the focused app. Returns (text, old_clipboard); old is None when the clipboard was never touched.
+    auto=True is the background check after you select text with the mouse. It is gentle: it waits until Shift/Ctrl/Alt are released (so it can
+    never mix with your own Ctrl+C), leaves a clipboard with a picture or files alone, and gives up at once if you press Ctrl+C yourself.
+    The clipboard change counter tells whether a copy happened, so nothing is written to the clipboard first."""
+    global _last_seq
+    pc = _clip(); t0 = time.time()
+    if auto and not clip_plain(): return "", None
+    if auto:
+        end = time.time() + 1.0
+        while keys_down() and time.time() < end: time.sleep(0.03)
+        if keys_down() or (copied and copied() >= t0): return "", None
+    old = None
     try: old = pc.paste()
     except Exception: pass
-    mark = "\u0000july36-%f" % time.time(); pc.copy(mark); time.sleep(0.03)
+    seq = clip_seq()
+    if seq:                                                              # Windows: watch the change counter
+        ctrl_c(); end = time.time() + timeout; got = ""
+        while time.time() < end:
+            time.sleep(0.04)
+            if clip_seq() != seq:
+                time.sleep(0.03)
+                try: got = pc.paste()
+                except Exception: got = ""
+                _last_seq = clip_seq(); break
+        return got, (old if got else None)
+    mark = "\u0000july36-%f" % time.time(); pc.copy(mark); time.sleep(0.03)      # other systems: marker method
     ctrl_c(); end = time.time() + timeout; got = ""
     while time.time() < end:
         time.sleep(0.04)
@@ -162,6 +200,8 @@ def copy_selection(timeout=0.7):
     return got, old
 
 def restore_clipboard(old):
+    """Put the old clipboard text back, unless somebody (you) has copied something since our copy."""
     if old is None: return
+    if _last_seq and clip_seq() != _last_seq: return
     try: _clip().copy(old)
     except Exception: pass

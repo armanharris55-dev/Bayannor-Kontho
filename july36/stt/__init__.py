@@ -134,5 +134,5 @@ class Engine:
         segs, _ = m.transcribe(audio, language=lang, task="transcribe", beam_size=2 if s.gpu else 1, suppress_tokens=sup,
                                temperature=[0.0, 0.2, 0.4], compression_ratio_threshold=2.0, log_prob_threshold=-1.0,
                                no_speech_threshold=0.6, vad_filter=False, without_timestamps=True, condition_on_previous_text=False, repetition_penalty=1.1,
-                               no_repeat_ngram_size=4, max_new_tokens=int(min(220, max(30, dur * 12))))
+                               no_repeat_ngram_size=4, initial_prompt=(getattr(s, "hint", "") or None), max_new_tokens=int(min(220, max(30, dur * 12))))
         return "".join(x.text for x in segs).strip()

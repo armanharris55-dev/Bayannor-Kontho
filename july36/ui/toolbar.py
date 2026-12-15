@@ -230,8 +230,8 @@ class Toolbar(QWidget):
         s.side = "right"; s.full_pos = QPoint(*cfg["full_pos"]) if cfg.get("full_pos") else None          # screen edge the logo + arrow sits on; where the full bar was
         s.fx = QTimer(s); s.fx.timeout.connect(s._fx)
         s.anim = QTimer(s); s.anim.timeout.connect(s.update)
-        s.poll = QTimer(s); s.poll.timeout.connect(s._outside); s.poll.start(120); s.top = QTimer(s); s.top.timeout.connect(s._keep_top); s.top.start(3000)
-        s.idle = QTimer(s); s.idle.timeout.connect(s._idle_tick); s.idle.start(250)
+        s.poll = QTimer(s); s.poll.timeout.connect(s._outside); s.poll.start(120); s.top = QTimer(s); s.top.timeout.connect(s._keep_top); s.top.start(5000)
+        s.idle = QTimer(s); s.idle.timeout.connect(s._idle_tick); s.idle.start(500)
         s.dock_tab = DockTab(s); s.setMouseTracking(True); s.apply_scale()
     # ---- geometry ----
     def apply_scale(s):

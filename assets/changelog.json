@@ -2,6 +2,21 @@
  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
  "releases": [
   {
+   "version": "2.9.4",
+   "date": "2026-12-15",
+   "changes": [
+    "Voice commands (Bangla and English), switched OFF until you turn them on in Settings, Voice commands. Say your name first, for example 'কণ্ঠ, এক্সেল খোলো'.",
+    "Selecting text no longer gets in the way of copying: the app checks for a selection without writing to your clipboard, waits while Ctrl / Shift / Alt are held, and never replaces something you copied yourself.",
+    "The translation card has language boxes: change the language right there and it translates again, no need to go to the toolbar. The toolbar follows your choice.",
+    "Apps: open or close Excel, Chrome, Camera and any app in the Start Menu; search apps, then 'open 1'. Windows: minimise, maximise, close, snap left or right, split screen, show desktop, screenshot.",
+    "PC: screen off, lock, volume up / down / mute, play / pause / next song. Shut down, restart, sleep and sign out always ask first (say yes or no) and wait 10 seconds so you can stop them.",
+    "When a command is not understood, the bubble shows what was heard so you can say it again. Nothing you say is saved.",
+    "Settings is shorter: Hotkeys and Typing are one page, Translation sits with Voice mode, and a new Voice commands page was added.",
+    "The start-up screen is bigger and always shows the full Bangla name. The name in Settings sits on two lines so it is never cut off.",
+    "Lighter at idle: the app gives unused memory back to Windows every few seconds and wakes up less often."
+   ]
+  },
+  {
    "version": "2.9.3",
    "date": "2026-12-15",
    "changes": [

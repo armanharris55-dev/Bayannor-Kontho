@@ -18,6 +18,8 @@ DEFAULTS = {
     "ptt": "lalt",                 # push-to-talk chord
     "hk_lang": "ctrl+shift+l",     # switch language
     "hk_translate": "ctrl+shift+t",  # translate the selected text
+    "hk_command": "ctrl+shift+k",    # voice commands: every voice press is a command / back to typing
+    "cmd_enable": False, "cmd_always": False, "cmd_name": "কণ্ঠ",   # voice commands: on; need your name first (False) or every press is a command (True); the name
     "mic": "",                     # input device name ("" = Windows default)
     "model_en": "small",           # small | medium (English / other-language speech)
     "device": "cpu",               # cpu (lightest, default) | cuda (graphics card, only if you choose it)

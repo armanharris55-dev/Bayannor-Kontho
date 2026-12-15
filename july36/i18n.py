@@ -156,6 +156,18 @@ def localize(root):
         except Exception: pass
 
 BN.update({
+ "Hotkeys and Typing": "হটকি ও টাইপিং", "Voice mode and Translate": "ভয়েস মোড ও অনুবাদ", "Voice commands": "ভয়েস কমান্ড", "Voice commands: every press is a command / back to typing": "ভয়েস কমান্ড: প্রতিবার কমান্ড / আবার টাইপিং",
+ "Control the computer with your voice.": "নিজের কণ্ঠে কম্পিউটার চালান।",
+ "Say what you want done: open or close an app, minimise or snap a window, screen off, lock, volume. Works in Bangla and English, offline, and uses no extra memory.": "যা করাতে চান বলুন: অ্যাপ খোলা বা বন্ধ, উইন্ডো মিনিমাইজ বা পাশে সাজানো, স্ক্রিন বন্ধ, লক, ভলিউম। বাংলা ও ইংরেজি দুটোতেই চলে, অফলাইনে, বাড়তি মেমরি লাগে না।",
+ "Turn voice commands on": "ভয়েস কমান্ড চালু করুন", "Hold the push-to-talk key and say your name first, for example: কণ্ঠ, এক্সেল খোলো.": "পুশ-টু-টক কী চেপে আগে নিজের নাম বলুন, যেমন: কণ্ঠ, এক্সেল খোলো।",
+ "Every voice press is a command (no name needed)": "প্রতিবার বলাই কমান্ড (নাম লাগবে না)", "Your name for it (you can write several, separated by commas)": "এর জন্য আপনার নাম (কমা দিয়ে একাধিক লেখা যায়)",
+ "What you can say": "যা বলতে পারেন", "My own apps": "আমার নিজের অ্যাপ", "Add any program, file or web address under a name you say (Bangla or English).": "যেকোনো প্রোগ্রাম, ফাইল বা ওয়েব ঠিকানা আপনার বলা নামে যোগ করুন (বাংলা বা ইংরেজি)।",
+ "Edit my apps list": "আমার অ্যাপের তালিকা সম্পাদনা", "Closing asks the app politely, so it can still ask you to save your work. Shut down and restart always ask you first and wait 10 seconds, so you can say no.": "বন্ধ করার সময় অ্যাপকে ভদ্রভাবে অনুরোধ করা হয়, তাই সে সেভ করতে বলতে পারে। পিসি বন্ধ ও রিস্টার্ট আগে আপনার অনুমতি নেয় এবং ১০ সেকেন্ড অপেক্ষা করে, তাই না বলে থামাতে পারবেন।",
+ "Off until you switch it on. Then hold the push-to-talk key and say your name first, for example: কণ্ঠ, এক্সেল খোলো.": "যতক্ষণ চালু না করছেন ততক্ষণ বন্ধ। চালু করলে পুশ-টু-টক কী চেপে আগে নিজের নাম বলুন, যেমন: কণ্ঠ, এক্সেল খোলো।",
+ "Not understood:": "বোঝা যায়নি:", "Change the language and translate again": "ভাষা বদলে আবার অনুবাদ করুন", "Turn on voice commands in Settings first": "আগে সেটিংসে ভয়েস কমান্ড চালু করুন", "Power (asks first: say yes or no)": "পিসি চালানো (আগে জিজ্ঞেস করে: হ্যাঁ বা না বলুন)",
+ "Voice typing is paused while this is on.": "এটি চালু থাকলে ভয়েস টাইপিং বন্ধ থাকে।", "Quick switch:": "দ্রুত বদলাতে:", "Command not understood": "কমান্ড বোঝা যায়নি", "Command mode ON: what you say is a command": "কমান্ড মোড চালু: যা বলবেন তা কমান্ড", "Command mode OFF: voice types text again": "কমান্ড মোড বন্ধ: ভয়েস আবার টাইপ করবে",
+ "Voice commands need Windows": "ভয়েস কমান্ডের জন্য Windows লাগবে", "Could not do that": "করা গেল না",
+
  "A new version is ready": "নতুন সংস্করণ প্রস্তুত", "You have": "আপনার আছে", "Bug fixes and improvements.": "বাগ ফিক্স ও উন্নতি।", "Update available": "আপডেট পাওয়া গেছে",
  "is available": "পাওয়া গেছে", "You have version": "আপনার সংস্করণ", "What's new": "নতুন কী আছে", "Not now": "এখন না", "Continuing in": "চালু হবে", "A new version is available": "নতুন সংস্করণ পাওয়া গেছে",
  "Bayannor Kontho will close and start again by itself after the update.": "আপডেটের পর Bayannor Kontho নিজে বন্ধ হয়ে আবার চালু হবে।", "Installing. Bayannor Kontho will restart in a moment.": "ইনস্টল হচ্ছে। Bayannor Kontho একটু পরে আবার চালু হবে।",

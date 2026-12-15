@@ -20,16 +20,22 @@ class TranslateCard(QWidget):
     """Floating card with the translation. Drag it anywhere (grab the top or the empty edges), resize it with the corner grip (the size is
     remembered, and the text wraps to it). Esc or x closes it. Copy, Replace (when the text can be replaced), Translator pad, and History:
     the earlier translations of selected text, so nothing is lost."""
-    replace = pyqtSignal(str); study = pyqtSignal(str, str, str)
+    replace = pyqtSignal(str); study = pyqtSignal(str, str, str); done = pyqtSignal(int, str, str, str)
 
-    def __init__(s, orig, out, src, tgt, mode, can_replace, anchor, cfg=None):
+    def __init__(s, orig, out, src, tgt, mode, can_replace, anchor, cfg=None, translate=None):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
         s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); s.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose); s.setStyleSheet(CSS); s.M = 18
-        s.out, s.orig, s.src, s.tgt, s.cfg, s.drag, s.hist, s.hl = out, orig, src, tgt, cfg if cfg is not None else {}, None, None, None
+        s.out, s.orig, s.src, s.tgt, s.cfg, s.drag, s.hist, s.hl = out, orig, src, tgt, cfg if cfg is not None else {}, None, None, None; s.fn, s.job = translate, 0
         W = max(300, min(900, int(s.cfg.get("card_w", 460) or 460))); s.fixh = int(s.cfg.get("card_h", 0) or 0)
         s.setMinimumWidth(300 + 2 * s.M); v = QVBoxLayout(s); v.setContentsMargins(s.M + 18, s.M + 14, s.M + 18, s.M + 10); v.setSpacing(10); s.v = v
         hd = QHBoxLayout(); hd.setSpacing(8); il = QLabel(); il.setPixmap(icons.pixmap("languages", ACCENT_HEX, 18, 2.2)); hd.addWidget(il)
-        s.chip = QLabel(); s.chip.setStyleSheet(f"background:{ACCENT_L_HEX};color:{ACCENT_D_HEX};border-radius:11px;padding:3px 11px;font-weight:700"); hd.addWidget(s.chip)
+        s.fc, s.tc = QComboBox(), QComboBox()                                                     # change the languages right here and translate again
+        for row in [langs.AUTO] + langs.L:
+            s.fc.addItem(lname(row[0]), row[0])
+            if row[0] != "auto": s.tc.addItem(lname(row[0]), row[0])
+        ar = QLabel("→"); ar.setStyleSheet(f"color:{ACCENT_D_HEX};font-weight:800;font-size:16px")
+        for c in (s.fc, s.tc): c.setCursor(Qt.CursorShape.PointingHandCursor); c.setMinimumContentsLength(7); c.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon); c.setToolTip(tr("Change the language and translate again")); c.setEnabled(translate is not None)
+        hd.addWidget(s.fc); hd.addWidget(ar); hd.addWidget(s.tc); s.fc.activated.connect(s._retranslate); s.tc.activated.connect(s._retranslate); s.done.connect(s._got)
         s.mt = QLabel(""); s.mt.setObjectName("sub"); hd.addWidget(s.mt)
         hd.addStretch(1); x = QPushButton(); x.setIcon(icons.icon("x", INK_HEX, 16)); x.setIconSize(QSize(16, 16)); x.setFixedSize(32, 32); x.setToolTip(tr("Close")); x.setCursor(Qt.CursorShape.PointingHandCursor)
         x.setStyleSheet(f"QPushButton{{border:1px solid {LINE_HEX};background:#ffffff;border-radius:16px}}QPushButton:hover{{background:#fde8e6;border-color:#e9b3ae}}"); x.clicked.connect(s.close); hd.addWidget(x); v.addLayout(hd)
@@ -62,8 +68,29 @@ class TranslateCard(QWidget):
         except Exception: pass
     def _fill(s, orig, out, src, tgt, mode=""):
         s.out, s.orig, s.src, s.tgt = out, orig, src, tgt
-        s.chip.setText(f"{lname(src) if src != 'auto' else tr('Auto-detect')}  →  {lname(tgt)}"); s.mt.setText(tr(MODE_TXT[mode]) if MODE_TXT.get(mode) else ""); s.body.setPlainText(out)
+        for c, code in ((s.fc, src), (s.tc, tgt)):                                                    # show the pair (setCurrentIndex does not trigger a new translation)
+            i = c.findData(code)
+            if i >= 0: c.setCurrentIndex(i)
+        s.mt.setText(tr(MODE_TXT[mode]) if MODE_TXT.get(mode) else ""); s.body.setPlainText(out)
         o = (orig.strip().replace("\n", " ")); s.ol.setText(o[:140] + ("…" if len(o) > 140 else "")); s.ol.setVisible(bool(o))
+    def _retranslate(s, *_):
+        """You picked another language in the card: translate the same text again, without going to the toolbar."""
+        if not s.fn or not s.orig.strip(): return
+        src, tgt = s.fc.currentData(), s.tc.currentData(); s.job += 1; j = s.job
+        s.cfg["tr_from"], s.cfg["tr_to"] = src, tgt                                              # the toolbar follows your choice
+        s.mt.setText(tr("Translating…"))
+        def run():
+            try: out, mode = s.fn(s.orig, src, tgt); err = ""
+            except Exception as e: out, mode, err = "", "", (str(e) or e.__class__.__name__)[:140]
+            try: s.done.emit(j, out, mode, err)
+            except RuntimeError: pass                                                           # the card was closed meanwhile
+        threading.Thread(target=run, daemon=True).start()
+    def _got(s, j, out, mode, err):
+        if j != s.job: return                                                                    # an older answer: ignore
+        if err: s.mt.setText(err); return
+        s._fill(s.orig, out, s.fc.currentData(), s.tc.currentData(), mode)
+        s.body.document().setTextWidth(s.body.viewport().width()); h = int(s.body.document().size().height()) + 8
+        if not s.fixh and s.body.height() < min(h, 300): s.resize(s.width(), s.height() + min(h, 300) - s.body.height())
     def _copy(s): QApplication.clipboard().setText(s.out); s.cp.setText(tr("Copied")); QTimer.singleShot(1200, lambda: s.cp.setText(tr("Copy")))
     # ---- history: the earlier translations of selected text ----
     def _toggle_hist(s, on):

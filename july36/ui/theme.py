@@ -86,9 +86,9 @@ def brand_name():
     from .. import i18n, BRAND
     return ("বায়ান্নর কন্ঠ", True) if getattr(i18n, "lang", "en") == "bn" else (BRAND, False)
 
-def wordmark_html(px, dark="#0b7a35", red="#d6202f"):
+def wordmark_html(px, dark="#0b7a35", red="#d6202f", stacked=False):
     """Rich text wordmark: first word dark green + second word red, in the brand font."""
     f = load_fonts(); name, bn = brand_name()
     if bn: fam = f.get("bn") or "Nirmala UI"; a, b = "বায়ান্নর", "কন্ঠ"
     else: fam = f.get("en") or "Impact"; a, b = "Bayannor", "Kontho"
-    return f"<span style=\"font-family:'{fam}';font-size:{px}px;color:{dark}\">{a} <span style=\"color:{red}\">{b}</span></span>"
+    return f"<span style=\"font-family:'{fam}';font-size:{px}px;color:{dark}\">{a}{'<br>' if stacked else ' '}<span style=\"color:{red}\">{b}</span></span>"

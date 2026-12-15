@@ -20,7 +20,7 @@ class Splash(QWidget):
         s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); s.setMouseTracking(True)
         s.target, s.disp, s.text, s.t0, s.leaving, s.t_leave = 0.0, 0.0, i18n.t("Starting…"), time.time(), False, 0.0
         s.offer, s.hit, s.hover, s.downloading = None, {}, None, False
-        scr = QGuiApplication.primaryScreen().availableGeometry(); w = int(min(720, scr.width() * 0.6)); s.resize(w, int(w * 0.62)); s.move(scr.center() - s.rect().center()); s.setWindowTitle(BRAND)
+        scr = QGuiApplication.primaryScreen().availableGeometry(); w = int(min(860, scr.width() * 0.72)); s.resize(w, int(w * 0.62)); s.move(scr.center() - s.rect().center()); s.setWindowTitle(BRAND)
         r = random.Random(36); s.bits = [(r.choice(GLYPHS), r.random(), r.random(), 0.16 + r.random() * 0.34, r.random() * 6.28, 0.05 + r.random() * 0.07, r.uniform(-14, 14)) for _ in range(26)]
         s.tm = QTimer(s); s.tm.timeout.connect(s._tick); s.tm.start(33); s.show()
     def progress(s, pct, text=None):
@@ -49,7 +49,12 @@ class Splash(QWidget):
                 return
     def _wordmark(s, p, rect, px):
         """'Bayannor Kontho' in Bungee, or the Bangla name in Baloo Da 2, centred in rect (the number in red)."""
-        name, bn = brand_name(); a, b = name.rsplit(" ", 1); f = font(brand_fam(bn), px); p.setFont(f); fm = QFontMetricsF(f)
+        a, b = "বায়ান্নর", "কন্ঠ"; bn = True                                                          # the start-up card always shows the full Bangla name
+        while True:                                                                                    # shrink until the whole name fits inside the card
+            f = font(brand_fam(bn), px); fm = QFontMetricsF(f)
+            if px <= 20 * 0.5 or fm.horizontalAdvance(a + "  " + b) <= rect.width() - 56 * (rect.width() / 580.0): break
+            px *= 0.94
+        p.setFont(f)
         wa, wb, sp = fm.horizontalAdvance(a), fm.horizontalAdvance(b), fm.horizontalAdvance(" ") * 0.8; x = rect.center().x() - (wa + sp + wb) / 2; base = rect.center().y() + (fm.ascent() - fm.descent()) / 2
         p.setPen(INK); p.drawText(QPointF(x, base), a); p.setPen(RED); p.drawText(QPointF(x + wa + sp, base), b)
     def _button(s, p, key, r, text, k, primary):
@@ -68,7 +73,7 @@ class Splash(QWidget):
             c = QColor(236, 244, 226); c.setAlphaF(al * (0.8 + 0.2 * math.sin(t * 0.9 + ph))); p.setPen(c); p.setFont(font(SERIF, 70 * k * (0.6 + fs * 2.6), True))
             p.save(); p.translate(fx * W + math.sin(t * 0.35 + ph) * 12 * k, fy * H + math.cos(t * 0.28 + ph) * 10 * k - ((t * 6 * fs) % 12) * k); p.rotate(rot + math.sin(t * 0.3 + ph) * 3)
             p.drawText(QRectF(-120 * k, -120 * k, 240 * k, 240 * k), Qt.AlignmentFlag.AlignCenter, ch); p.restore()
-        cw, ch_ = 468 * k, 214 * k; cx, cy = (W - cw) / 2, 74 * k; card = QRectF(cx, cy, cw, ch_); off = 9 * k
+        cw, ch_ = 580 * k, 226 * k; cx, cy = (W - cw) / 2, 74 * k; card = QRectF(cx, cy, cw, ch_); off = 9 * k
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(SHADOW); p.drawRoundedRect(card.translated(off, off), 6 * k, 6 * k)                                 # hard offset shadow
         p.setBrush(CARD); p.setPen(QPen(QColor("#14301f"), 2.2 * k)); p.drawRoundedRect(card, 6 * k, 6 * k)
         p.setPen(RED); p.setFont(font(SERIF, 26 * k, True)); p.drawText(QRectF(cx + 14 * k, cy + 6 * k, 48 * k, 38 * k), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, "ক")
