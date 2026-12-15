@@ -3,11 +3,22 @@ import os, sys, tempfile, traceback
 if getattr(sys, "frozen", False) and sys.stdout is None: sys.stdout = sys.stderr = open(os.devnull, "w")
 os.environ.setdefault("QT_LOGGING_RULES", "qt.text.font.db=false")
 
+def _crash_guard():
+    """An error in any slot or thread is written to log.txt instead of closing the app."""
+    import threading, faulthandler
+    from july36 import settings
+    def hook(t, v, tb): settings.log("UNCAUGHT: " + "".join(traceback.format_exception(t, v, tb)))
+    sys.excepthook = hook
+    threading.excepthook = lambda a: hook(a.exc_type, a.exc_value, a.exc_traceback)
+    try: faulthandler.enable(open(os.path.join(settings.DATA, "crash.txt"), "a"))
+    except Exception: pass
+
 def main():
     from PyQt6.QtCore import QLockFile, Qt
     from PyQt6.QtWidgets import QApplication, QMessageBox
     from july36.ui.theme import app_icon
     from july36 import settings
+    _crash_guard()
     app = QApplication(sys.argv); app.setQuitOnLastWindowClosed(False); app.setApplicationName("BayannorKontho")
     if "--make-icon" in sys.argv:
         app_icon()[1].save(os.path.join(settings.BASE, "july36.ico"), "ICO"); return 0

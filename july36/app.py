@@ -243,7 +243,7 @@ class July36:
             s.tb.say("English" if s.cfg["lang"] == "en" else ("Banglish" if s.cfg.get("layout") == "banglish" else "Unicode Bangla"), "info", 1200)
         elif name == "translate": threading.Thread(target=s._translate_selection, daemon=True).start()
         elif name == "command":                                                                       # quick switch: every voice press is a command <-> voice types text
-            if not s.cfg.get("cmd_enable", False): s.tb.say("Turn on voice commands in Settings first", "info", 3000); return
+            if not s.cfg.get("cmd_enable", False): s.tb.say("Voice commands are coming soon", "info", 3000); return
             on = not s.cfg.get("cmd_always"); s.cfg["cmd_always"] = on
             s.save(); s.tb.say("Command mode ON: what you say is a command" if on else "Command mode OFF: voice types text again", "info", 2200)
             if s.settings_win: s.settings_win.sync_cmd()

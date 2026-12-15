@@ -1,7 +1,7 @@
 """System-wide low-level keyboard hook (WH_KEYBOARD_LL).
 Jobs: (1) push-to-talk, (2) global hotkeys, (3) Unicode Bangla typing from physical keys (Unicode mode only).
 Ctrl / Alt / Win shortcuts are never touched (the left Alt is only *observed* for push-to-talk)."""
-import sys, threading, time, traceback
+import re, sys, threading, time, traceback
 from . import inject
 import os
 from .layout import effective, ROWS
@@ -28,7 +28,10 @@ PRE_KAR = "\u09bf\u09c7\u09c8"            # ি ে ৈ are written BEFORE the c
 KAR_VOWEL = {"\u09bf": "\u0987", "\u09c0": "\u0988", "\u09c1": "\u0989", "\u09c2": "\u098a", "\u09c3": "\u098b", "\u09c7": "\u098f",
              "\u09c8": "\u0990", "\u09be": "\u0986", "\u09cb": "\u0993", "\u09cc": "\u0994"}
 NAV_VK = {0x08, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2E}      # backspace, page/home/end, arrows, delete: cursor context becomes unknown
-def is_cons(c): return len(c) == 1 and ("\u0995" <= c <= "\u09b9" or c in "\u09dc\u09dd\u09df\u09ce\u09f0\u09f1")
+def is_cons(c): return len(c) in (1, 2) and (c[1:] in ("", "\u09bc")) and ("\u0995" <= c[0] <= "\u09b9" or c[0] in "\u09dc\u09dd\u09df\u09ce\u09f0\u09f1")
+# the last syllable on screen (consonant cluster + vowel sign + marks): a reph typed after it has to be moved in front of it
+SYL = re.compile("(?:[\u0995-\u09b9\u09dc-\u09df\u09f0\u09f1]\u09bc?\u09cd)*[\u0995-\u09b9\u09dc-\u09df\u09f0\u09f1]\u09bc?(?:\u09cd[\u09af\u09b0])*[\u09be-\u09c4\u09c7\u09c8\u09cb\u09cc\u09d7]?[\u0981-\u0983]?$")
+REPH = "\u09b0\u09cd"
 def is_word(c): return bool(c) and "\u0980" <= c <= "\u09ff" and not ("\u09e6" <= c <= "\u09ef") and c != "\u09f3"
 
 PH_NORMAL = ["`1234567890-=", "qwertyuiop[]\\", "asdfghjkl;'", "zxcvbnm,./"]
@@ -71,8 +74,8 @@ class Hook:
 
     # ---- Unicode Bangla output with Bijoy-style visual kar order ----
     def _out(s, text):
-        inject.send_unicode(text); s.lc = text[-1] if text else s.lc; s.ws = "in" if is_word(s.lc) else "start"
-    def _bs(s): inject.tap(0x08)
+        inject.send_unicode(text); s.buf = (getattr(s, "buf", "") + text)[-24:]; s.lc = text[-1] if text else s.lc; s.ws = "in" if is_word(s.lc) else "start"
+    def _bs(s): inject.tap(0x08); s.buf = getattr(s, "buf", "")[:-1]
     def _emit_kar(s):
         """A kar that no consonant followed: at the start of a word it is the full vowel (ই এ ঐ), otherwise the bare sign."""
         k = s.kar; s._out((KAR_VOWEL.get(k) or k) if s.ws == "start" else k)
@@ -84,7 +87,7 @@ class Hook:
         elif s.ks == "hasanta":
             try: s._out(s.kar)
             except Exception: pass
-        s.ks = "idle"; s.ws = "unk" if unk else "start"; s.lc = ""; s.pbuf = s.pout = ""
+        s.ks = "idle"; s.ws = "unk" if unk else "start"; s.lc = ""; s.buf = ""; s.pbuf = s.pout = ""
     def _type(s, ch):
         """Type one Bangla character. Visual order: ি ে ৈ typed first are placed after the consonant (cluster)."""
         if ch in KAR_VOWEL and s.lc == "্" and s.ks == "idle":
@@ -94,8 +97,17 @@ class Hook:
             st = s.ks
             if st == "wait":
                 if is_cons(ch): s._out(ch + s.kar); s.ks = "cons"; return
+                if s.kar == "\u09c7" and ch in ("\u09be", "\u09d7"): s._out("\u0993" if ch == "\u09be" else "\u0994"); s.ks = "idle"; return   # ে + া with no consonant = ও, ে + ৗ = ঔ
+                if ch == REPH: s._emit_kar(); s.ks = "idle"; s._out(ch); return
                 s._emit_kar(); s.ks = "idle"
             elif st == "cons":
+                if ch == "\u09bc" or (len(ch) > 1 and ch.startswith("\u09cd")): s._bs(); s._out(ch); s._out(s.kar); return       # nukta (য়) / phala goes before the kar, never after it
+                if ch == REPH:                                                                                                      # reph is typed after the syllable but written before it
+                    m = SYL.search(s.buf)
+                    if m:
+                        syl = m.group(0)
+                        for _ in syl: s._bs()
+                        s._out(REPH + syl); return
                 if ch == "\u09cd": s._bs(); s._out(ch); s.ks = "hasanta"; return              # conjunct: move the kar behind the cluster
                 if s.kar == "\u09c7" and ch in ("\u09be", "\u09d7"): s._bs(); s._out("\u09cb" if ch == "\u09be" else "\u09cc"); s.ks = "idle"; return   # ে + া = ো, ে + ৗ = ৌ
                 s.ks = "idle"
@@ -103,6 +115,13 @@ class Hook:
                 if is_cons(ch): s._out(ch + s.kar); s.ks = "cons"; return
                 s._out(s.kar); s.ks = "idle"
             if ch in PRE_KAR: s.kar = ch; s.ks = "wait"; return                                 # shown only once the consonant is typed
+        if ch == "\u09bc" and s.lc and is_cons(s.lc) and not s.buf.endswith("\u09bc"): s._out(ch); return                  # nukta right after a consonant
+        if ch == REPH and getattr(s, "buf", ""):
+            m = SYL.search(s.buf)
+            if m:
+                syl = m.group(0)
+                for _ in syl: s._bs()
+                s._out(REPH + syl); return
         if ch == "\u09be" and s.lc == "\u0985" and s.ws == "in": s._bs(); s._out("\u0986"); return   # অ + া = আ
         if ch in KAR_VOWEL and s.ws == "start": s._out(KAR_VOWEL[ch]); return                 # kar at the start of a word = the whole vowel
         s._out(ch)
@@ -189,7 +208,7 @@ class Hook:
             if ch:
                 if lvl >= 2: s.used_l3 = True
                 try:
-                    for c in ch: s._type(c)                      # a key may hold several characters (reph = র + ্)
+                    for c in ([ch] if ch == REPH else ch): s._type(c)                      # a key may hold several characters (ya-phala = ্ + য); the reph key is one unit
                 except Exception: log(traceback.format_exc()); return False
                 s.supp.add(ident); return True
             if name == "backspace" or vk == 0x08:

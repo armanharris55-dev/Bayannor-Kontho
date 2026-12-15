@@ -1,4 +1,4 @@
-# July 36 - one-click release.  Run it from this folder:   .\release.ps1        (or  .\release.ps1 -Version 2.5  to choose the number)
+# Bayannor Kontho - one-click release.  Run it from this folder:   .\release.ps1        (or  .\release.ps1 -Version 2.5  to choose the number)
 # 1) copies this new code over C:\Users\<you>\Desktop\july36   2) picks the next version number   3) builds + installs   4) asks you to test   5) pushes to GitHub and tags it
 param([string]$Version = "")
 $ErrorActionPreference = "Stop"
@@ -8,14 +8,14 @@ $dst = Join-Path $env:USERPROFILE "Desktop\july36"
 if (-not (Test-Path $dst)) { throw "Desktop\july36 folder not found: $dst" }
 $gh = Get-ChildItem "$env:LOCALAPPDATA\GitHubDesktop\app-*\resources\app\git\cmd" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
 if ($gh) { $env:Path += ";" + $gh.FullName }
-Get-Process July36, python -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process BayannorKontho, July36, python -ErrorAction SilentlyContinue | Stop-Process -Force
 
 # 1) new code -> Desktop\july36 (your .git, .venv, models and old builds are left alone)
 Write-Host "Copying the new code..." -ForegroundColor Cyan
 robocopy $src $dst /E /XD .git .venv dist build installer models __pycache__ /XF release.ps1 *.pyc july36.ico build_log.txt /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "copy failed (robocopy code $LASTEXITCODE)" }
 Set-Location $dst
-if (-not (Select-String -Path "july36\ui\kit.py" -Pattern "class Toggle" -Quiet)) { throw "new UI code did not arrive" }
+if (-not (Select-String -Path "july36\ui\toolbar.py" -Pattern "class DockTab" -Quiet)) { throw "new UI code did not arrive" }
 if (-not (Select-String -Path "july36\app.py" -Pattern "set_mode" -Quiet)) { throw "app.py looks old" }
 
 # 2) version = last release + 0.1 (the number must grow every release, or nobody gets the update)
@@ -32,15 +32,15 @@ $ver = $Version
 # 3) build + install
 $started = Get-Date
 .\build_all.ps1
-$exe = Get-Item ".\installer\July36-Windows-Setup-x64.exe"
+$exe = Get-Item ".\installer\Bayannor-Kontho-Windows-Setup-x64.exe"
 if ($exe.LastWriteTime -lt $started) { throw "The installer was not rebuilt" }
 $p = Start-Process $exe.FullName -PassThru
 $p.WaitForExit()
 
-# 4) test (a message box, because July 36's Bangla keyboard would turn a typed 'yes' into Bangla letters)
+# 4) test (a message box, because Bayannor Kontho's Bangla keyboard would turn a typed 'yes' into Bangla letters)
 Add-Type -AssemblyName PresentationFramework
-$msg = "July 36 version $ver is installed.`n`nCheck:`n1) Settings (bottom-left of the toolbar) looks like the new design and says Version $ver`n2) Hold the hotkey, speak: a 'Typing...' pill appears with an X - press X, nothing is typed`n3) Mode button: Cloud / Offline`n4) Gemini AI > Test key`n`nAll good? Press YES to publish on GitHub. Otherwise NO."
-$r = [System.Windows.MessageBox]::Show($msg, "July 36 release", "YesNo", "Question")
+$msg = "Bayannor Kontho version $ver is installed.`n`nCheck:`n1) Settings (bottom-left of the toolbar) looks like the new design and says Version $ver`n2) Hold the hotkey, speak: a 'Typing...' pill appears with an X - press X, nothing is typed`n3) Mode button: Cloud / Offline`n4) Gemini AI > Test key`n`nAll good? Press YES to publish on GitHub. Otherwise NO."
+$r = [System.Windows.MessageBox]::Show($msg, "Bayannor Kontho release", "YesNo", "Question")
 if ($r -ne "Yes") { Write-Host "Not uploaded." -ForegroundColor Yellow; return }
 
 # 5) GitHub

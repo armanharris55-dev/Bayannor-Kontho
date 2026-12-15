@@ -1,5 +1,5 @@
 import math, sys, time
-from PyQt6.QtCore import Qt, QRect, QRectF, QPoint, QPointF, QTimer, QPropertyAnimation, QEasingCurve, pyqtSignal
+from PyQt6.QtCore import Qt, QRect, QRectF, QPoint, QPointF, QTimer, QPropertyAnimation, QParallelAnimationGroup, QEasingCurve, pyqtSignal
 from PyQt6.QtGui import QPainter, QCursor, QGuiApplication, QFontMetrics, QColor, QPen
 from PyQt6.QtWidgets import QWidget, QListWidget, QListWidgetItem, QCheckBox, QPushButton, QLabel, QVBoxLayout, QHBoxLayout, QMenu
 from .theme import *
@@ -155,6 +155,13 @@ class Bubble(Popup):
         if s.kind == "proc":                                                                                      # close while typing / translating: throw the result away
             xr = s._xrect(); p.setBrush(QColor("#eef1ee") if not s.xhov else QColor("#f9d6d9")); p.setPen(Qt.PenStyle.NoPen); p.drawEllipse(xr); p.drawPixmap(int(xr.center().x() - 7 * k), int(xr.center().y() - 7 * k), icons.pixmap("x", RED_HEX if s.xhov else MUTED_HEX, 14 * k, 2.6))
 
+class FlyGhost(QWidget):
+    """A soft green shadow of the bar that flies between the edge tab and the bar's place (open / close animation)."""
+    def __init__(s):
+        super().__init__(None, NOFOCUS | Qt.WindowType.WindowTransparentForInput); s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+    def paintEvent(s, e):
+        p = QPainter(s); p.fillRect(s.rect(), QColor(11, 122, 53, 120)); p.setPen(QPen(QColor(242, 182, 50, 220), 2)); p.drawRect(s.rect().adjusted(1, 1, -2, -2))
+
 class DockTab(QWidget):
     """The small square tab on the RIGHT edge of the screen. It never moves away, so the user never has to travel with the mouse:
     * toolbar hidden: logo + arrow; after 4 s the logo slides away and only the arrow stays. Click the arrow = the toolbar opens (top centre).
@@ -162,23 +169,22 @@ class DockTab(QWidget):
     Drag it up/down to move it along the edge."""
     HIDE_LOGO_AFTER = 4000
     def __init__(s, tb):
-        super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.tb = tb; s.hov = False; s.p0 = None; s.dragging = False; s.lt = 0.0; s.press = False; s.pulse = 0.0; s.pt = QTimer(s); s.pt.timeout.connect(s._pulse)
+        super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); s.tb = tb; s.hov = False; s.p0 = None; s.dragging = False; s.lt = 0.0; s.press = False; s.pulse = 0.0; s.pt = QTimer(s); s.pt.timeout.connect(s._pulse); s.bt = QTimer(s); s.bt.timeout.connect(lambda: (not s.tb.isVisible()) and s.update()); s.bt.start(60)
         s.hide_t = QTimer(s); s.hide_t.setSingleShot(True); s.hide_t.timeout.connect(lambda: s.slide.start(16))
         s.slide = QTimer(s); s.slide.timeout.connect(s._slide)
         s.setMouseTracking(True); s.setCursor(Qt.CursorShape.PointingHandCursor); s.place()
     def _k(s): return s.tb.k if hasattr(s.tb, "k") else 0.9
-    def _aw(s): return max(16, int(18 * s._k() + 4))                                       # arrow part (slimmer)
+    def _aw(s): return max(30, int(34 * s._k()))                                       # arrow part (slimmer)
     def _lw(s): return max(16, int(18 * s._k() + 4)) + 4                                    # logo part when it is shown
     def _range(s, a): return a.top() + TOP_BAND, max(a.top() + TOP_BAND, a.bottom() - s.height() - 6)
     def place(s):
-        w = s._aw() + int(s._lw() * s.lt); h = max(32, int(36 * s._k() + 6)); s.resize(w, h)
+        w = s._aw() + 9 + int(s._lw() * s.lt); h = max(70, int(78 * s._k())); s.resize(w, h)
         g = s.tb.frameGeometry(); scr = QGuiApplication.screenAt(g.center()) or QGuiApplication.primaryScreen(); a = scr.availableGeometry(); lo, hi = s._range(a)
         y = s.tb.cfg.get("dock_y"); y = (a.center().y() - h // 2) if y is None else y
         s.move(a.right() + 1 - w, min(max(lo, int(y)), hi))
     def set_open(s, opened):
         s.hide_t.stop(); s.slide.stop()
-        if opened: s.lt = 0.0                                                                # open: only the close mark
-        else: s.lt = 1.0; s.hide_t.start(s.HIDE_LOGO_AFTER)                                  # hidden: logo + arrow, the logo leaves after 4 s
+        s.lt = 0.0                                                                           # always the same slim tab; no sliding logo
         s.place(); s.update()
     def _pulse(s):
         s.pulse = max(0.0, s.pulse - 0.09)
@@ -189,18 +195,25 @@ class DockTab(QWidget):
         if s.lt < 0.03: s.lt = 0.0; s.slide.stop()
         s.place(); s.update()
     def paintEvent(s, e):
-        p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform); r = s.rect(); aw = s._aw()
-        p.setBrush(PRESS if s.press else (HOVER if s.hov else WHITE)); p.setPen(QPen(LINE, 1)); p.drawRect(r.adjusted(0, 0, 0, -1))            # square, thin border
-        if s.pulse > 0:                                                                                                  # click animation: a soft green wave
-            a = 1.0 - s.pulse; q = QColor(11, 122, 53, int(70 * s.pulse)); p.setPen(Qt.PenStyle.NoPen); p.setBrush(q); p.drawEllipse(QPointF(r.right() - aw / 2, r.center().y()), max(r.width(), r.height()) * 0.2 + a * r.height() * 0.8, max(r.width(), r.height()) * 0.2 + a * r.height() * 0.8)
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(ACCENT); p.drawRect(0, 0, 2, r.height())                              # thin green edge on the inner side
-        opened = s.tb.isVisible()
-        if s.lt > 0.05 and not opened:
-            lg = s.tb.logo or app_icon()[1]; side = aw - 6; dpr = s.devicePixelRatioF()
-            sc = lg.scaled(int(side * dpr), int(side * dpr), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation); sc.setDevicePixelRatio(dpr)
-            p.save(); p.setClipRect(0, 0, r.width() - aw, r.height()); p.drawPixmap(int(r.width() - aw - s._lw() * s.lt + 5), int(r.center().y() - sc.height() / dpr / 2), sc); p.restore()
-        cx = r.width() - aw // 2 + 1; ic = 16 + int(3 * s.pulse)
-        p.drawPixmap(int(cx - ic / 2), int(r.center().y() - ic / 2), icons.pixmap("x" if opened else "chevron-left", MUTED_HEX if opened else ACCENT_HEX, 16 + int(3 * s.pulse), 2.6))
+        import math
+        from PyQt6.QtGui import QLinearGradient, QBrush, QPainterPath
+        p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); r = s.rect(); opened = s.tb.isVisible(); dn = s.press
+        br = 0.5 + 0.5 * math.sin(time.time() * 3.0)                                                                        # slow breathing while the bar is hidden
+        rr = QRectF(9, 2, r.width() - 9 + 14, r.height() - 6); rad = 13.0; p.setPen(Qt.PenStyle.NoPen)
+        for i in range(7): p.setBrush(QColor(0, 30, 10, 16)); p.drawRoundedRect(rr.adjusted(-i, 3 - i * 0.4 + 1, 0, i * 0.4 + 3), rad + i, rad + i)           # soft shadow on the screen
+        body = QPainterPath(); body.addRoundedRect(rr, rad, rad)
+        g = QLinearGradient(0, rr.top(), 0, rr.bottom())                                                                     # 3D: light top, deep bottom
+        top, bot = (QColor("#0a7a38"), QColor("#2bc46a")) if dn else (QColor("#38d27a"), QColor("#075c2a")); g.setColorAt(0, top); g.setColorAt(0.55, QColor("#0b8a3f") if not dn else QColor("#0a6a30")); g.setColorAt(1, bot)
+        p.setBrush(QBrush(g)); p.drawPath(body)
+        hl = QLinearGradient(0, rr.top(), 0, rr.top() + rr.height() * 0.5); hl.setColorAt(0, QColor(255, 255, 255, 0 if dn else 95)); hl.setColorAt(1, QColor(255, 255, 255, 0))
+        p.setBrush(QBrush(hl)); p.drawRoundedRect(QRectF(rr.x() + 2, rr.y() + 2, rr.width(), rr.height() * 0.5), rad - 2, rad - 2)       # glossy top
+        if s.hov: p.setBrush(QColor(255, 255, 255, 36)); p.drawPath(body)
+        p.setBrush(Qt.BrushStyle.NoBrush); p.setPen(QPen(QColor(242, 182, 50, 255 if opened else int(150 + 105 * br)), 2)); p.drawPath(body)    # gold rim, glows while hidden
+        if s.pulse > 0:
+            a = 1.0 - s.pulse; p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(255, 255, 255, int(90 * s.pulse))); p.drawEllipse(QPointF(rr.center().x() - 4, rr.center().y()), 6 + a * rr.height() * 0.5, 6 + a * rr.height() * 0.5)
+        ic = 20 + int(3 * s.pulse); cx = rr.x() + (r.width() - rr.x()) / 2 + 1 - (0 if opened else int(3 * br)); cy = r.center().y() + (1 if dn else 0); nm = "x" if opened else "chevron-left"
+        p.drawPixmap(int(cx - ic / 2) + 1, int(cy - ic / 2) + 2, icons.pixmap(nm, "#043d1a", ic, 3.0))                         # engraved shadow under the arrow
+        p.drawPixmap(int(cx - ic / 2), int(cy - ic / 2), icons.pixmap(nm, "#ffffff", ic, 2.8))
         s.setToolTip(tr("Hide the toolbar") if opened else tr("Show the toolbar"))
     def enterEvent(s, e): s.hov = True; s.update()
     def leaveEvent(s, e): s.hov = False; s.update()
@@ -286,11 +299,23 @@ class Toolbar(QWidget):
     def set_collapsed(s, on):
         """on = hide the bar (only the small eye on the right screen edge stays); off = show the bar again at the top centre."""
         s._close_popups(); s.bubble.hide(); s.faded = False; s.hover = None; s.t_act = time.time(); s.setWindowOpacity(1.0)
+        was = s.isVisible(); gm = s.frameGeometry(); box = QRect(gm.x() + M, gm.y() + M, s.total(), s.box_h)
         s.cfg["collapsed"] = bool(on); s.dock_tab.set_open(not on); s.dock_tab.show()
-        if on: s.hide()
+        if on:
+            s.hide()
+            if was: s._fly(box, s.dock_tab.geometry())                                        # the bar shrinks back into the tab
         else:
-            s.move(s.default_pos()); s.show(); s.raise_(); s.fade_in()
+            s.move(s.default_pos()); s.show(); s.raise_(); s.fade_in(); gm = s.frameGeometry()
+            s._fly(s.dock_tab.geometry(), QRect(gm.x() + M, gm.y() + M, s.total(), s.box_h))  # a shadow flies out of the tab and the bar lands on it
         s.dock_tab.update(); s.moved.emit()
+    def _fly(s, a, b):
+        try:
+            if getattr(s, "_ghost", None): s._ghost.close()
+            gh = FlyGhost(); s._ghost = gh; gh.setGeometry(a); gh.show()
+            g = QPropertyAnimation(gh, b"geometry", gh); g.setDuration(360); g.setStartValue(a); g.setEndValue(b); g.setEasingCurve(QEasingCurve.Type.OutCubic)
+            o = QPropertyAnimation(gh, b"windowOpacity", gh); o.setDuration(360); o.setStartValue(0.95); o.setEndValue(0.0)
+            grp = QParallelAnimationGroup(gh); grp.addAnimation(g); grp.addAnimation(o); grp.finished.connect(gh.close); gh._grp = grp; grp.start()
+        except Exception: pass
     def start(s):
         """App start: the eye is always there; the bar opens unless the user had hidden it."""
         s.dock_tab.set_open(not s.cfg.get("collapsed")); s.dock_tab.show()
@@ -332,7 +357,7 @@ class Toolbar(QWidget):
             return
         busy = s.state != "idle" or s.pc is not None or s.menu_open or any(pp and pp.isVisible() for pp in (s.lp, s.tp)) or (s.bubble and s.bubble.isVisible())
         if busy or over: s.t_act = now
-        if c.get("autohide", True) and not c.get("collapsed") and now - s.t_act > max(2.0, float(c.get("hide_after", 4))): s.fade()
+        if c.get("autohide", False) and not c.get("collapsed") and now - s.t_act > max(2.0, float(c.get("hide_after", 4))): s.fade()
     # ---- painting ----
     def _fit(s, text, w, px, bold=True):
         f = font(SANS, px, bold)

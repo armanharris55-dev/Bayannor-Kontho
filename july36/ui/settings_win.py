@@ -68,6 +68,18 @@ def btn(text, icon=None, name=None, color=INK_HEX):
     if name: b.setObjectName(name)
     return b
 
+def coming_soon(inner):
+    """The real page stays visible but blurred and locked, with a 'Coming soon' badge on top."""
+    from PyQt6.QtWidgets import QGraphicsBlurEffect, QStackedLayout
+    host = QWidget(); st = QStackedLayout(host); st.setStackingMode(QStackedLayout.StackingMode.StackAll)
+    be = QGraphicsBlurEffect(); be.setBlurRadius(9); inner.setGraphicsEffect(be); inner.setEnabled(False)
+    ov = QWidget(); ol = QVBoxLayout(ov); ol.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    b = QFrame(); b.setObjectName("soon"); b.setStyleSheet("QFrame#soon{background:rgba(255,255,255,225);border-radius:18px}QLabel{background:transparent}")
+    bl = QVBoxLayout(b); bl.setContentsMargins(40, 26, 40, 26); bl.setSpacing(6)
+    t = QLabel(tr("Coming soon")); t.setObjectName("h1"); t.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    u = QLabel(tr("Voice commands are on the way.")); u.setObjectName("sub"); u.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    bl.addWidget(t); bl.addWidget(u); ol.addWidget(b); st.addWidget(inner); st.addWidget(ov); st.setCurrentWidget(ov); return host
+
 def page(title, sub, *cards):
     sc = QScrollArea(); sc.setWidgetResizable(True); sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     w = QWidget(); w.setObjectName("page"); w.setStyleSheet("QWidget#page{background:transparent}"); v = QVBoxLayout(w); v.setContentsMargins(34, 28, 34, 28); v.setSpacing(16)
@@ -182,7 +194,7 @@ class SettingsWindow(QWidget):
             ww = QWidget(); hh = QHBoxLayout(ww); hh.setContentsMargins(0, 0, 0, 0); hh.addWidget(sl, 1); hh.addWidget(lb); v2.addWidget(row(label, ww)); return sl
         s.tw = dim("tb_w", 60, 140, "Toolbar width"); s.th = dim("tb_h", 70, 140, "Toolbar height")
         nw = QLabel("Narrower or lower makes the toolbar shorter; the words inside shrink to fit. Wider or taller gives them more room."); nw.setWordWrap(True); nw.setObjectName("sub"); v2.addWidget(nw)
-        s.ah = Switch("Fade the toolbar when I am not using it", "Keeps your screen clear while you work."); s.ah.setChecked(s.cfg.get("autohide", True)); s.ah.toggled.connect(lambda x: s._set("autohide", x)); v2.addWidget(s.ah)
+        s.ah = Switch("Fade the toolbar when I am not using it", "Keeps your screen clear while you work."); s.ah.setChecked(s.cfg.get("autohide", False)); s.ah.toggled.connect(lambda x: s._set("autohide", x)); v2.addWidget(s.ah)
         s.ha = secs((2, 3, 4, 5, 6, 8, 10, 15, 20, 30), int(s.cfg.get("hide_after", 4))); s.ha.activated.connect(lambda: s._set("hide_after", s.ha.currentData())); v2.addWidget(row("Fade after", s.ha))
         s.ca = secs((3, 4, 5, 6, 8, 10, 15, 20, 30, 60), int(s.cfg.get("collapse_after", 6)), True); s.ca.activated.connect(lambda: s._set("collapse_after", s.ca.currentData())); v2.addWidget(row("Then collapse to the logo after", s.ca))
         n = QLabel("A faded toolbar is see-through and ignores clicks. Double-click it to bring it back. When it is hidden, click the eye on the right edge of the screen to open it."); n.setWordWrap(True); n.setObjectName("sub"); v2.addWidget(n)
@@ -227,7 +239,7 @@ class SettingsWindow(QWidget):
         sf = QLabel("Closing asks the app politely, so it can still ask you to save your work. Shut down and restart always ask you first and wait 10 seconds, so you can say no."); sf.setWordWrap(True); sf.setObjectName("sub"); v2.addWidget(sf)
         c3, v3 = card("My own apps", "Add any program, file or web address under a name you say (Bangla or English).", "folder-open")
         eb = btn("Edit my apps list", "external-link"); eb.clicked.connect(lambda: s.app.edit_apps()); v3.addWidget(eb, 0, Qt.AlignmentFlag.AlignLeft)
-        return page("Voice commands", "Control the computer with your voice.", c, c2, c3)
+        return coming_soon(page("Voice commands", "Control the computer with your voice.", c, c2, c3))
     def _cm_toggle(s, on): s._set("cmd_enable", on); s.cm_always.setEnabled(on); s.cm_name.setEnabled(on)
     def sync_cmd(s):
         for w, k in ((s.cm_on, "cmd_enable"), (s.cm_always, "cmd_always")): w.blockSignals(True); w.setChecked(bool(s.cfg.get(k))); w.blockSignals(False); w.update()
@@ -312,7 +324,7 @@ class SettingsWindow(QWidget):
         s.ts = QComboBox(); s.ts.addItem("Automatic: replace in text boxes, show a card on web pages", "auto"); s.ts.addItem("Always show a card above the text", "popup"); s.ts.addItem("Always replace the selected text", "replace")
         s.ts.setCurrentIndex(max(0, s.ts.findData(s.cfg.get("tr_selection", "auto")))); s.ts.activated.connect(lambda: s._set("tr_selection", s.ts.currentData())); v0.addWidget(row("When I translate selected text", s.ts))
         s.tsel = QComboBox(); s.tsel.addItem("Show the small Translate button (click it to translate)", "button"); s.tsel.addItem("Translate at once and show the card", "auto"); s.tsel.addItem("Do nothing", "off")
-        s.tsel.setCurrentIndex(max(0, s.tsel.findData(s.cfg.get("tr_select", "button")))); s.tsel.activated.connect(lambda: s._set("tr_select", s.tsel.currentData())); v0.addWidget(row("When I select text and let go of the mouse", s.tsel))
+        s.tsel.setCurrentIndex(max(0, s.tsel.findData(s.cfg.get("tr_select", "off")))); s.tsel.activated.connect(lambda: s._set("tr_select", s.tsel.currentData())); v0.addWidget(row("When I select text and let go of the mouse", s.tsel))
         def cdim(key, lo, hi, label, auto_txt=None):                                  # size of the translation card; it can also be resized by dragging its corner
             sl = QSlider(Qt.Orientation.Horizontal); sl.setRange(lo, hi); sl.setValue(int(s.cfg.get(key, 0)) or lo); lb = QLabel(); lb.setFixedWidth(110); lb.setObjectName("sub")
             sl.valueChanged.connect(lambda x: lb.setText(f"{x} px" if not (auto_txt and x <= lo) else auto_txt)); sl.sliderReleased.connect(lambda: s._set(key, 0 if (auto_txt and sl.value() <= lo) else sl.value())); lb.setText(f"{sl.value()} px" if not (auto_txt and sl.value() <= lo) else auto_txt)
