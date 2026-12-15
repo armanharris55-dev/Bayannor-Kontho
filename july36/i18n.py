@@ -22,7 +22,7 @@ BN = {
  "Bangla → English": "বাংলা → ইংরেজি", "English → Bangla": "ইংরেজি → বাংলা", "From": "যে ভাষা থেকে", "To": "যে ভাষায়", "Auto-detect": "নিজে থেকে চিনুন",
  "Translate my voice as I speak": "কথা বলার সময় আমার ভয়েস অনুবাদ করুন",
  # bubbles / messages
- "Typing…": "লিখছি…", "Translating…": "অনুবাদ হচ্ছে…", "Done": "হয়েছে", "Didn't catch that": "বুঝতে পারিনি", "Loading…": "লোড হচ্ছে…", "Model error": "মডেলে সমস্যা",
+ "More": "আরও", "tap to switch": "ক্লিক করে বদলান", "Typing…": "লিখছি…", "Translating…": "অনুবাদ হচ্ছে…", "Done": "হয়েছে", "Didn't catch that": "বুঝতে পারিনি", "Loading…": "লোড হচ্ছে…", "Model error": "মডেলে সমস্যা",
  "Voice engine is loading…": "ভয়েস ইঞ্জিন লোড হচ্ছে…", "Voice model not ready. See Settings, Voice models.": "ভয়েস মডেল তৈরি নয়। সেটিংস > ভয়েস মডেল দেখুন।",
  "No sound from the microphone. See Settings, Microphone, Test.": "মাইক্রোফোন থেকে কোনো শব্দ আসছে না। সেটিংস > মাইক্রোফোন > টেস্ট দেখুন।",
  "Select some text first, then press the hotkey": "আগে কিছু লেখা সিলেক্ট করুন, তারপর হটকি চাপুন",

@@ -30,7 +30,7 @@ class CaptionCard(QWidget):
         s.hide_t.stop(); s._relayout()
         if not s.isVisible(): s.t0 = time.time(); s.show(); s.raise_(); pop_in(s, 6, 140)
         s.update()
-        if kind == "final": s.tick.stop(); s.hide_t.start(int(min(9000, 2600 + len(s.main) * 45)))        # long text stays a little longer
+        if kind == "final": s.tick.stop(); s.hide_t.start(int(min(9000, 4000 + len(s.main) * 60)))        # long text stays a little longer
         else: s.tick.start(120)
     def hide_now(s): s.tick.stop(); s.hide_t.stop(); s.hide()
     def _geo(s):
@@ -42,7 +42,7 @@ class CaptionCard(QWidget):
         w = s.W + 2 * M; H = h + 2 * M; s.resize(w, H); s.move(a.right() + 1 - w + M - GAP, a.bottom() + 1 - H + M - GAP)          # bottom right; it grows upwards
     def paintEvent(s, e):
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); M, P = s.M, s.PAD; box = QRectF(M, M, s.width() - 2 * M, s.height() - 2 * M)
-        shadow(p, box, 16, 12, 55, 4); p.setBrush(QColor(14, 30, 20, 226)); p.setPen(QPen(QColor(255, 255, 255, 34), 1)); p.drawRoundedRect(box.adjusted(.5, .5, -.5, -.5), 16, 16)
+        shadow(p, box, 16, 12, 55, 4); p.setBrush(QColor(14, 30, 20, 105 if s.kind == "final" else 185))          # result card: see-through, so you can still see the page behind it; p.setPen(QPen(QColor(255, 255, 255, 34), 1)); p.drawRoundedRect(box.adjusted(.5, .5, -.5, -.5), 16, 16)
         x0, y0, inner = box.x() + P, box.y() + P, box.width() - 2 * P
         live = s.kind != "final"; pulse = 0.55 + 0.45 * math.sin((time.time() - s.t0) * 5) if live else 1.0
         c = QColor("#ff5a67") if s.kind in ("listen", "partial") else QColor("#43d17a"); c.setAlphaF(pulse)

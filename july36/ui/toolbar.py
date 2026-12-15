@@ -69,6 +69,30 @@ class LangPopup(Popup):
         i = s._idx(e)
         if 0 <= i < len(LANG_ITEMS): s.chosen.emit(LANG_ITEMS[i][0])
 
+class MorePopup(Popup):
+    """Drop-down under "More": Mode (Cloud / Offline), History, Settings."""
+    act = pyqtSignal(str)
+    def __init__(s, cfg, k):
+        s.k = k; s.cfg = cfg; s.row = int(42 * k); s.items = ["mode", "hist", "gear"]; super().__init__(int(190 * k), 3 * s.row + int(12 * k)); s.hov = -1; s.setMouseTracking(True)
+    def refresh(s): s.update()
+    def draw(s, p):
+        k, R = s.k, s.row; pad = int(6 * k); cl = s.cfg.get("mode") == "cloud"
+        for i, n in enumerate(s.items):
+            r = QRectF(pad, pad + i * R, s.box.width() - 2 * pad, R)
+            if i == s.hov: p.setBrush(HOVER); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(r, 9 * k, 9 * k)
+            ic, txt = {"mode": ("sparkles" if cl else "cpu", tr("Cloud") if cl else tr("Offline")), "hist": ("history", tr("History")), "gear": ("settings", tr("Settings"))}[n]
+            p.drawPixmap(int(r.x() + 12 * k), int(r.center().y() - 10 * k), icons.pixmap(ic, ACCENT_HEX if (n == "mode" and cl) else INK_HEX, 20 * k, 1.9))
+            p.setPen(ACCENT_D if (n == "mode" and cl) else INK); p.setFont(font(SANS, 14 * k, True)); p.drawText(QRectF(r.x() + 42 * k, r.y(), r.width() - 50 * k, R), Qt.AlignmentFlag.AlignVCenter, txt)
+            if n == "mode": p.setPen(MUTED); p.setFont(font(SANS, 10.5 * k)); p.drawText(QRectF(r.x(), r.y(), r.width() - 12 * k, R), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, tr("tap to switch"))
+    def _idx(s, e): return int((e.position().y() - M - 6 * s.k) // s.row)
+    def mouseMoveEvent(s, e):
+        i = s._idx(e)
+        if i != s.hov: s.hov = i; s.update()
+    def leaveEvent(s, e): s.hov = -1; s.update()
+    def mousePressEvent(s, e):
+        i = s._idx(e)
+        if 0 <= i < len(s.items): s.act.emit(s.items[i])
+
 class TranslatePopup(Popup):
     changed = pyqtSignal(); study = pyqtSignal()
     def __init__(s, cfg, k):
@@ -168,12 +192,12 @@ class DockTab(QWidget):
     def _area(s):
         g = s.tb.frameGeometry(); scr = QGuiApplication.screenAt(g.center()) or QGuiApplication.primaryScreen(); return scr.availableGeometry()
     def place(s):
-        k = s._k(); s.fl = max(8, int(13 * k)); body = max(80, int(104 * k)); w = body + 2 * s.fl; h = max(int(27 * k), s.fl + int(8 * k) + 5); s.resize(w, h); a = s._area()
+        k = s._k(); s.fl = max(4, int(6 * k)); body = max(30, int(40 * k)); w = body + 2 * s.fl; h = max(int(13 * k), s.fl + 6)      # small: must not cover Chrome's tabs / close / new-tab buttons; s.resize(w, h); a = s._area()
         cx = s.tb.cfg.get("dock_x"); cx = a.center().x() if cx is None else int(cx)
         s.move(min(max(a.left(), cx - w // 2), a.right() - w + 1), a.top())                       # flush with the top edge of the screen
     def _path(s, closed):
         """Flared top corners -> straight sides -> rounded bottom corners. closed=False leaves the top open (no border line along the screen edge)."""
-        w, h, f = s.width() - 1, s.height() - 1, s.fl; r = max(6.0, 9 * s._k()); pa = QPainterPath(); pa.moveTo(0, 0)
+        w, h, f = s.width() - 1, s.height() - 1, s.fl; r = max(3.0, 5 * s._k()); pa = QPainterPath(); pa.moveTo(0, 0)
         pa.quadTo(f, 0, f, f); pa.lineTo(f, h - r); pa.quadTo(f, h, f + r, h); pa.lineTo(w - f - r, h); pa.quadTo(w - f, h, w - f, h - r); pa.lineTo(w - f, f); pa.quadTo(w - f, 0, w, 0)
         if closed: pa.closeSubpath()
         return pa
@@ -184,7 +208,7 @@ class DockTab(QWidget):
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setBrush(WHITE); p.setPen(Qt.PenStyle.NoPen); p.drawPath(s._path(True))                            # big white face
         p.setBrush(Qt.BrushStyle.NoBrush); p.setPen(QPen(QColor("#d3ddd6"), 1)); p.drawPath(s._path(False))     # thin, soft border (not along the screen edge)
-        p.drawPixmap(int(s.width() / 2 - 7), int(s.height() / 2 - 5), icons.pixmap("chevron-down", "#d6202f", 14, 3.0))
+        p.drawPixmap(int(s.width() / 2 - 5), int(s.height() / 2 - 4), icons.pixmap("chevron-down", "#d6202f", 10, 3.0))
         s.setToolTip(tr("Show the toolbar"))
     def _inside(s, e): return s._path(True).contains(e.position())
     def mousePressEvent(s, e):
@@ -206,7 +230,7 @@ class Toolbar(QWidget):
     def __init__(s, cfg):
         super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         s.cfg, s.state, s.levels, s.drag, s.hover, s.note = cfg, "idle", [0.0] * 9, None, None, ""
-        s.pc, s.p0, s.dragging = None, None, False; s.lp = s.tp = None; s.bubble = None; s.logo = logo_pixmap(); s.hv, s.ripples = {}, []
+        s.pc, s.p0, s.dragging = None, None, False; s.lp = s.tp = s.mp = None; s.mp_out = 0; s.bubble = None; s.logo = logo_pixmap(); s.hv, s.ripples = {}, []
         s.faded, s.t_act, s.t_fade, s.menu_open, s._ofade = False, time.time(), 0.0, False, None
         s.tuck, s._tuck_to = 0.0, 0.0; s.tk = QTimer(s); s.tk.timeout.connect(s._tuck_step)                     # 0 = arrow out, 1 = tucked into the edge
         s.side = "right"; s.full_pos = QPoint(*cfg["full_pos"]) if cfg.get("full_pos") else None          # screen edge the logo + arrow sits on; where the full bar was
@@ -221,19 +245,19 @@ class Toolbar(QWidget):
         k = max(0.5, min(1.6, s.cfg.get("ui_scale", 90) / 100)); s.k = k; kw = max(0.6, min(1.5, s.cfg.get("tb_w", 100) / 100)); kh = max(0.7, min(1.5, s.cfg.get("tb_h", 100) / 100))
         s.box_h = int(TAB_H * (k / 0.9) * kh)
         s.ke = k * min(1.0, kw, kh)                 # everything INSIDE the cells (icons, text, gaps) shrinks together with a narrower or lower bar, so nothing gets cut off
-        base = dict(handle=14, lang=122, mode=98, tr=106, mic=130, hist=38, gear=38, toggle=30)                      # compact: no wasted space
+        base = dict(handle=14, lang=122, tr=106, mic=130, more=74, toggle=30)                      # compact: no wasted space
         s.W = {n: max(int(26 * k), int(v * k * kw)) for n, v in base.items()}; s.W["logo"] = int(48 * k)
-        s.W["hist"], s.W["gear"], s.W["toggle"] = int(38 * k), int(38 * k), int(30 * k)                                # icon cells keep their size
+        s.W["more"], s.W["toggle"] = int(74 * k), int(30 * k)                                # icon cells keep their size
         s.resize(s.total() + s._wpad(), s.box_h + 2 * M)
         for pp in (s.lp, s.tp):
             if pp: pp.hide(); pp.deleteLater()
-        s.lp = s.tp = None
+        s.lp = s.tp = s.mp = None
         if s.bubble: s.bubble.hide(); s.bubble.deleteLater()
         s.bubble = Bubble(k); s.bubble.cancel.connect(s.cancel_req.emit); s.logo = logo_pixmap()
         if hasattr(s, "dock_tab"): s.dock_tab.place()
     def cells(s):
         x, out = 0, {}
-        for n in ["handle", "lang", "mode", "tr", "mic", "hist", "gear", "toggle"]:
+        for n in ["handle", "lang", "tr", "mic", "more", "toggle"]:
             out[n] = QRect(x, 0, s.W[n], s.box_h); x += s.W[n]
         return out
     def _wpad(s): return 2 * M                                                       # docked on the right edge: no margin on that side
@@ -333,6 +357,7 @@ class Toolbar(QWidget):
             hv = s.hv.get(n, 0.0); col = None
             if n == "lang" and s.lp and s.lp.isVisible(): col = ACCENT_L
             elif n == "tr" and s.tp and s.tp.isVisible(): col = ACCENT_L
+            elif n == "more" and s.mp and s.mp.isVisible(): col = ACCENT_L
             elif n == "mic" and s.state == "rec": col = RED
             elif n == "mic" and s.state == "proc": col = ACCENT_D
             elif hv: col = lerp(WHITE, HOVER, hv)
@@ -346,7 +371,7 @@ class Toolbar(QWidget):
             h = c["handle"]; p.setBrush(QColor("#a9b8ad")); p.setPen(Qt.PenStyle.NoPen)                                    # grip
             for i in range(3):
                 for j in range(2): p.drawEllipse(QPointF(h.center().x() - 2.4 * k + j * 4.8 * k, h.center().y() - 6.5 * k + i * 6.5 * k), 1.3 * k, 1.3 * k)
-        for n in ("lang", "mode", "tr", "mic"):                                                                      # thin separators
+        for n in ("lang", "tr", "mic"):                                                                      # thin separators
             r = c[n]; p.setPen(QPen(LINE, 1)); p.drawLine(QPointF(r.right() + .5, 14 * k), QPointF(r.right() + .5, s.box_h - 14 * k))
         ty = (s.box_h - 38 * k) / 2                                                                                       # the two text lines stay centred at any height
         cap, main = None, max(9.0, 14 * k)
@@ -354,9 +379,6 @@ class Toolbar(QWidget):
         p.setPen(MUTED); p.setFont(s._fit(tr("Language"), r.width() - 60 * k, 10.5 * k, False)); p.drawText(QRectF(r.x() + 36 * k, r.y() + ty, r.width() - 60 * k, 15 * k), Qt.AlignmentFlag.AlignVCenter, tr("Language"))
         lt = tr({"en": "English", "uni": "Unicode", "bl": "Banglish"}[lang_key(s.cfg)]); p.setPen(INK); p.setFont(s._fit(lt, r.width() - 60 * k, main, True)); p.drawText(QRectF(r.x() + 36 * k, r.y() + ty + 16 * k, r.width() - 60 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, lt)
         s._ic(p, "chevron-up" if (s.lp and s.lp.isVisible()) else "chevron-down", r.right() - 14 * k, r.center().y(), 15, MUTED_HEX, 2.4)
-        r = c["mode"]; cl = s.cfg.get("mode") == "cloud"; s._ic(p, "sparkles" if cl else "cpu", r.x() + 20 * k, r.center().y(), 20, ACCENT_HEX if cl else MUTED_HEX, 1.9)
-        p.setPen(MUTED); p.setFont(s._fit(tr("Mode"), r.width() - 42 * k, 10.5 * k, False)); p.drawText(QRectF(r.x() + 36 * k, r.y() + ty, r.width() - 42 * k, 15 * k), Qt.AlignmentFlag.AlignVCenter, tr("Mode"))
-        mt = tr("Cloud") if cl else tr("Offline"); p.setPen(ACCENT_D if cl else INK); p.setFont(s._fit(mt, r.width() - 42 * k, main, True)); p.drawText(QRectF(r.x() + 36 * k, r.y() + ty + 16 * k, r.width() - 40 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, mt)
         r = c["tr"]; on = bool(s.cfg.get("tr_voice")); s._ic(p, "languages", r.x() + 20 * k, r.center().y(), 20, ACCENT_HEX if on else MUTED_HEX, 1.9)
         p.setPen(MUTED); p.setFont(s._fit(tr("Translate"), r.width() - 42 * k, 10.5 * k, False)); p.drawText(QRectF(r.x() + 36 * k, r.y() + ty, r.width() - 42 * k, 15 * k), Qt.AlignmentFlag.AlignVCenter, tr("Translate"))
         lbl = f"{langs.short(s.cfg['tr_from'])} → {langs.short(s.cfg['tr_to'])}"; p.setPen(ACCENT_D if on else INK); p.setFont(s._fit(lbl, r.width() - 42 * k, main, True)); p.drawText(QRectF(r.x() + 36 * k, r.y() + ty + 16 * k, r.width() - 40 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, lbl)
@@ -376,8 +398,8 @@ class Toolbar(QWidget):
             if s.note: p.setPen(RED); p.setFont(s._fit(s.note, r.width() - 44 * k, 12.5 * k)); txt = s.note
             else: p.setPen(INK); txt = tr(f"Hold {label}"); p.setFont(s._fit(txt, r.width() - 44 * k, main, True))
             p.drawText(QRectF(r.x() + 36 * k, r.y() + ty + 16 * k, r.width() - 40 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, txt)
-        s._ic(p, "history", c["hist"].center().x(), c["hist"].center().y(), 20, INK_HEX, 1.9)
-        s._ic(p, "settings", c["gear"].center().x(), c["gear"].center().y(), 20, INK_HEX, 1.9)
+        r = c["more"]; p.setPen(INK); mf = s._fit(tr("More"), r.width() - 40 * k, 14 * k, True); p.setFont(mf); p.drawText(QRectF(r.x() + 10 * k, r.y(), r.width() - 36 * k, r.height()), Qt.AlignmentFlag.AlignVCenter, tr("More"))
+        s._ic(p, "chevron-up" if (s.mp and s.mp.isVisible()) else "chevron-down", r.right() - 16 * k, r.center().y(), 15, MUTED_HEX, 2.4)
         s._ic(p, "chevron-up", c["toggle"].center().x(), c["toggle"].center().y(), 18, "#d6202f", 2.8)                   # roll the toolbar back up: only the small pull-tab stays on the top edge
     # ---- state ----
     def set_state(s, st):
@@ -394,7 +416,7 @@ class Toolbar(QWidget):
     def hide_bubble(s): s.bubble.hide()
     # ---- popups ----
     def _close_popups(s, keep=None):
-        for pp in (s.lp, s.tp):
+        for pp in (s.lp, s.tp, s.mp):
             if pp and pp is not keep and pp.isVisible(): pp.hide()
         s.update()
     def _toggle_lang(s):
@@ -407,11 +429,24 @@ class Toolbar(QWidget):
         s._close_popups()
         if not s.tp: s.tp = TranslatePopup(s.cfg, s.k); s.tp.changed.connect(lambda: (s.translate_changed.emit(), s.update())); s.tp.study.connect(lambda: (s._close_popups(), s.study_req.emit()))
         s.tp.refresh(); s.tp.place(s, 8, s.cells()["tr"].x()); s.tp.show(); pop_in(s.tp, 10, 180); s.update(); s.tr_open.emit()
+    def _open_more(s):
+        if s.mp and s.mp.isVisible(): return
+        s._close_popups(); s.mp = MorePopup(s.cfg, s.k)
+        s.mp.act.connect(s._more_act); r = s.cells()["more"]; s.mp.place(s, 0, r.right() - s.mp.box.width() + 1); s.mp.show(); pop_in(s.mp, -6, 140); s.mp_out = 0; s.update()
+    def _more_act(s, n):
+        if n == "mode": s.mode_changed.emit("offline" if s.cfg.get("mode") == "cloud" else "cloud"); s.mp.refresh(); return           # flips Cloud <-> Offline; the drop-down stays open
+        s._close_popups()
+        if n == "hist": s.history_req.emit()
+        elif n == "gear": s.settings_req.emit()
     def _outside(s):
-        if not (s.lp and s.lp.isVisible() or s.tp and s.tp.isVisible()): return
+        if s.mp and s.mp.isVisible() and not _lmb_down():                                           # the drop-down closes shortly after the cursor leaves "More" and the list
+            pos = QCursor.pos(); over = s.mp.frameGeometry().contains(pos) or (s.frameGeometry().contains(pos) and s._hit(s.mapFromGlobal(pos)) == "more")
+            s.mp_out = 0 if over else s.mp_out + 1
+            if s.mp_out >= 4: s.mp.hide(); s.update()
+        if not (s.lp and s.lp.isVisible() or s.tp and s.tp.isVisible() or s.mp and s.mp.isVisible()): return
         if _lmb_down():
             pos = QCursor.pos()
-            if not (s.frameGeometry().contains(pos) or any(pp and pp.isVisible() and pp.frameGeometry().contains(pos) for pp in (s.lp, s.tp))): s._close_popups()
+            if not (s.frameGeometry().contains(pos) or any(pp and pp.isVisible() and pp.frameGeometry().contains(pos) for pp in (s.lp, s.tp, s.mp))): s._close_popups()
     def _menu(s, gpos):
         m = QMenu(); m.setStyleSheet(style.controls(13)); m.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, False)
         col = s.cfg.get("collapsed"); m.addAction(icons.icon("eye-off", INK_HEX, 18), tr("Fade now (double-click to bring back)"), s.fade).setEnabled(not col)
@@ -446,6 +481,7 @@ class Toolbar(QWidget):
                 x = min(max(a.left() - M, np_.x()), a.right() - s.width() + M + 1); s.move(x, a.top() - M); s.cfg["dock_x"] = x + s.width() // 2      # the bar only slides left / right along the top edge
             return
         h = s._hit(e.position().toPoint())
+        if h == "more" and not (s.mp and s.mp.isVisible()): s._open_more()                  # just rest the cursor on "More": the drop-down opens
         if h != s.hover: s.hover = h; s.fx.start(16); s.update()
     def leaveEvent(s, e): s.hover = None; s.fx.start(16); s.update()
     def mousePressEvent(s, e):
@@ -463,10 +499,8 @@ class Toolbar(QWidget):
         if s.dragging: s.dragging = False; s.moved.emit(); return
         if n == "mic" and s.state in ("rec", "proc"): s.cancel_req.emit()          # click the red mic = cancel this recording / this typing
         elif n == "lang": s._toggle_lang()
-        elif n == "mode": s._close_popups(); s.mode_changed.emit("offline" if s.cfg.get("mode") == "cloud" else "cloud")        # one click flips Cloud <-> Offline
+        elif n == "more": s._open_more()
         elif n == "tr": s._toggle_tr()
-        elif n == "hist": s._close_popups(); s.history_req.emit()
-        elif n == "gear": s._close_popups(); s.settings_req.emit()
         elif n == "toggle": s.set_collapsed(True)
     def default_pos(s):
         """Open bar: glued to the top edge of the screen (no gap), centred under where the pull-tab was."""

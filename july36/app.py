@@ -277,7 +277,7 @@ class July36:
         except Exception as e: log(traceback.format_exc()); s.tb.say("Microphone error: " + str(e)[:80], "err", 5000); return
         s.state, s.t0 = "rec", time.time(); s.tb.set_state("rec")
         s._last_partial, s._pbusy, s._partial_off = "", False, False; s.on_cap("listen", "", "", "")
-        if s.gemini_on() and s.cfg.get("live_card", True): s._pt.start(2200)                       # Cloud: the words appear while you are still speaking
+        if s.gemini_on() and s.cfg.get("live_card", True): s._pt.start(1100)                       # Cloud: the words appear while you are still speaking
         if s.cfg.get("sounds", True): sounds.play("start")
         QTimer.singleShot(150, lambda: s.state == "rec" and s.tb.say("", "rec", 0))
     def on_ptt_stop(s, cancel):
