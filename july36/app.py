@@ -303,7 +303,7 @@ class July36:
                     log(f"voice+translate via gemini {len(audio) / 16000:.1f}s audio -> {time.time() - t0:.1f}s ({len(out or '')} chars)")
                     if out is None: s.b.cap.emit("hide", "", "", ""); s.b.msg.emit("No sound from the microphone. See Settings, Microphone, Test.", "err", 6000); return
                     if not out: s.b.cap.emit("hide", "", "", ""); s.b.msg.emit("Didn't catch that", "info", 1800); return
-                    out = clean(out, s.cfg["tr_to"], False, gemini=True); s._cap_final(out, ""); s._insert(out)
+                    out = clean(out, s.cfg["tr_to"], False, gemini=True); s._cap_final(out, s._last_partial); s._insert(out)
                     history.add("voice+translate", out, "", s.cfg["tr_from"], s.cfg["tr_to"]); return
                 except inject.Blocked: raise
                 except Exception as e:
@@ -346,7 +346,7 @@ class July36:
             try:
                 from . import gemini
                 key, mdl = s.cfg["gemini_key"], s.cfg.get("gemini_model", "")
-                out = gemini.transcribe_translate(a, s.cfg["tr_from"], s.cfg["tr_to"], key, mdl) if s.cfg.get("tr_voice") else gemini.transcribe(a, s.asr_lang(), key, mdl)
+                out = gemini.transcribe(a, (s.cfg["tr_from"] if s.cfg["tr_from"] != "auto" else "en") if s.cfg.get("tr_voice") else s.asr_lang(), key, mdl)          # live line = your own words (translation follows on release)
                 if out: s.b.cap.emit("partial", out, "", "")
             except Exception as e: log("live caption stopped: " + repr(e)[:120]); s._partial_off = True
             finally: s._pbusy = False

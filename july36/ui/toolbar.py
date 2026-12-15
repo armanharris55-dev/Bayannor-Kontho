@@ -14,7 +14,8 @@ LANG_ITEMS = [("en", "English", "Voice and typing"), ("uni", "Unicode", "Bijoy k
 def lang_key(cfg): return "en" if cfg.get("lang") == "en" else ("bl" if cfg.get("layout") == "banglish" else "uni")
 M = 10                                                   # transparent margin around every floating box (room for the soft shadow)
 TAB_H = 41                                              # the open bar is only as tall as a browser tab strip, so it never covers the page below
-PEEK = 0.55                                             # opacity of the little pull-tab while the mouse is not on it
+PEEK = 0.97                                             # opacity of the little pull-tab while the mouse is not on it
+BROWSERS = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "opera_gx.exe", "vivaldi.exe", "arc.exe", "iexplore.exe", "chromium.exe", "waterfox.exe", "librewolf.exe", "tor.exe", "yandex.exe", "duckduckgo.exe", "comet.exe"}
 TUCK_AFTER = 10.0                                        # seconds the docked arrow stays out before it tucks into the screen edge
 FADED = 0.2                                              # window opacity of the "watermark" state
 
@@ -186,18 +187,38 @@ class DockTab(QWidget):
     Click it = the toolbar drops down. Drag it left / right to move it along the top edge."""
     def __init__(s, tb):
         super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        s.tb = tb; s.p0 = None; s.dragging = False; s.x0 = 0; s.fl = 12
-        s.setCursor(Qt.CursorShape.PointingHandCursor); s.setMouseTracking(True); s.setWindowOpacity(PEEK); s.place()
+        s.tb = tb; s.browser = False; s.p0 = None; s.dragging = False; s.x0 = 0; s.fl = 12
+        s.setCursor(Qt.CursorShape.PointingHandCursor); s.setMouseTracking(True); s.setWindowOpacity(PEEK); s.place(); s.fg = QTimer(s); s.fg.timeout.connect(s._fg_tick); s.fg.start(500)
     def _k(s): return s.tb.k if hasattr(s.tb, "k") else 0.9
     def _area(s):
         g = s.tb.frameGeometry(); scr = QGuiApplication.screenAt(g.center()) or QGuiApplication.primaryScreen(); return scr.availableGeometry()
     def place(s):
-        k = s._k(); s.fl = max(4, int(6 * k)); body = max(30, int(40 * k)); w = body + 2 * s.fl; h = max(int(13 * k), s.fl + 6); s.resize(w, h); a = s._area()      # small: must not cover Chrome tabs / close / new-tab buttons
+        k = s._k()
+        if s.browser: s.fl = max(4, int(6 * k)); body = max(30, int(40 * k)); h = max(int(13 * k), s.fl + 6)                          # inside a browser: small, so it never covers the tabs / close / new-tab buttons
+        else: s.fl = max(8, int(12 * k)); body = max(70, int(122 * k)); h = max(int(28 * k), s.fl + 14)                              # on the desktop / WhatsApp / other apps: wider and taller, easy to see
+        w = body + 2 * s.fl; s.resize(w, h); a = s._area()
         cx = s.tb.cfg.get("dock_x"); cx = a.center().x() if cx is None else int(cx)
         s.move(min(max(a.left(), cx - w // 2), a.right() - w + 1), a.top())                       # flush with the top edge of the screen
+    def _fg_tick(s):
+        """Which app is in front? A browser -> small tab; anything else -> big tab."""
+        if not IS_WIN: return
+        try:
+            import ctypes, os; from ctypes import wintypes
+            u, kn = ctypes.windll.user32, ctypes.windll.kernel32; u.GetForegroundWindow.restype = wintypes.HWND; kn.OpenProcess.restype = wintypes.HANDLE
+            h = u.GetForegroundWindow(); pid = wintypes.DWORD(0); u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+            if not pid.value or pid.value == os.getpid(): return
+            ph = kn.OpenProcess(0x1000, False, pid.value)
+            if not ph: return
+            buf = ctypes.create_unicode_buffer(520); n = wintypes.DWORD(520); ok = kn.QueryFullProcessImageNameW(ph, 0, buf, ctypes.byref(n)); kn.CloseHandle(ph)
+            if not ok: return
+            exe = os.path.basename(buf.value).lower()
+        except Exception: return
+        if exe.startswith(("bayannor", "july36")): return
+        b = exe in BROWSERS
+        if b != s.browser: s.browser = b; s.place(); s.update()
     def _path(s, closed):
         """Flared top corners -> straight sides -> rounded bottom corners. closed=False leaves the top open (no border line along the screen edge)."""
-        w, h, f = s.width() - 1, s.height() - 1, s.fl; r = max(3.0, 5 * s._k()); pa = QPainterPath(); pa.moveTo(0, 0)
+        w, h, f = s.width() - 1, s.height() - 1, s.fl; r = max(3.0, (5 if s.browser else 9) * s._k()); pa = QPainterPath(); pa.moveTo(0, 0)
         pa.quadTo(f, 0, f, f); pa.lineTo(f, h - r); pa.quadTo(f, h, f + r, h); pa.lineTo(w - f - r, h); pa.quadTo(w - f, h, w - f, h - r); pa.lineTo(w - f, f); pa.quadTo(w - f, 0, w, 0)
         if closed: pa.closeSubpath()
         return pa
@@ -207,8 +228,8 @@ class DockTab(QWidget):
     def paintEvent(s, e):
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setBrush(WHITE); p.setPen(Qt.PenStyle.NoPen); p.drawPath(s._path(True))                            # big white face
-        p.setBrush(Qt.BrushStyle.NoBrush); p.setPen(QPen(QColor("#d3ddd6"), 1)); p.drawPath(s._path(False))     # thin, soft border (not along the screen edge)
-        p.drawPixmap(int(s.width() / 2 - 5), int(s.height() / 2 - 4), icons.pixmap("chevron-down", "#d6202f", 10, 3.0))
+        p.setBrush(Qt.BrushStyle.NoBrush); p.setPen(QPen(QColor(ACCENT_HEX), 1.6)); p.drawPath(s._path(False))     # thin, soft border (not along the screen edge)
+        z = 10 if s.browser else 15; p.drawPixmap(int(s.width() / 2 - z / 2), int(s.height() / 2 - z * 0.4), icons.pixmap("chevron-down", "#d6202f", z, 3.0))
         s.setToolTip(tr("Show the toolbar"))
     def _inside(s, e): return s._path(True).contains(e.position())
     def mousePressEvent(s, e):
