@@ -112,7 +112,7 @@ class TranslatePopup(Popup):
                 if lw.item(i).data(Qt.ItemDataRole.UserRole) == s.cfg[key]: lw.setCurrentRow(i); lw.scrollToItem(lw.item(i), QListWidget.ScrollHint.PositionAtCenter)
         for c, a, b in s.chips: c.setChecked(s.cfg["tr_from"] == a and s.cfg["tr_to"] == b)
         s.cv.blockSignals(True); s.cv.setChecked(bool(s.cfg.get("tr_voice"))); s.cv.blockSignals(False)
-        k = nice(s.cfg.get("hk_translate", "")); s.hint.setText(tr(f"To translate typed text: select it and press {k}. Works online, or offline after you download the pack in Settings.") if k else tr("To translate typed text: select it, then click the Translate button that appears beside the side tab."))
+        k = nice(s.cfg.get("hk_translate", "")); s.hint.setText(tr(f"To translate typed text: select it and press {k}. Works online, or offline after you download the pack in Settings.") if k else tr("To translate typed text: select it, then click the Translate button that appears above the side tab."))
 
 class Bubble(Popup):
     """Small pill above the toolbar: recording timer + cancel button, processing, short messages."""
@@ -162,10 +162,10 @@ class DockTab(QWidget):
         super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.tb = tb; s.p0 = None; s.dragging = False
         s.setCursor(Qt.CursorShape.PointingHandCursor); s.place()
     def _k(s): return s.tb.k if hasattr(s.tb, "k") else 0.9
-    def _aw(s): return max(24, int(24 * s._k() + 6))
+    def _aw(s): return max(34, int(34 * s._k() + 8))
     def _range(s, a): return a.top() + TOP_BAND, max(a.top() + TOP_BAND, a.bottom() - s.height() - 6)
     def place(s):
-        w = s._aw(); h = max(32, int(36 * s._k() + 6)); s.resize(w, h)
+        w = s._aw(); h = max(46, int(52 * s._k() + 8)); s.resize(w, h)
         g = s.tb.frameGeometry(); scr = QGuiApplication.screenAt(g.center()) or QGuiApplication.primaryScreen(); a = scr.availableGeometry(); lo, hi = s._range(a)
         y = s.tb.cfg.get("dock_y"); y = (a.center().y() - h // 2) if y is None else y
         s.move(a.right() + 1 - w, min(max(lo, int(y)), hi))
@@ -174,7 +174,7 @@ class DockTab(QWidget):
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); r = s.rect()
         p.setBrush(WHITE); p.setPen(QPen(LINE, 1)); p.drawRect(r.adjusted(0, 0, -1, -1))                       # square, one white colour, thin border
         opened = s.tb.isVisible()
-        p.drawPixmap(int(r.center().x() - 8), int(r.center().y() - 8), icons.pixmap("x" if opened else "chevron-left", MUTED_HEX, 16, 2.6))
+        p.drawPixmap(int(r.center().x() - 11), int(r.center().y() - 11), icons.pixmap("x" if opened else "chevron-left", "#d6202f", 22, 2.8))                   # red arrow / cross
         s.setToolTip(tr("Hide the toolbar") if opened else tr("Show the toolbar"))
     def mousePressEvent(s, e):
         if e.button() == Qt.MouseButton.LeftButton: s.p0 = e.globalPosition(); s.dragging = False; s.y0 = s.y()

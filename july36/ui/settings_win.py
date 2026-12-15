@@ -228,6 +228,7 @@ class SettingsWindow(QWidget):
             x = QPushButton(); x.setIcon(icons.icon("x", "#14251a", 14)); x.setIconSize(QSize(14, 14)); x.setFixedSize(36, 36); x.setToolTip(tr("Clear")); x.clicked.connect(lambda _, k=key: s._hk_clear(k))
             w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(6); h.addWidget(b, 1); h.addWidget(x); v.addWidget(row(label, w))
         s.hk_save = btn("Save hotkeys", "circle-check", "primary", "#ffffff"); s.hk_save.setMinimumHeight(38); s.hk_save.clicked.connect(s._hk_save); s.hk_msg = QLabel(""); s.hk_msg.setWordWrap(True); s.hk_msg.setTextFormat(Qt.TextFormat.RichText)
+        tn = QLabel("Translate selected text: select some text, then press this key. In a message box or any text field the text is replaced by its translation. On a web page or any other text you can only read, the Translate button appears above the small side tab; click it."); tn.setWordWrap(True); tn.setObjectName("sub"); v.addWidget(tn)
         r = QWidget(); rh = QHBoxLayout(r); rh.setContentsMargins(0, 0, 0, 0); rh.setSpacing(12); rh.addWidget(s.hk_save); rh.addWidget(s.hk_msg, 1); v.addWidget(r); s._hk_show()
         return page("Hotkeys", "Nothing is set for you. You choose your own keys.", c)
     def _hk_val(s, k): return s.hk_new[k] if k in s.hk_new else s.cfg.get(k, "")
@@ -352,7 +353,7 @@ class SettingsWindow(QWidget):
         c, v = card("Translation engine", icon="languages"); s.on = Switch("Use online translation when the internet works"); s.on.setChecked(s.cfg.get("tr_online", True)); s.on.toggled.connect(lambda x: s._set("tr_online", x)); v.addWidget(s.on)
         s.pk = QLabel(); s.pk.setWordWrap(True); s.pk.setTextFormat(Qt.TextFormat.RichText); s.pb = btn("Download the offline pack now (about 2.5 GB, non-commercial licence)", "download"); s.pb.clicked.connect(s._pack); s.bar = QProgressBar(); s.bar.setVisible(False)
         [v.addWidget(x) for x in (s.pk, s.pb, s.bar)]; v.setAlignment(s.pb, Qt.AlignmentFlag.AlignLeft); s._pk()
-        c0, v0 = card("Selected text", "Select text anywhere: a Translate button appears beside the side tab of the screen. Click it.", "pointer")
+        c0, v0 = card("Selected text", "Select text anywhere: a Translate button appears above the small side tab of the screen. Click it.", "pointer")
         def cdim(key, lo, hi, label, auto_txt=None):                                  # size of the translation card; it can also be resized by dragging its corner
             sl = QSlider(Qt.Orientation.Horizontal); sl.setRange(lo, hi); sl.setValue(int(s.cfg.get(key, 0)) or lo); lb = QLabel(); lb.setFixedWidth(110); lb.setObjectName("sub")
             sl.valueChanged.connect(lambda x: lb.setText(f"{x} px" if not (auto_txt and x <= lo) else auto_txt)); sl.sliderReleased.connect(lambda: s._set(key, 0 if (auto_txt and sl.value() <= lo) else sl.value())); lb.setText(f"{sl.value()} px" if not (auto_txt and sl.value() <= lo) else auto_txt)

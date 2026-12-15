@@ -203,7 +203,8 @@ class TranslateChip(QWidget):
         px = max(g.left(), min(x - 60 - s.M, g.right() - s.width())); py = y - s.height() - 6 + s.M
         if py < g.top(): py = y + 30
         if dock is not None:                                                                       # always the same place: right beside the side tab
-            px = dock.x() - s.width() + s.M - 6; py = dock.y() + dock.height() // 2 - s.height() // 2
+            px = dock.x() + dock.width() - s.width() + s.M; py = dock.y() - s.height() + s.M - 4                      # right above the tab, lined up with the screen edge
+            if py < g.top(): py = dock.y() + dock.height() - s.M + 4                                                  # no room above: just below it
         s.move(px, py); s.show(); QTimer.singleShot(20000 if dock is not None else 12000, s.close)
         s._t0 = __import__("time").time(); s._watch = QTimer(s); s._watch.timeout.connect(s._away); s._watch.start(70)
     def _away(s):

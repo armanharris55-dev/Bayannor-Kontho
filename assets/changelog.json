@@ -2,6 +2,16 @@
  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
  "releases": [
   {
+   "version": "2.9.7",
+   "date": "2026-12-15",
+   "changes": [
+    "After you select text, the Translate button now appears right above the small tab on the side of the screen, always in the same place.",
+    "The side tab is a little bigger, and its arrow and close mark are red.",
+    "Selecting text and getting the Translate button is on by default. In a message box, select the text and press your Translate hotkey to replace it with the translation; on a web page the Translate button above the tab does the same job.",
+    "Settings, Hotkeys: the Translate key now explains what it does."
+   ]
+  },
+  {
    "version": "2.9.6",
    "date": "2026-12-15",
    "changes": [
