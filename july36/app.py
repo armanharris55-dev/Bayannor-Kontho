@@ -14,6 +14,7 @@ from .hf import why
 from .ui.theme import app_icon
 from .ui.splash import Splash
 from .ui.toolbar import Toolbar
+from .ui.caption import CaptionCard
 from .ui.settings_win import SettingsWindow, PermissionDialog
 from .ui.history_win import HistoryWindow
 from .ui.chart_win import LayoutChart, BanglishGuide, BijoyGuide
@@ -25,7 +26,7 @@ class Bridge(QObject):
     ptt_start = pyqtSignal(); ptt_stop = pyqtSignal(bool); hotkey = pyqtSignal(str); captured = pyqtSignal(str)
     level = pyqtSignal(float); msg = pyqtSignal(str, str, int); state = pyqtSignal(str)
     progress = pyqtSignal(int, str); ready = pyqtSignal(); dl = pyqtSignal(str, int, str); models_changed = pyqtSignal()
-    upd_found = pyqtSignal(object); upd_toast = pyqtSignal(object); upd_offer = pyqtSignal(str); upd_msg = pyqtSignal(str); upd_install = pyqtSignal(str); tr_card = pyqtSignal(object); upd_dl = pyqtSignal(); rclick = pyqtSignal(int, int); sel_end = pyqtSignal(int, int, bool)
+    upd_found = pyqtSignal(object); upd_toast = pyqtSignal(object); upd_offer = pyqtSignal(str); upd_msg = pyqtSignal(str); upd_install = pyqtSignal(str); tr_card = pyqtSignal(object); upd_dl = pyqtSignal(); rclick = pyqtSignal(int, int); sel_end = pyqtSignal(int, int, bool); cap = pyqtSignal(str, str, str, str)
 
 class HookCB:
     def __init__(s, b): s.b = b
@@ -49,9 +50,10 @@ class July36:
         s.splash = s.settings_win = s.perm = s.hist_win = s.upd_win = None
         s.busy, s.dl_pct, s.dl_txt, s.merr = set(), {}, {}, {}; s._gen = 0; s._tl = threading.local()          # model download/load state
         s.hook = Hook(HookCB(s.b), s.cfg); s.tb = Toolbar(s.cfg); s.icon, s.pix = app_icon()
+        s.cap = CaptionCard(s.cfg); s._last_partial, s._pbusy, s._partial_off = "", False, False; s._pt = QTimer(); s._pt.timeout.connect(s._partial_tick)          # live caption card (bottom right)
         b = s.b
         b.ptt_start.connect(s.on_ptt_start); b.ptt_stop.connect(s.on_ptt_stop); b.hotkey.connect(s.on_hotkey); b.captured.connect(s.on_captured)
-        b.level.connect(s.tb.push_level); b.msg.connect(lambda t, k, ms: s.tb.say(t, k, ms)); b.state.connect(s.tb.set_state)
+        b.cap.connect(s.on_cap); b.level.connect(s.tb.push_level); b.msg.connect(lambda t, k, ms: s.tb.say(t, k, ms)); b.state.connect(s.tb.set_state)
         b.progress.connect(s.on_progress); b.ready.connect(s.on_ready); b.dl.connect(s.on_dl); b.models_changed.connect(s.refresh_note)
         b.upd_found.connect(s.show_update); b.tr_card.connect(s.show_tr_card); b.upd_dl.connect(lambda: s.splash and s.splash.begin_download()); b.rclick.connect(s.show_tr_chip); b.sel_end.connect(s.on_select_end); b.upd_toast.connect(s.show_toast); b.upd_offer.connect(s.offer_on_splash); b.upd_install.connect(s.boot_install); b.upd_msg.connect(lambda m: QMessageBox.information(None, "Bayannor Kontho - Updates", m))
         s.tb.lang_changed.connect(s.set_lang); s.tb.mode_changed.connect(s.set_mode); s.tb.translate_changed.connect(s.save); s.tb.settings_req.connect(s.open_settings); s.tb.tr_open.connect(lambda: threading.Thread(target=s.translator.off.preload, daemon=True).start()); s.tb.guide_req.connect(s.open_guide); s.tb.study_req.connect(lambda: s.open_study())
@@ -135,7 +137,7 @@ class July36:
         s.tb.start()
         if s.cfg.get("autostart", True):
             try: settings.set_autostart(True)                                                           # keep the start-with-Windows entry pointing at the current exe
-            except Exception: pass          # open bar: always top centre; collapsed: the small arrow on the right edge
+            except Exception: pass          # open bar: always top centre; collapsed: the small pull-tab on the top edge
         if not s.engine.have(s.cur_key()): s.ensure_model(s.cur_key(), load=False)                  # download only; it loads into RAM when you first speak
         QTimer.singleShot(8000, s.ensure_pack)
         if not s.cfg.get("ptt"): QTimer.singleShot(1500, lambda: s.tb.say("Set your push-to-talk key first: Settings, Hotkeys, then Save", "info", 8000))
@@ -159,7 +161,7 @@ class July36:
         if sz != getattr(s, "_scale", None): s._scale = sz; s.tb.apply_scale()                         # only rebuild the toolbar when its size changed
         s.tb.update()
     def quit(s):
-        s.save(); s.hook.stop(); s.tb.hide(); s.tb.dock_tab.hide(); s.qapp.quit()
+        s.save(); s.hook.stop(); s.cap.hide_now(); s.tb.hide(); s.tb.dock_tab.hide(); s.qapp.quit()
     def tray(s):
         s.tr = QSystemTrayIcon(s.icon); s.tr.setToolTip("Bayannor Kontho"); s.tr.show(); s.tray_menu()
         s.tr.activated.connect(lambda r: r in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick) and s.tb.reveal())          # click the tray icon = the toolbar is back
@@ -183,13 +185,14 @@ class July36:
     def cancel_recording(s):
         """The user changed their mind while recording: throw the recording away, type nothing."""
         if s.state == "proc":                                                                   # close during "Typing…": drop the result, type nothing
-            s._gen += 1; s.state = "idle"; s.tb.set_state("idle"); s.tb.hide_bubble()
+            s._gen += 1; s.state = "idle"; s.tb.set_state("idle"); s.tb.hide_bubble(); s.cap.hide_now()
             if s.cfg.get("sounds", True): sounds.play("cancel")
             return
         if s.state != "rec": return
+        s._pt.stop()
         try: s.rec.stop()
         except Exception: pass
-        s.state = "idle"; s.tb.set_state("idle"); s.tb.hide_bubble()
+        s.state = "idle"; s.tb.set_state("idle"); s.tb.hide_bubble(); s.cap.hide_now()
         if s.cfg.get("sounds", True): sounds.play("cancel")
 
     # ---------- voice models: background download + load ----------
@@ -273,17 +276,20 @@ class July36:
         try: s.rec.start(pick_mic(s.cfg.get("mic", ""), s.cfg.get("prefer_headset", True)))
         except Exception as e: log(traceback.format_exc()); s.tb.say("Microphone error: " + str(e)[:80], "err", 5000); return
         s.state, s.t0 = "rec", time.time(); s.tb.set_state("rec")
+        s._last_partial, s._pbusy, s._partial_off = "", False, False; s.on_cap("listen", "", "", "")
+        if s.gemini_on() and s.cfg.get("live_card", True): s._pt.start(2200)                       # Cloud: the words appear while you are still speaking
         if s.cfg.get("sounds", True): sounds.play("start")
         QTimer.singleShot(150, lambda: s.state == "rec" and s.tb.say("", "rec", 0))
     def on_ptt_stop(s, cancel):
         if s.state != "rec": return
-        audio = s.rec.stop()
+        s._pt.stop(); audio = s.rec.stop()
         if cancel or len(audio) < 4800:
-            s.state = "idle"; s.tb.set_state("idle"); s.tb.hide_bubble()
+            s.state = "idle"; s.tb.set_state("idle"); s.tb.hide_bubble(); s.cap.hide_now()
             if cancel and s.cfg.get("sounds", True): sounds.play("cancel")
             return
         if s.cfg.get("sounds", True): sounds.play("stop")
         s.state = "proc"; s.tb.set_state("proc"); s.tb.say("Typing…", "proc", 0); s._gen += 1
+        s.on_cap("proc", s._last_partial, "", "Translating…" if s.cfg.get("tr_voice") else "Typing…")
         threading.Thread(target=s._process, args=(audio, s._gen), daemon=True).start()
     def _process(s, audio, gen=None):
         s._tl.gen = gen
@@ -295,9 +301,9 @@ class July36:
                     s.b.msg.emit("Translating…", "proc", 0)
                     out = gemini.transcribe_translate(audio, s.cfg["tr_from"], s.cfg["tr_to"], s.cfg["gemini_key"], s.cfg.get("gemini_model", ""))
                     log(f"voice+translate via gemini {len(audio) / 16000:.1f}s audio -> {time.time() - t0:.1f}s ({len(out or '')} chars)")
-                    if out is None: s.b.msg.emit("No sound from the microphone. See Settings, Microphone, Test.", "err", 6000); return
-                    if not out: s.b.msg.emit("Didn't catch that", "info", 1800); return
-                    out = clean(out, s.cfg["tr_to"], False, gemini=True); s._insert(out)
+                    if out is None: s.b.cap.emit("hide", "", "", ""); s.b.msg.emit("No sound from the microphone. See Settings, Microphone, Test.", "err", 6000); return
+                    if not out: s.b.cap.emit("hide", "", "", ""); s.b.msg.emit("Didn't catch that", "info", 1800); return
+                    out = clean(out, s.cfg["tr_to"], False, gemini=True); s._cap_final(out, ""); s._insert(out)
                     history.add("voice+translate", out, "", s.cfg["tr_from"], s.cfg["tr_to"]); return
                 except inject.Blocked: raise
                 except Exception as e:
@@ -305,19 +311,46 @@ class July36:
                     if getattr(e, "fatal", False): s.b.msg.emit(str(e), "err", 6000)               # then the normal two-step path below (Gemini or offline)
             s._via = "offline"; lang = s.asr_lang(); t0 = time.time(); s.engine.hint = commands.vocab(lang) if (s.cfg.get("cmd_enable") and s.cfg.get("cmd_always")) else ""; text = s._asr(audio, lang)
             log(f"{lang} {len(audio) / 16000:.1f}s audio -> {time.time() - t0:.1f}s ({len(text or '')} chars)")      # never write what the user said into the log
-            if text is None: s.b.msg.emit("No sound from the microphone. See Settings, Microphone, Test.", "err", 6000); return
-            if not text: s.b.msg.emit("Didn't catch that", "info", 1800); return
+            if text is None: s.b.cap.emit("hide", "", "", ""); s.b.msg.emit("No sound from the microphone. See Settings, Microphone, Test.", "err", 6000); return
+            if not text: s.b.cap.emit("hide", "", "", ""); s.b.msg.emit("Didn't catch that", "info", 1800); return
             text = clean(text, lang, s.cfg.get("auto_punct", True), gemini=(s._via == "gemini")); orig, kind = "", "voice"
-            if s._try_command(text): return                                                          # a voice command (open Excel, minimise the browser ...): done, nothing is typed
+            if s._try_command(text): s.b.cap.emit("hide", "", "", ""); return                                                          # a voice command (open Excel, minimise the browser ...): done, nothing is typed
             if s.cfg.get("tr_voice"):
                 s.b.msg.emit("Translating…", "proc", 0); src = s.cfg["tr_from"] if s.cfg["tr_from"] != "auto" else (lang if lang in langs.BY else "en")
+                if getattr(s._tl, "gen", None) == s._gen: s.b.cap.emit("proc", text, "", "Translating…")                    # what you said shows at once, the translation follows
                 orig = text; text, mode = s.translator.translate(text, src, s.cfg["tr_to"]); kind = "voice+translate"; log("translated via " + mode)
-            s._insert(text); history.add(kind, text, orig, s.cfg["tr_from"] if orig else lang, s.cfg["tr_to"] if orig else "")
-        except TranslateError as e: s.b.msg.emit(str(e), "err", 7000)
-        except inject.Blocked: s.b.msg.emit("Can't type into an administrator window. Run Bayannor Kontho as administrator.", "err", 7000)
-        except Exception as e: log(traceback.format_exc()); s.b.msg.emit("Error: " + (str(e) or e.__class__.__name__)[:80], "err", 6000)
+            s._cap_final(text, orig); s._insert(text); history.add(kind, text, orig, s.cfg["tr_from"] if orig else lang, s.cfg["tr_to"] if orig else "")
+        except TranslateError as e: s.b.cap.emit("hide", "", "", ""); s.b.msg.emit(str(e), "err", 7000)
+        except inject.Blocked: s.b.cap.emit("hide", "", "", ""); s.b.msg.emit("Can't type into an administrator window. Run Bayannor Kontho as administrator.", "err", 7000)
+        except Exception as e: s.b.cap.emit("hide", "", "", ""); log(traceback.format_exc()); s.b.msg.emit("Error: " + (str(e) or e.__class__.__name__)[:80], "err", 6000)
         finally:
             if gen == s._gen: s.b.state.emit("idle"); s.state = "idle"                    # (a cancelled job must not reset a newer recording)
+    # ---------- live caption card ----------
+    def on_cap(s, kind, main, sub, label):
+        if not s.cfg.get("live_card", True): return
+        if kind == "hide": s.cap.hide_now(); return
+        if kind == "partial":
+            if s.state != "rec": return                                                          # a late answer must not overwrite the final text
+            s._last_partial = main
+        s.cap.show_state(kind, main, sub, i18n.t(label) if label else "")
+    def _cap_final(s, main, sub):
+        if getattr(s._tl, "gen", None) == s._gen: s.b.cap.emit("final", main, sub, "Done")
+    def _partial_tick(s):
+        """While the key is held (Cloud mode): send what has been said so far to Gemini and show it. One request at a time; one failure stops the live text for this recording."""
+        if s.state != "rec": s._pt.stop(); return
+        if s._pbusy or s._partial_off: return
+        a = s.rec.snapshot()
+        if len(a) < 14400 or len(a) > 16000 * 50: return                                          # under ~1 s: nothing yet; very long: wait for the final
+        s._pbusy = True
+        def run():
+            try:
+                from . import gemini
+                key, mdl = s.cfg["gemini_key"], s.cfg.get("gemini_model", "")
+                out = gemini.transcribe_translate(a, s.cfg["tr_from"], s.cfg["tr_to"], key, mdl) if s.cfg.get("tr_voice") else gemini.transcribe(a, s.asr_lang(), key, mdl)
+                if out: s.b.cap.emit("partial", out, "", "")
+            except Exception as e: log("live caption stopped: " + repr(e)[:120]); s._partial_off = True
+            finally: s._pbusy = False
+        threading.Thread(target=run, daemon=True).start()
     def _try_command(s, text):
         """True = the sentence was meant as a voice command and has been handled (it is not typed). Never logs what you said."""
         if not commands.LIVE or not s.cfg.get("cmd_enable", False) or s.cfg.get("tr_voice"): return False                # OFF until you turn it on in Settings
@@ -397,7 +430,7 @@ class July36:
         try:
             if getattr(s, "chip", None): s.chip.close()
         except Exception: pass
-        s.chip = TranslateChip(x, y, dock=s.tb.dock_tab); s.chip.clicked.connect(lambda: threading.Timer(0.25, lambda: threading.Thread(target=s._translate_selection, daemon=True).start()).start())
+        s.chip = TranslateChip(x, y, dock=(s.tb.dock_tab if s.tb.cfg.get("collapsed") or not s.tb.isVisible() else s.tb.chip_anchor())); s.chip.clicked.connect(lambda: threading.Timer(0.25, lambda: threading.Thread(target=s._translate_selection, daemon=True).start()).start())
     def on_select_end(s, x, y, ib=False):
         """The user dragged / double-clicked and let go of the mouse. 'button' (default): if text really is selected, the small Translate button
         appears at once. 'auto': the translation card appears by itself. 'off': nothing. (Works with a mouse and with a laptop touch pad.)"""

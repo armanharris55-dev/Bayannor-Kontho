@@ -26,11 +26,11 @@ DEFAULTS = {
     "model_idle_min": 1,          # release the speech + translation models from RAM after N idle minutes (0 = never)
     "autostart": True, "first_run": True, "splash": True,
     "pos": None, "collapsed": False, "ui_scale": 90,
-    "autohide": True, "hide_after": 4, "collapse_after": 6,   # toolbar: fade to a watermark after N s idle, collapse to the logo N s later (0 = never)
+    "autohide": False, "hide_after": 4, "collapse_after": 6,   # toolbar: fade to a watermark after N s idle, collapse to the logo N s later (0 = never)
     "mode": "",                    # "cloud" = Gemini API, "offline" = everything on this computer (no internet used); "" = decide on first start
     "auto_install": True,          # at start-up: download and install a new version by itself
     "gemini_key": "", "gemini_voice": True, "gemini_translate": True, "gemini_model": "",   # optional free Gemini API key (Google AI Studio)
-    "ui_lang": "", "sounds": True,   # app language: "" = ask / follow Windows, "en", "bn"; soft sounds when recording starts and ends
+    "ui_lang": "", "sounds": True, "live_card": True,   # app language: "" = ask / follow Windows, "en", "bn"; soft sounds when recording starts and ends
     "layout": "bijoy",             # bijoy | national
     "tr_from": "bn", "tr_to": "en", "tr_voice": False, "tr_selection": "auto", "tr_chip": True, "tr_online": True,
     "auto_update": True, "skip_version": "", "last_update_check": 0,
@@ -66,6 +66,7 @@ def load():
     c["model_en"], c["device"] = "small", "cpu"                                                    # fixed: the lightest choices, no drop-downs for them
     c["kar_order"], c["tr_select"], c["tr_selection"], c["hide_after"], c["collapse_after"] = "visual", "button", "auto", 4, 6
     if c.get("layout") not in ("bijoy", "banglish"): c["layout"] = "bijoy"                       # Bijoy 52 is the standard; Banglish is switched from the toolbar's Language button
+    if c.get("_dock_v") != 2: c["autohide"], c["_dock_v"] = False, 2                                   # new top-edge shutter bar: it stays open until YOU roll it up
     c["cmd_enable"] = False                                                                       # voice commands: coming soon
     c["auto_update"] = c["auto_install"] = True                                                    # updates are required: always checked, always installed
     return c

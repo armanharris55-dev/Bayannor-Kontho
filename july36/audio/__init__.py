@@ -63,6 +63,10 @@ class Recorder:
         except Exception:             # device refuses 16 kHz: record at its own rate and resample later
             d = sd.query_devices(device if device is not None else sd.default.device[0])
             s.sr = int(d["default_samplerate"]); s.stream = sd.InputStream(samplerate=s.sr, channels=1, dtype="float32", device=device, callback=cb); s.stream.start()
+    def snapshot(s):
+        """What has been recorded so far (the recording keeps going). Used for the live caption."""
+        fr = list(s.frames); x = np.concatenate(fr) if fr else np.zeros(0, dtype="float32")
+        return _resample(x, s.sr)
     def stop(s):
         st, s.stream = s.stream, None
         if st:

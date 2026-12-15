@@ -131,7 +131,7 @@ class Engine:
     def _run(s, audio, lang, dur):
         m = s.load(model_key(lang, s.cfg)); s.last = time.time()
         sup = [-1] + (s._devanagari_ids(m) if lang == "bn" else [])
-        segs, _ = m.transcribe(audio, language=lang, task="transcribe", beam_size=2 if s.gpu else 1, suppress_tokens=sup,
+        segs, _ = m.transcribe(audio, language=lang, task="transcribe", beam_size=5 if s.gpu else 3, best_of=3, suppress_tokens=sup,
                                temperature=[0.0, 0.2, 0.4], compression_ratio_threshold=2.0, log_prob_threshold=-1.0,
                                no_speech_threshold=0.6, vad_filter=False, without_timestamps=True, condition_on_previous_text=False, repetition_penalty=1.1,
                                no_repeat_ngram_size=4, initial_prompt=(getattr(s, "hint", "") or None), max_new_tokens=int(min(220, max(30, dur * 12))))

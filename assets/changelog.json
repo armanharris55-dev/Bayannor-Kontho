@@ -2,6 +2,15 @@
  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
  "releases": [
   {
+   "version": "2.9.9",
+   "date": "2026-12-16",
+   "changes": [
+    "New live caption card at the bottom right of the screen: while you speak it shows your words (in Cloud mode they appear while you are still talking), then Typing or Translating, then the final text and the translation. It is see-through and never blocks your mouse. Turn it off in Settings, General.",
+    "The pull-tab at the top of the screen has a new shape: wider, with a bigger white face, a thin soft border, flared top corners that curve into the screen edge, and rounded bottom corners.",
+    "The toolbar has a slimmer, lighter border and a smaller shadow."
+   ]
+  },
+  {
    "version": "2.9.7",
    "date": "2026-12-15",
    "changes": [
