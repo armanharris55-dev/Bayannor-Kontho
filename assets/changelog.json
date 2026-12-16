@@ -2,6 +2,18 @@
  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
  "releases": [
   {
+   "version": "2.9.21",
+   "date": "2026-12-16",
+   "changes": [
+    "Icons-only toolbar: click an icon and its own short list drops down right below it. Language shows the three typing languages; Translate shows the language pairs, swap, a switch for voice translation and the Translator pad; the mic shows the push-to-talk key, the voice-translation switch and Cloud / Offline; the three dots show Cloud / Offline, History, Settings and the guide. Click another icon and the list switches to that one; click the same icon, or anywhere else, and it closes.",
+    "The lists are small and use the same size, spacing and tick marks everywhere, and they open below the toolbar.",
+    "Fixed: in the Language list the click and the highlight were about 10 pixels off, so the row above or below could be chosen.",
+    "Fixed: cancelling while it was typing, or a failed voice job, no longer shows the green Done tick on the voice orb.",
+    "Fixed: a voice job that you cancelled is no longer saved in History.",
+    "Fixed: removed old, unused docking code that could stop the toolbar with an error."
+   ]
+  },
+  {
    "version": "2.9.9",
    "date": "2026-12-16",
    "changes": [

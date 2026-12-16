@@ -72,7 +72,10 @@ class _TokProxy:
 def _fix_tokenizer(m):
     try:
         t = m.hf_tokenizer
-        if not isinstance(t, _TokProxy) and not hasattr(t, "token_to_id"): m.hf_tokenizer = _TokProxy(t)
+        if not isinstance(t, _TokProxy) and not (hasattr(t, "token_to_id") and hasattr(t, "get_vocab")):
+            try: import tokenizers; log(f"tokenizers {getattr(tokenizers, '__version__', '?')} {type(t)}: {[n for n in dir(t) if not n.startswith('_')][:40]}")
+            except Exception: pass
+            m.hf_tokenizer = _TokProxy(t)
     except Exception: log(traceback.format_exc())
 
 class Engine:

@@ -9,6 +9,7 @@ _DG = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
 def digits(s): return str(s).translate(_DG) if lang == "bn" else str(s)
 
 BN = {
+ "Translate my voice": "আমার ভয়েস অনুবাদ করুন", "More languages…": "আরও ভাষা…", "to speak": "বলতে", "Set your push-to-talk key": "পুশ-টু-টক কী ঠিক করুন",
  "Show live captions at the bottom right while I speak": "কথা বলার সময় নিচের ডান দিকে লাইভ লেখা দেখান", "A see-through card shows what you say, then the translation. In Cloud mode the words appear while you are still speaking.": "একটি স্বচ্ছ কার্ডে আপনি যা বলছেন তা দেখা যায়, তারপর অনুবাদ। ক্লাউড মোডে কথা বলার মাঝেই লেখা আসতে থাকে।",
  # toolbar / popups / menu
  "Language": "ভাষা", "Translate": "অনুবাদ", "Voice": "ভয়েস", "Listening": "শুনছি", "Bangla": "বাংলা", "English": "ইংরেজি", "Off": "বন্ধ",
@@ -22,7 +23,7 @@ BN = {
  "Bangla → English": "বাংলা → ইংরেজি", "English → Bangla": "ইংরেজি → বাংলা", "From": "যে ভাষা থেকে", "To": "যে ভাষায়", "Auto-detect": "নিজে থেকে চিনুন",
  "Translate my voice as I speak": "কথা বলার সময় আমার ভয়েস অনুবাদ করুন",
  # bubbles / messages
- "More": "আরও", "Go ahead, I'm listening": "জি বলুন, আমি শুনছি", "Got it, doing it now": "ঠিক আছে, আমি করে দিচ্ছি", "Thank you": "ধন্যবাদ", "One moment": "জি, এক মুহূর্ত", "Show the voice animation": "ভয়েস অ্যানিমেশন দেখান", "A glowing Siri-style orb appears at the bottom of the screen while you speak.": "কথা বলার সময় স্ক্রিনের নিচে সিরির মতো একটি রঙিন গোল অ্যানিমেশন আসে।", "tap to switch": "ক্লিক করে বদলান", "Typing…": "লিখছি…", "Translating…": "অনুবাদ হচ্ছে…", "Done": "হয়েছে", "Didn't catch that": "বুঝতে পারিনি", "Loading…": "লোড হচ্ছে…", "Model error": "মডেলে সমস্যা",
+ "More": "আরও", "Speak to me like Siri": "সিরির মতো কথা বলুন", "Says \"Yes, go ahead\" when you press the key and \"Thank you\" when you let go. The voice is made once with your Gemini key, then it works offline.": "কী চাপলে \"জি বলুন\" আর ছাড়লে \"ধন্যবাদ\" বলে। ভয়েসটি আপনার Gemini key দিয়ে একবার তৈরি হয়, তারপর অফলাইনেও চলে।", "Done": "হয়ে গেছে", "Go ahead, I'm listening": "জি বলুন, আমি শুনছি", "Got it, doing it now": "ঠিক আছে, আমি করে দিচ্ছি", "Thank you": "ধন্যবাদ", "One moment": "জি, এক মুহূর্ত", "Show the voice animation": "ভয়েস অ্যানিমেশন দেখান", "A glowing Siri-style orb appears at the bottom of the screen while you speak.": "কথা বলার সময় স্ক্রিনের নিচে সিরির মতো একটি রঙিন গোল অ্যানিমেশন আসে।", "tap to switch": "ক্লিক করে বদলান", "Typing…": "লিখছি…", "Translating…": "অনুবাদ হচ্ছে…", "Done": "হয়েছে", "Didn't catch that": "বুঝতে পারিনি", "Loading…": "লোড হচ্ছে…", "Model error": "মডেলে সমস্যা",
  "Voice engine is loading…": "ভয়েস ইঞ্জিন লোড হচ্ছে…", "Voice model not ready. See Settings, Voice models.": "ভয়েস মডেল তৈরি নয়। সেটিংস > ভয়েস মডেল দেখুন।",
  "No sound from the microphone. See Settings, Microphone, Test.": "মাইক্রোফোন থেকে কোনো শব্দ আসছে না। সেটিংস > মাইক্রোফোন > টেস্ট দেখুন।",
  "Select some text first, then press the hotkey": "আগে কিছু লেখা সিলেক্ট করুন, তারপর হটকি চাপুন",
@@ -217,3 +218,6 @@ BN.update({
 BN.update({"Show the full key list": "সব কী-এর তালিকা দেখান", "Hide the full key list": "কী-এর তালিকা লুকান",
  "Choose how you type Bangla. Everything below follows your choice.": "কীভাবে বাংলা লিখবেন বাছুন। নিচের সবকিছু আপনার পছন্দ অনুযায়ী বদলায়।"})
 BN.update({"Close": "বন্ধ করুন", "App language": "অ্যাপের ভাষা"})
+BN.update({"Show only icons (or drag an end of the bar)": "শুধু আইকন দেখান (বা বারের এক মাথা টেনে ছোট করুন)", "Show the words": "লেখাগুলো দেখান", "Roll up to the top edge": "ওপরের কিনারায় গুটিয়ে নিন",
+ "Show only icons on the toolbar": "টুলবারে শুধু আইকন দেখান", "Hides the words. You can also drag the left or right end of the toolbar.": "লেখাগুলো লুকিয়ে রাখে। টুলবারের বাম বা ডান মাথা টেনেও ছোট করা যায়।",
+ "Drag it from anywhere to move it. Drag its left or right end inwards to shrink it to icons only. Right-click it for more options.": "যেকোনো জায়গা ধরে টেনে সরান। বাম বা ডান মাথা ভেতরের দিকে টানলে ছোট হয়ে শুধু আইকন থাকবে। আরও অপশনের জন্য রাইট-ক্লিক করুন।"})

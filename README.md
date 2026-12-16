@@ -61,6 +61,7 @@ Every start Bayannor Kontho asks GitHub for a newer release while the start-up s
 | Bangla keyboard chart | Settings ▸ *Show the Bangla keyboard chart*: what every key types (normal / Shift / Right Alt). Different from the layout you know (e.g. Bijoy)? Settings ▸ *Edit key layout file* and change single keys; no rebuild needed. |
 | History (clock icon) | Everything you dictated/translated (also in the tray menu). Copy result / original. |
 | Move the toolbar | Press and drag it from **anywhere**; a plain click still presses the buttons. |
+| Make the toolbar narrower / wider | Put the cursor on the **left or right end** of the bar (the cursor turns into ↔), then drag. Narrow enough and the words hide, leaving **icons only** (hover an icon for its name). Double-click an end, or right-click > *Show only icons*, to switch quickly. |
 | Settings (gear) | Hotkeys (click, then press the keys), microphone + **Test** button (shows the level), model size, CPU/GPU, start with Windows, toolbar size, translation pack, permissions status. |
 
 ## Translation

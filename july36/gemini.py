@@ -94,6 +94,30 @@ PUNCT_EN = ("Punctuate like a careful writer: questions end with ?, statements w
             "Keep the speaker's own words; do not rephrase or add anything.")
 PUNCT_ANY = "Use the correct question mark, full stop and exclamation mark of that language (a question must end with a question mark, never a full stop), and commas where a reader would pause. "
 
+TTS_MODELS = ("gemini-2.5-flash-preview-tts", "gemini-2.5-flash-tts", "gemini-2.5-pro-preview-tts")
+def tts(text, key, voice="Kore"):
+    """Speak a short line with Gemini. Returns (16-bit mono PCM bytes, sample rate)."""
+    if not key: raise GeminiError("No Gemini API key", True)
+    body = json.dumps({"contents": [{"parts": [{"text": "Say this warmly, short and friendly: " + text}]}],
+                       "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}).encode("utf-8")
+    last = None
+    for m in TTS_MODELS:
+        try: st, raw = _http(body, key, m, 40, "live")
+        except (http.client.HTTPException, OSError, TimeoutError): raise GeminiError("No internet connection to Gemini")
+        if st == 200:
+            try:
+                part = json.loads(raw.decode("utf-8"))["candidates"][0]["content"]["parts"][0]["inlineData"]; mime = part.get("mimeType", "") or part.get("mime_type", "")
+                rate = 24000
+                if "rate=" in mime:
+                    try: rate = int(mime.split("rate=")[1].split(";")[0])
+                    except ValueError: pass
+                return base64.b64decode(part["data"]), rate
+            except (KeyError, IndexError, ValueError): last = GeminiError("Gemini returned no audio"); continue
+        if st == 429: raise GeminiError("The free Gemini limit is used up for now.", True)
+        if st in (401, 403): raise GeminiError("The Gemini API key is not valid.", True)
+        last = GeminiError(f"voice model {m}: {st}")
+    raise last or GeminiError("Gemini voice is not available")
+
 def _models(user, default): return ([user] if user else []) + default
 
 def _trim(audio):
