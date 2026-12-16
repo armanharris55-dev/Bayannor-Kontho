@@ -9,3 +9,8 @@ __pycache__/
 build_log.txt
 july36.ico
 run_update.bat
+
+# admin build: private files, never uploaded
+july36/_admin_build.py
+july36/_admin_build.py.hold
+admin_token.txt

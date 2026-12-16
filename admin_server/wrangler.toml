@@ -1,0 +1,8 @@
+name = "bayannor-kontho-stats"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+# After:  npx wrangler kv namespace create KV   copy the id it prints into the line below
+[[kv_namespaces]]
+binding = "KV"
+id = "PUT_THE_KV_ID_HERE"

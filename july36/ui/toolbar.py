@@ -78,6 +78,8 @@ class LangPopup(Popup):
         i = s._idx(e)
         if 0 <= i < len(LANG_ITEMS): s.chosen.emit(LANG_ITEMS[i][0])
 
+SOON = [None]                                                                                       # set by the toolbar: shows 'Coming soon: under construction'
+
 class MenuPopup(Popup):
     """A small, standard drop-down list (one row = 34 px). Each item is a dict: key, text, icon, sub (grey text on the right), check (ticked row),
     toggle (on/off switch), info (not clickable), accent (green), sep (a thin divider), chev (an arrow: opens something more)."""
@@ -160,9 +162,16 @@ class TranslatePopup(Popup):
         sb = QPushButton("  " + tr("Translator pad")); sb.setIcon(icons.icon("languages", INK_HEX, 16 * k)); sb.setFocusPolicy(Qt.FocusPolicy.NoFocus); sb.setCursor(Qt.CursorShape.PointingHandCursor); sb.setMinimumHeight(S(36)); sb.clicked.connect(s.study.emit); v.addWidget(sb)
         s.refresh()
         s.lf.itemClicked.connect(lambda it: s._set("tr_from", it)); s.lt.itemClicked.connect(lambda it: s._set("tr_to", it))
-        s.sw.clicked.connect(s._swap); s.cv.toggled.connect(lambda x: (s.cfg.__setitem__("tr_voice", x), s.changed.emit()))
+        s.sw.clicked.connect(s._swap); s.cv.toggled.connect(s._voice_tr)
     def _set(s, key, it): s.cfg[key] = it.data(Qt.ItemDataRole.UserRole); s.refresh(); s.changed.emit()
     def _quick(s, a, b): s.cfg["tr_from"], s.cfg["tr_to"] = a, b; s.refresh(); s.changed.emit()
+    def _voice_tr(s, x):
+        from .. import features
+        if x and not features.on("voice_translate"):                                                  # not published yet: say 'Coming soon' and keep it off
+            s.cv.blockSignals(True); s.cv.setChecked(False); s.cv.blockSignals(False)
+            if SOON[0]: SOON[0]()
+            return
+        s.cfg["tr_voice"] = x; s.changed.emit()
     def _swap(s):
         if s.cfg["tr_from"] == "auto": return
         s.cfg["tr_from"], s.cfg["tr_to"] = s.cfg["tr_to"], s.cfg["tr_from"]; s.refresh(); s.changed.emit()
@@ -222,7 +231,7 @@ class DockTab(QWidget):
     def __init__(s, tb):
         super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         s.tb = tb; s.browser = False; s.opened = False; s.p0 = None; s.dragging = False; s.x0 = 0; s.fl = 12; s.lw = s.lh = 40; s.t_calm = time.time(); s.calm = False
-        s.setCursor(Qt.CursorShape.PointingHandCursor); s.setMouseTracking(True); s.setWindowOpacity(PEEK); s.place(); s.fg = QTimer(s); s.fg.timeout.connect(s._fg_tick); s.fg.start(500)
+        s.setCursor(Qt.CursorShape.PointingHandCursor); s.setMouseTracking(True); s.setWindowOpacity(PEEK); s.place(); s.fg = QTimer(s); s.fg.timeout.connect(s._fg_tick); s.fg.start(1500)
     def _k(s): return s.tb.k if hasattr(s.tb, "k") else 0.9
     def side(s):
         return "right"                                                                                  # the tab always lives on the right edge (no setting)
@@ -230,8 +239,7 @@ class DockTab(QWidget):
         g = s.tb.frameGeometry(); scr = QGuiApplication.screenAt(g.center()) or QGuiApplication.primaryScreen(); return scr.availableGeometry()
     def _size(s):
         k = s._k()
-        if s.browser: s.fl = max(4, int(6 * k)); body = max(30, int(40 * k)); h = max(int(13 * k), s.fl + 6)                          # inside a browser: small, never covers tabs / close / new-tab
-        else: s.fl = max(7, int(10 * k)); body = max(70, int(116 * k)); h = max(int(21 * k), s.fl + 10)                              # any other app: wider and taller, easy to see
+        s.fl = max(6, int(9 * k)); body = max(60, int(100 * k)); h = max(int(18 * k), s.fl + 9)                                     # one size everywhere (also in a browser), lighter than before
         s.lw, s.lh = body + 2 * s.fl, h
         if s.side() == "top": s.resize(s.lw, s.lh)
         else: s.resize(s.lh, s.lw)
@@ -244,28 +252,13 @@ class DockTab(QWidget):
             cy = s.tb.cfg.get("dock_y"); cy = a.center().y() if cy is None else int(cy); y = min(max(a.top(), cy - s.height() // 2), a.bottom() - s.height() + 1)
             s.move(a.right() + 1 - s.width(), y)
     def _fg_tick(s):
-        """Border turns pale a few seconds after you last touched the tab; which app is in front decides small (browser) or big."""
+        """The border turns paler a few quiet seconds after you last touched the tab."""
         calm = time.time() - s.t_calm > 6.0
         if calm != s.calm: s.calm = calm; s.update()
-        if not IS_WIN: return
-        try:
-            import ctypes, os; from ctypes import wintypes
-            u, kn = ctypes.windll.user32, ctypes.windll.kernel32; u.GetForegroundWindow.restype = wintypes.HWND; kn.OpenProcess.restype = wintypes.HANDLE
-            h = u.GetForegroundWindow(); pid = wintypes.DWORD(0); u.GetWindowThreadProcessId(h, ctypes.byref(pid))
-            if not pid.value or pid.value == os.getpid(): return
-            ph = kn.OpenProcess(0x1000, False, pid.value)
-            if not ph: return
-            buf = ctypes.create_unicode_buffer(520); n = wintypes.DWORD(520); ok = kn.QueryFullProcessImageNameW(ph, 0, buf, ctypes.byref(n)); kn.CloseHandle(ph)
-            if not ok: return
-            exe = os.path.basename(buf.value).lower()
-        except Exception: return
-        if exe.startswith(("bayannor", "july36")): return
-        b = exe in BROWSERS
-        if b != s.browser: s.browser = b; s.place(); s.update()
     def _touch(s): s.t_calm = time.time(); s.calm = False; s.update()
     def _path(s, closed):
         """Flared top corners -> straight sides -> rounded bottom corners (logical coordinates: the attached edge is on top)."""
-        w, h, f = s.lw - 1, s.lh - 1, s.fl; r = max(3.0, (5 if s.browser else 9) * s._k()); pa = QPainterPath(); pa.moveTo(0, 0)
+        w, h, f = s.lw - 1, s.lh - 1, s.fl; r = max(3.0, 8 * s._k()); pa = QPainterPath(); pa.moveTo(0, 0)
         pa.quadTo(f, 0, f, f); pa.lineTo(f, h - r); pa.quadTo(f, h, f + r, h); pa.lineTo(w - f - r, h); pa.quadTo(w - f, h, w - f, h - r); pa.lineTo(w - f, f); pa.quadTo(w - f, 0, w, 0)
         if closed: pa.closeSubpath()
         return pa
@@ -284,11 +277,11 @@ class DockTab(QWidget):
     def paintEvent(s, e):
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.save(); s._xf(p)
         p.setBrush(WHITE); p.setPen(Qt.PenStyle.NoPen); p.drawPath(s._path(True))                            # big white face
-        p.setBrush(Qt.BrushStyle.NoBrush); p.setPen(QPen(QColor("#b4bcb6") if s.calm else QColor("#0b0b0b"), 1.8)); p.drawPath(s._path(False))     # black border, pale after a few quiet seconds
-        p.restore(); z = 10 if s.browser else 15; cx, cy = s.width() / 2, s.height() / 2
+        p.setBrush(Qt.BrushStyle.NoBrush); p.setPen(QPen(QColor("#c9d0cb") if s.calm else QColor("#6b756e"), 1.2)); p.drawPath(s._path(False))     # black border, pale after a few quiet seconds
+        p.restore(); z = 13; cx, cy = s.width() / 2, s.height() / 2
         if s.opened: name, col = "x", "#d6202f"                                                              # open: a red X = "click to close"
-        else: name, col = {"top": "chevron-down", "left": "chevron-right", "right": "chevron-left"}[s.side()], "#0b0b0b"          # closed: black arrow pointing into the screen
-        p.drawPixmap(int(cx - z / 2), int(cy - z / 2), icons.pixmap(name, col, z, 3.0))
+        else: name, col = {"top": "chevron-down", "left": "chevron-right", "right": "chevron-left"}[s.side()], "#4a554e"          # closed: black arrow pointing into the screen
+        p.drawPixmap(int(cx - z / 2), int(cy - z / 2), icons.pixmap(name, col, z, 2.4))
         s.setToolTip(tr("Hide the toolbar") if s.opened else tr("Show the toolbar"))
     def _inside(s, e): return s._path(True).contains(s._logical(e.position()))
     def mousePressEvent(s, e):
@@ -319,7 +312,7 @@ class Toolbar(QWidget):
         s.anim = QTimer(s); s.anim.timeout.connect(s.update)
         s.poll = QTimer(s); s.poll.timeout.connect(s._outside); s.poll.start(120); s.top = QTimer(s); s.top.timeout.connect(s._keep_top); s.top.start(5000)
         s.idle = QTimer(s); s.idle.timeout.connect(s._idle_tick); s.idle.start(500)
-        s.dock_tab = DockTab(s); s.setMouseTracking(True); s.apply_scale()
+        s.dock_tab = DockTab(s); s.setMouseTracking(True); SOON[0] = lambda: s.say(tr("Coming soon: under construction"), "info", 3000); s.apply_scale()
     # ---- geometry ----
     def apply_scale(s):
         """Size: overall scale (ui_scale), plus a separate width and height (tb_w, tb_h, in %). Narrower or lower = tighter cells; the text fits itself to the room.
@@ -531,7 +524,7 @@ class Toolbar(QWidget):
     def _menu_items(s, which):
         """The rows of a drop-down. Rebuilt every time something changes, so ticks and switches are always right."""
         cl = s.cfg.get("mode") == "cloud"; mode = dict(key="mode", icon="sparkles" if cl else "cpu", text=tr("Cloud") if cl else tr("Offline"), sub=tr("tap to switch"), accent=cl)
-        trv = dict(key="trv", icon="languages", text=tr("Translate my voice"), toggle=bool(s.cfg.get("tr_voice")))
+        trv = dict(key="trv", icon="languages", text=tr("Translate my voice") + ("" if __import__("july36.features", fromlist=["on"]).on("voice_translate") else "  (" + tr("Coming soon") + ")"), toggle=bool(s.cfg.get("tr_voice")))
         if which == "more": return [mode, dict(key="hist", icon="history", text=tr("History")), dict(key="gear", icon="settings", text=tr("Settings")), dict(sep=True), dict(key="guide", icon="book-open", text=tr("How to use Bayannor Kontho"))]
         if which == "mic":
             key = nice(s.cfg.get("ptt", ""))
@@ -556,7 +549,10 @@ class Toolbar(QWidget):
     def _menu_act(s, key):
         c = s.cfg
         if key == "mode": s.mode_changed.emit("offline" if c.get("mode") == "cloud" else "cloud")                  # flips Cloud <-> Offline; the list stays open
-        elif key == "trv": c["tr_voice"] = not c.get("tr_voice"); s.translate_changed.emit()
+        elif key == "trv":
+            from .. import features
+            if not c.get("tr_voice") and not features.on("voice_translate"): s.say(tr("Coming soon: under construction"), "info", 3000)         # "Translate my voice" is not published yet
+            else: c["tr_voice"] = not c.get("tr_voice"); s.translate_changed.emit()
         elif key in ("p_bn_en", "p_en_bn"): c["tr_from"], c["tr_to"] = ("bn", "en") if key == "p_bn_en" else ("en", "bn"); s.translate_changed.emit()
         elif key == "swap":
             if c["tr_from"] != "auto": c["tr_from"], c["tr_to"] = c["tr_to"], c["tr_from"]; s.translate_changed.emit()

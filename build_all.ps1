@@ -1,7 +1,9 @@
 # Bayannor Kontho: one-shot builder. Installs Python + Inno Setup (if missing), all libraries,
 # then builds installer\Bayannor-Kontho-Windows-Setup-x64.exe. Messages are ASCII on purpose (safe on every Windows console).
+param([switch]$Admin)      # -Admin = the PRIVATE admin installer (see build_admin.ps1)
 $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
+$adminFile = Join-Path $PSScriptRoot "july36\_admin_build.py"; $adminHold = $adminFile + ".hold"; $held = $false
 try { Start-Transcript -Path (Join-Path $PSScriptRoot "build_log.txt") -Force | Out-Null } catch {}
 
 function Step($t) { Write-Host ""; Write-Host "==== $t" -ForegroundColor Green }
@@ -87,9 +89,16 @@ try {
 
     # ---------- 5. App build (PyInstaller) ----------
     Step "5/6  Building the app (PyInstaller)"
+    if ($Admin) {
+        if (-not (Test-Path $adminFile)) { throw "july36\_admin_build.py is missing. Run:  python tools\make_admin_secret.py   (build_admin.ps1 does this for you)" }
+        $adminArgs = @("--hidden-import", "july36._admin_build")
+    } else {
+        if (Test-Path $adminFile) { Move-Item $adminFile $adminHold -Force; $held = $true }     # the PUBLIC installer must never contain the admin file
+        $adminArgs = @("--exclude-module", "july36._admin_build")
+    }
     if (Test-Path "dist") { Remove-Item "dist" -Recurse -Force }
     if (Test-Path "build") { Remove-Item "build" -Recurse -Force }
-    Run $vpy @("-m", "PyInstaller", "--noconfirm", "--noconsole", "--name", "BayannorKontho", "--icon", "july36.ico",
+    Run $vpy (@("-m", "PyInstaller", "--noconfirm", "--noconsole", "--name", "BayannorKontho", "--icon", "july36.ico",
         "--paths", "stubs", "--add-data", "assets;assets",
         "--collect-all", "faster_whisper", "--collect-all", "tokenizers", "--collect-all", "ctranslate2", "--collect-all", "sentencepiece",
         "--exclude-module", "onnxruntime", "--exclude-module", "hf_xet", "--exclude-module", "tkinter", "--exclude-module", "matplotlib",
@@ -98,7 +107,7 @@ try {
         "--exclude-module", "PyQt6.QtQml", "--exclude-module", "PyQt6.QtQuick", "--exclude-module", "PyQt6.QtQuickWidgets", "--exclude-module", "PyQt6.QtOpenGL", "--exclude-module", "PyQt6.QtOpenGLWidgets",
         "--exclude-module", "PyQt6.QtPdf", "--exclude-module", "PyQt6.QtPdfWidgets", "--exclude-module", "PyQt6.QtMultimedia", "--exclude-module", "PyQt6.QtNetwork", "--exclude-module", "PyQt6.QtDBus",
         "--exclude-module", "PyQt6.QtSql", "--exclude-module", "PyQt6.QtTest", "--exclude-module", "PyQt6.QtBluetooth", "--exclude-module", "PyQt6.QtPositioning", "--exclude-module", "PyQt6.Qt3DCore",
-        "--exclude-module", "numpy.f2py", "--exclude-module", "numpy.distutils", "--exclude-module", "distutils", "--exclude-module", "unittest", "--exclude-module", "pydoc", "main.py")
+        "--exclude-module", "numpy.f2py", "--exclude-module", "numpy.distutils", "--exclude-module", "distutils", "--exclude-module", "unittest", "--exclude-module", "pydoc") + $adminArgs + @("main.py"))
 
     # ---------- 5b. Trim files the app never uses (smaller installer) ----------
     Step "5b/6  Trimming unused files"
@@ -120,22 +129,33 @@ try {
 
     # ---------- 6. Installer (Inno Setup) ----------
     Step "6/6  Building installer"
-    Run $iscc @("setup.iss")
+    $isArgs = @()
+    if ($Admin) { $isArgs += "/DAdminBuild=1" } else {
+        try { $api = (Get-Content (Join-Path $PSScriptRoot "assets\server.json") -Raw | ConvertFrom-Json).api_url } catch { $api = "" }
+        if ($api) { $isArgs += ("/DApiUrl=" + $api.TrimEnd("/")) }
+    }
+    Run $iscc ($isArgs + @("setup.iss"))
 
-    $exe = Join-Path $PSScriptRoot "installer\Bayannor-Kontho-Windows-Setup-x64.exe"
+    $outName = if ($Admin) { "Bayannor-Kontho-Admin-Windows-Setup-x64.exe" } else { "Bayannor-Kontho-Windows-Setup-x64.exe" }
+    $exe = Join-Path $PSScriptRoot ("installer\" + $outName)
     if (-not (Test-Path $exe)) { throw "Installer was not created." }
     $mb = [math]::Round((Get-Item $exe).Length / 1MB, 1)
     Write-Host ""
     Write-Host "DONE. $exe  ($mb MB)" -ForegroundColor Green
     if ($mb -gt 80) { Write-Host "NOTE: the installer is $mb MB (goal: under 80 MB). Send the list of biggest files printed above." -ForegroundColor Yellow }
-    Write-Host "Upload this .exe to GitHub Releases (Cloudflare Pages limit is 25 MiB)."
-    Write-Host "For a tiny file to hand to clients, upload it first, then run:  .\\make_stub.ps1 -Url <direct download link>"
+    if ($Admin) { Write-Host "PRIVATE ADMIN INSTALLER. Keep it on your own devices. Do NOT upload it to GitHub or send it to anyone." -ForegroundColor Yellow } else {
+        Write-Host "Upload this .exe to GitHub Releases (Cloudflare Pages limit is 25 MiB)."
+        Write-Host "For a tiny file to hand to clients, upload it first, then run:  .\\make_stub.ps1 -Url <direct download link>"
+    }
     Start-Process explorer.exe (Join-Path $PSScriptRoot "installer")
 }
 catch {
     Write-Host ""
     Write-Host "FAILED: $($_.Exception.Message)" -ForegroundColor Red
     Write-Host "Copy the red text above and send it to me."
+}
+finally {
+    if ($held -and (Test-Path $adminHold)) { Move-Item $adminHold $adminFile -Force }          # put the admin file back after the public build
 }
 Write-Host ""
 try { Stop-Transcript | Out-Null } catch {}

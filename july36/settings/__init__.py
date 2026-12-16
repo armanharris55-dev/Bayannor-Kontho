@@ -19,7 +19,7 @@ DEFAULTS = {
     "hk_lang": "",                 # switch language (no default)
     "hk_translate": "",            # translate the selected text (no default)
     "hk_command": "",    # voice commands: every voice press is a command / back to typing
-    "cmd_enable": False, "cmd_always": False, "cmd_name": "কণ্ঠ",   # voice commands: on; need your name first (False) or every press is a command (True); the name
+    "usage_share": True, "tb_compact": True, "cmd_enable": False, "cmd_always": False, "cmd_name": "কণ্ঠ",   # voice commands: on; need your name first (False) or every press is a command (True); the name
     "mic": "",                     # input device name ("" = Windows default)
     "model_en": "small",           # small | medium (English / other-language speech)
     "device": "cpu",               # cpu (lightest, default) | cuda (graphics card, only if you choose it)
@@ -96,6 +96,11 @@ def log(msg):
 
 def set_autostart(on):
     if not IS_WIN: return
+    try:
+        from . import admin as _a
+    except ImportError:
+        from .. import admin as _a
+    if _a.IS_ADMIN_BUILD: return                                    # the private admin build must never replace the public app's entry
     import winreg
     exe = sys.executable
     if getattr(sys, "frozen", False):

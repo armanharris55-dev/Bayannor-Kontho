@@ -32,3 +32,10 @@ Checked: static scan (bandit, pyflakes), manual read of updater, downloads, conf
 * **Risky actions ask first.** Shut down, restart, sleep and sign out wait for "yes" (12 s). Shut down and restart then wait 10 s and can be stopped by saying "no" (`shutdown /a`).
 * **Privacy.** The recognised sentence is never written to the log or the history; when a command is not understood it is shown in the bubble only.
 * **Resources.** No extra library, no extra model, no GPU. Idle cost is zero: the module is plain text matching that runs once per spoken sentence.
+
+
+## Admin build and anonymous usage numbers (v2.9.22)
+* **Admin is a separate private installer** (`Bayannor-Kontho-Admin-Windows-Setup-x64.exe`), built only on the owner's PC with `build_admin.ps1`. It is not built by GitHub Actions and not uploaded. The public build excludes `july36/_admin_build.py` (git-ignored, and moved away during a public build), so the public app has no admin switch at all: `admin.IS_ADMIN_BUILD` is False and `admin.unlocked()` can never be True.
+* **The password is stored only as a salted PBKDF2-SHA256 hash** (200,000 rounds) in `_admin_build.py`; five wrong tries lock the screen for a minute. It only guards the admin screen of that build. Everything that matters (publishing the "Coming soon" switches, reading the numbers) is protected by the server's `ADMIN_TOKEN` (long random secret on the server, kept encrypted with Windows DPAPI on the admin PC), which is not in the public app.
+* **Usage numbers** (`july36/cloud.py`, `admin_server/worker.js`): sends only a random install number, the app version, and start / still-running / uninstall. No text, audio, key presses, names, files or keys. Nothing is sent until `assets/server.json` has a server address. The user can switch it off in Settings, General, App; then even the uninstaller sends nothing. The admin build never reports.
+* **"Coming soon" switches** are downloaded as a small list of feature ids with true/false and kept for offline use. They only show or hide screens; they are not a security control.

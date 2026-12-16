@@ -4,7 +4,7 @@ import os, sys, threading, time, traceback
 from PyQt6.QtCore import QObject, pyqtSignal, QTimer, QPoint, QUrl
 from PyQt6.QtGui import QDesktopServices, QGuiApplication, QCursor
 from PyQt6.QtWidgets import QSystemTrayIcon, QMenu, QMessageBox
-from . import settings, history, updater, i18n, sounds, mem, commands, voice
+from . import settings, history, updater, i18n, sounds, mem, commands, voice, features, cloud, admin
 from .settings import log
 from .audio import Recorder, refresh as refresh_audio, pick as pick_mic
 from .stt import Engine, clean, model_key, SIZE_TXT
@@ -54,7 +54,7 @@ class July36:
         b = s.b
         b.ptt_start.connect(s.on_ptt_start); b.ptt_stop.connect(s.on_ptt_stop); b.hotkey.connect(s.on_hotkey); b.captured.connect(s.on_captured)
         b.cap.connect(s.on_cap); b.level.connect(s.tb.push_level); b.msg.connect(lambda t, k, ms: s.tb.say(t, k, ms)); b.state.connect(s.on_state)
-        b.progress.connect(s.on_progress); b.ready.connect(s.on_ready); b.dl.connect(s.on_dl); b.models_changed.connect(s.refresh_note)
+        b.progress.connect(s.on_progress); b.ready.connect(s.on_ready); b.dl.connect(s.on_dl); b.models_changed.connect(s.refresh_note); b.models_changed.connect(lambda: s.ready and s._next_dl())
         b.upd_found.connect(s.show_update); b.tr_card.connect(s.show_tr_card); b.upd_dl.connect(lambda: s.splash and s.splash.begin_download()); b.rclick.connect(s.show_tr_chip); b.sel_end.connect(s.on_select_end); b.upd_toast.connect(s.show_toast); b.upd_offer.connect(s.offer_on_splash); b.upd_install.connect(s.boot_install); b.upd_msg.connect(lambda m: QMessageBox.information(None, "Bayannor Kontho - Updates", m))
         s.tb.lang_changed.connect(s.set_lang); s.tb.mode_changed.connect(s.set_mode); s.tb.translate_changed.connect(s.save); s.tb.settings_req.connect(s.open_settings); s.tb.tr_open.connect(lambda: threading.Thread(target=s.translator.off.preload, daemon=True).start()); s.tb.guide_req.connect(s.open_guide); s.tb.study_req.connect(lambda: s.open_study())
         s.tb.history_req.connect(s.open_history); s.tb.moved.connect(s.save); s.tb.quit_req.connect(s.quit); s.tb.cancel_req.connect(s.cancel_recording)
@@ -139,9 +139,12 @@ class July36:
         if s.cfg.get("autostart", True):
             try: settings.set_autostart(True)                                                           # keep the start-with-Windows entry pointing at the current exe
             except Exception: pass          # open bar: always top centre; collapsed: the small pull-tab on the top edge
-        if not s.engine.have(s.cur_key()): s.ensure_model(s.cur_key(), load=False)                  # download only; it loads into RAM when you first speak
+        s._next_dl()                                                                                # voice models download one after the other in the background; everything else works meanwhile
+        if admin.IS_ADMIN_BUILD: QTimer.singleShot(1200, s.open_admin)
+        s._enforce()
         QTimer.singleShot(8000, s.ensure_pack)
         if not s.cfg.get("ptt"): QTimer.singleShot(1500, lambda: s.tb.say("Set your push-to-talk key first: Settings, Hotkeys, then Save", "info", 8000))
+        cloud.refresh_flags(s.cfg); cloud.ping(s.cfg, "start"); s._hbn = 0; s._hb = QTimer(); s._hb.timeout.connect(s._heartbeat); s._hb.start(300000)          # anonymous 'still running' every 5 min (see cloud.py)
         s._mem_t = QTimer(); s._mem_t.timeout.connect(s._trim_mem); s._mem_t.start(8000); QTimer.singleShot(2500, s._trim_mem)                          # 2.5 GB translation pack: starts by itself a few seconds after the app opens
         if s.cfg.get("auto_update", True):                                                          # the start-up check already ran; keep checking while the app stays open all day
             s._upd_timer = QTimer(); s._upd_timer.timeout.connect(lambda: s.cfg.get("auto_update", True) and s.check_updates()); s._upd_timer.start(updater.POLL_EVERY * 1000)
@@ -151,6 +154,17 @@ class July36:
             try: settings.set_autostart(True)                                                         # start with Windows: ON by default (can be turned off in Settings)
             except Exception: log(traceback.format_exc())
             s.save(); s.perm = PermissionDialog(s); s.perm.show()
+    def _next_dl(s):
+        """Start the next missing voice model (Bangla, then English). Runs again when one finishes. Never blocks typing, translating or the toolbar."""
+        if s.busy or not s.cfg.get("auto_download", True): return
+        for k in ("bn", "small"):
+            if not s.engine.have(k) and k not in s.merr: s.ensure_model(k, load=False); return
+    def _enforce(s):
+        if not features.on("voice_translate") and s.cfg.get("tr_voice"): s.cfg["tr_voice"] = False; s.save()
+    def _heartbeat(s):
+        s._hbn += 1; cloud.ping(s.cfg, "hb")
+        s._enforce()
+        if s._hbn % 12 == 0: cloud.refresh_flags(s.cfg)                                              # the 'Coming soon' switches: once an hour
     def _trim_mem(s):
         """While nothing is happening, hand unused memory back to Windows (the number in Task Manager stays small)."""
         if s.state == "idle" and not s.engine.busy and not s.busy: mem.trim()
@@ -169,6 +183,7 @@ class July36:
     def tray_menu(s):
         from .ui import icons, style; I = lambda n: icons.icon(n, "#14251a", 18); T = i18n.t; m = QMenu(); m.setStyleSheet(style.controls(13))
         m.addAction(I("panel-left-close"), T("Show toolbar"), s.tb.reveal); m.addAction(I("book-open"), T("How to use Bayannor Kontho"), s.open_guide); m.addAction(I("languages"), T("Translator pad"), lambda: s.open_study()); m.addAction(I("history"), T("History"), s.open_history); m.addAction(I("settings"), T("Settings"), s.open_settings)
+        if admin.IS_ADMIN_BUILD: m.addAction(I("shield-check"), "Admin", s.open_admin)                      # only in the private admin installer
         m.addAction(I("refresh-cw"), T("Check for updates"), lambda: s.check_updates(True)); m.addSeparator(); m.addAction(I("power"), T("Quit"), s.quit)
         s.tr.setContextMenu(m); s._menu = m
     def set_ui_lang(s, code):
@@ -248,7 +263,7 @@ class July36:
             s.tb.say("English" if s.cfg["lang"] == "en" else ("Banglish" if s.cfg.get("layout") == "banglish" else "Unicode Bangla"), "info", 1200)
         elif name == "translate": threading.Thread(target=s._translate_selection, daemon=True).start()
         elif name == "command":                                                                       # quick switch: every voice press is a command <-> voice types text
-            if not commands.LIVE or not s.cfg.get("cmd_enable", False): return                          # coming soon
+            if not features.on("voice_commands") or not s.cfg.get("cmd_enable", False): return                          # coming soon
             on = not s.cfg.get("cmd_always"); s.cfg["cmd_always"] = on
             s.save(); s.tb.say("Command mode ON: what you say is a command" if on else "Command mode OFF: voice types text again", "info", 2200)
             if s.settings_win and hasattr(s.settings_win, "cm_on"): s.settings_win.sync_cmd()
@@ -358,7 +373,7 @@ class July36:
         threading.Thread(target=run, daemon=True).start()
     def _try_command(s, text):
         """True = the sentence was meant as a voice command and has been handled (it is not typed). Never logs what you said."""
-        if not commands.LIVE or not s.cfg.get("cmd_enable", False) or s.cfg.get("tr_voice"): return False                # OFF until you turn it on in Settings
+        if not features.on("voice_commands") or not s.cfg.get("cmd_enable", False) or s.cfg.get("tr_voice"): return False                # OFF until you turn it on in Settings
         always = bool(s.cfg.get("cmd_always")); cmd = commands.parse(text, s.cfg.get("cmd_name", ""), need_wake=not always, pending=commands.pending())
         if cmd is None: return False                                                                  # ordinary dictation
         if getattr(s._tl, "gen", None) != s._gen: return True                                         # cancelled while it was being understood
@@ -467,7 +482,9 @@ class July36:
         w = TranslateCard(text, out, src, tgt, mode, can_replace, rect, s.cfg, translate=s.translator.translate); s.tr_card_win = w; w.destroyed.connect(lambda *_: s.save())
         w.replace.connect(lambda t: threading.Timer(0.25, lambda: inject.paste(t, restore=False)).start()); w.study.connect(lambda o, a, b: s.open_study(o, a, b))
         w.show(); w.raise_(); w.activateWindow()
+    def soon(s): s.tb.say("Coming soon: this part is still being built", "info", 3000)
     def open_study(s, text=None, src=None, tgt=None):
+        if not features.on("translator_pad"): return s.soon()
         if not getattr(s, "study_win", None): s.study_win = StudyPad(s)
         if text: s.study_win.set_text(text, src if src != "auto" else None, tgt)
         else: s.study_win.show(); s.study_win.raise_(); s.study_win.activateWindow()
@@ -506,6 +523,7 @@ class July36:
 
     # ---------- windows ----------
     def open_history(s):
+        if not features.on("history"): return s.soon()
         if not s.hist_win: s.hist_win = HistoryWindow()
         s.hist_win.show(); s.hist_win.raise_(); s.hist_win.activateWindow()
     def open_guide(s):
@@ -520,6 +538,22 @@ class July36:
         w = s.settings_win
         if w.isMinimized(): w.showNormal()
         w.show(); w.raise_(); w.activateWindow()
+    def refresh_gates(s):
+        """A 'Coming soon' switch or the admin lock changed: redraw Settings and make sure a closed feature is not left switched on."""
+        if not features.on("voice_translate") and s.cfg.get("tr_voice"): s.cfg["tr_voice"] = False; s.save(); s.tb.update()
+        if s.settings_win and s.settings_win.isVisible(): s.rebuild_settings()
+        elif s.settings_win: s.settings_win.deleteLater(); s.settings_win = None
+    def open_admin(s):
+        if not admin.IS_ADMIN_BUILD: return
+        from .ui.admin_win import AdminWindow
+        if not getattr(s, "admin_win", None): s.admin_win = AdminWindow(s.cfg, s)
+        w = s.admin_win; w.show(); w.raise_(); w.activateWindow()
+    def rebuild_settings(s, idx=None):
+        """Admin unlocked or locked: build the Settings window again so every page shows the right thing."""
+        w = s.settings_win
+        if w: w.hide(); w.deleteLater(); s.settings_win = None
+        s.open_settings()
+        if idx is not None and s.settings_win and s.settings_win.grp.button(idx): s.settings_win.grp.button(idx).click()
     def open_chart(s):
         want = BanglishGuide if s.cfg.get("layout") == "banglish" else BijoyGuide
         if not isinstance(getattr(s, "chart", None), want): s.chart = BanglishGuide() if want is BanglishGuide else BijoyGuide(s.cfg)

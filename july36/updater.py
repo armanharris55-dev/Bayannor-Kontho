@@ -63,6 +63,8 @@ def _why(e):
 
 def check(current=VERSION, api_url=None):
     """Return an Update when GitHub has a newer release that carries ASSET_NAME, otherwise None. Raises UpdateError."""
+    from . import admin
+    if admin.IS_ADMIN_BUILD: raise UpdateError("This is the private admin build: install new admin builds by hand.")
     try:
         with _open(api_url or API_URL, "application/vnd.github+json") as r: rel = json.load(r)
     except Exception as e: raise UpdateError(_why(e))

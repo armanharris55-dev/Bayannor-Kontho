@@ -2,6 +2,25 @@
  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
  "releases": [
   {
+   "version": "2.9.23",
+   "date": "2026-12-16",
+   "changes": [
+    "The toolbar shows only icons by default. Turn it off in Settings, General, Toolbar if you also want the words.",
+    "\"Translate my voice\" says Coming soon: under construction for now. It opens for everybody when it is ready.",
+    "The small tab on the screen edge is lighter (thinner, softer border) and has the same size in a browser and in every other app.",
+    "The voice models download one after the other in the background as soon as you open the app. Typing, translating and the toolbar all work meanwhile.",
+    "Settings, About: the Legal box is gone. New links: the Bayannor Kontho website, the Facebook page and the developer portfolio."
+   ]
+  },
+  {
+   "version": "2.9.22",
+   "date": "2026-12-16",
+   "changes": [
+    "Features that are not ready yet now say \"Coming soon\" (Voice commands for now). They open for everybody when the owner publishes them, with no new download.",
+    "Anonymous usage numbers help count how many people use the app: only a random number, the app version and whether it is running. Never your text, voice, keys or files. Switch it off any time in Settings, General, App."
+   ]
+  },
+  {
    "version": "2.9.21",
    "date": "2026-12-16",
    "changes": [

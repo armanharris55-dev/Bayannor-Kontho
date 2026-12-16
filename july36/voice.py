@@ -12,7 +12,9 @@ _started = set()
 
 def _file(text): return os.path.join(DIR, hashlib.sha1(("v1|" + text).encode("utf-8")).hexdigest()[:14] + ".wav")
 def _lang(cfg): return "bn" if cfg.get("ui_lang") == "bn" else "en"
-def enabled(cfg): return sys.platform == "win32" and bool(cfg.get("orb", True)) and bool(cfg.get("voice_say", True))
+def enabled(cfg):
+    from . import features
+    return sys.platform == "win32" and bool(cfg.get("orb", True)) and bool(cfg.get("voice_say", True)) and features.on("spoken_prompts")
 def _ready(kind, cfg): return [p for p in (_file(t) for t in LINES[kind][_lang(cfg)]) if os.path.isfile(p)]
 def available(cfg, kind): return enabled(cfg) and bool(_ready(kind, cfg))
 def _dur(path):

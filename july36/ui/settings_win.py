@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
 from .theme import app_icon, logo_pixmap, asset, wordmark_html, brand_fam, brand_name, font, shadow, ACCENT_HEX, ACCENT_D_HEX, ACCENT_L_HEX, INK_HEX, MUTED_HEX, LINE_HEX, RED_HEX
 from . import icons, style
 from .widgets import Switch
-from .. import VERSION, BRAND, i18n
+from .. import VERSION, BRAND, i18n, features, cloud, admin
 from ..i18n import t as tr
 from ..keyboard import nice
 from ..audio import input_devices, test_mic, pick, refresh as refresh_audio
@@ -132,9 +132,10 @@ class SettingsWindow(QWidget):
         nm = QLabel(wordmark_html(19, stacked=True) + f"<br><span style='color:{MUTED_HEX};font-size:12px'>{tr('Settings')}</span>"); nm.setTextFormat(Qt.TextFormat.RichText); nm.setProperty("nolocalize", True); nm.setWordWrap(False); s.nm = nm; th.addWidget(nm, 1); top.setFixedHeight(112); sv.addWidget(top)
         s.stack = QStackedWidget(); s.grp = QButtonGroup(s); s.grp.setExclusive(True)
         gen_, hk_, mic_, mod_, gem_ = s._general(), s._hotkeys(), s._mic(), s._models(), s._gemini(); trn_, typ_ = s._translation(), s._typing()
+        vc = s._commands() if features.on("voice_commands") else s._soon("Voice commands", "wand-sparkles")                     # "Coming soon" until the admin publishes it
         pages = [("General", "sliders-horizontal", gen_), ("Hotkeys and Typing", "keyboard", merge(hk_, typ_, "Hotkeys and Typing")), ("Microphone", "mic", mic_), ("Voice models", "audio-lines", mod_),
-                 ("Voice mode and Translate", "sparkles", merge(gem_, trn_, "Voice mode and Translate")), ("Updates", "refresh-cw", s._updates()), ("About", "info", s._about())]
-        groups = {0: "PREFERENCES", 2: "VOICE AND TYPING", 5: "APP"}
+                 ("Voice mode and Translate", "sparkles", merge(gem_, trn_, "Voice mode and Translate")), ("Voice commands", "wand-sparkles", vc), ("Updates", "refresh-cw", s._updates()), ("About", "info", s._about())]
+        groups = {0: "PREFERENCES", 2: "VOICE AND TYPING", 6: "APP"}
         for i, (name, ic, pg) in enumerate(pages):
             if i in groups: gl = QLabel(tr(groups[i])); gl.setObjectName("grp"); sv.addWidget(gl)
             b = QPushButton(name); b.setObjectName("nav"); b.setCheckable(True); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setIcon(icons.icon(ic, "#4b6154", 20, ACCENT_D_HEX)); b.setIconSize(QSize(20, 20))
@@ -184,6 +185,8 @@ class SettingsWindow(QWidget):
         s.pk2 = QLabel(); s.pk2.setWordWrap(True); s.pk2.setTextFormat(Qt.TextFormat.RichText); s.pb2 = btn("Download the offline translation pack (about 2.5 GB)", "download"); s.pb2.clicked.connect(s._pack); s.bar2 = QProgressBar(); s.bar2.setVisible(False)
         [vd.addWidget(x) for x in (s.pk2, s.pb2, s.bar2)]; vd.setAlignment(s.pb2, Qt.AlignmentFlag.AlignLeft)
         c, v = card("App", icon="sliders-horizontal")
+        if cloud.server_url(s.cfg) and not admin.IS_ADMIN_BUILD:
+            s.us = Switch("Share anonymous usage numbers", "Helps count how many people use the app. Only a random number, the app version and whether it is running are sent. Never your text, voice, keys or files."); s.us.setChecked(cloud.sharing(s.cfg)); s.us.toggled.connect(lambda x: (s._set("usage_share", x), cloud.set_sharing(x))); v.addWidget(s.us)
         s.au = Switch(f"Start {BRAND} when Windows starts", "Ready in the tray every time you turn the PC on."); s.au.setChecked(s.cfg.get("autostart", True)); s.au.toggled.connect(s._auto); v.addWidget(s.au)
         s.ap = Switch("Add punctuation and capital letters automatically", "Voice typing adds full stops, commas and capitals for you."); s.ap.setChecked(s.cfg.get("auto_punct", True)); s.ap.toggled.connect(lambda x: s._set("auto_punct", x)); v.addWidget(s.ap)
         s.sn = Switch("Play a soft sound when recording starts and ends", "Also plays the chime when an update arrives."); s.sn.setChecked(s.cfg.get("sounds", True)); s.sn.toggled.connect(lambda x: s._set("sounds", x)); v.addWidget(s.sn)
@@ -191,6 +194,7 @@ class SettingsWindow(QWidget):
         s.vs = Switch("Speak to me like Siri", "Says \"Yes, go ahead\" when you press the key and \"Thank you\" when you let go. The voice is made once with your Gemini key, then it works offline."); s.vs.setChecked(s.cfg.get("voice_say", True)); s.vs.toggled.connect(lambda x: s._set("voice_say", x)); v.addWidget(s.vs)
         s.sp = Switch("Show the start-up screen", "The loading card with the logo when Bayannor Kontho opens."); s.sp.setChecked(s.cfg.get("splash", True)); s.sp.toggled.connect(lambda x: s._set("splash", x)); v.addWidget(s.sp)
         c2, v2 = card("Toolbar", "Drag it from anywhere to move it. Drag its left or right end inwards to shrink it to icons only. Right-click it for more options. Switch language from the toolbar's Language button.", "panel-left-close")
+        s.ic = Switch("Show only icons", "A short bar of icons. Click an icon to open its list. Turn it off to see the words too."); s.ic.setChecked(s.cfg.get("tb_compact", True)); s.ic.toggled.connect(lambda x: (s._set("tb_compact", x), s.app.tb.apply_scale(), s.app.tb.update())); v2.addWidget(s.ic)
         s.sz = QSlider(Qt.Orientation.Horizontal); s.sz.setRange(50, 150); s.sz.setValue(s.cfg.get("ui_scale", 90)); s.szl = QLabel(f"{s.sz.value()} %"); s.szl.setFixedWidth(50)
         s.sz.valueChanged.connect(lambda x: s.szl.setText(f"{x} %")); s.sz.sliderReleased.connect(lambda: s._set("ui_scale", s.sz.value()))
         w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.addWidget(s.sz, 1); h.addWidget(s.szl); v2.addWidget(row("Size", w))
@@ -227,7 +231,7 @@ class SettingsWindow(QWidget):
         s.ui1.setText(f"{tr('Installed version')}: <b>{VERSION}</b>"); s.ui2.setText(f"{tr('Installed on')}: {fmt(s.cfg.get('installed_on'))}<br>{tr('Last checked')}: {fmt(s.cfg.get('last_update_check'))}")
     def _hotkeys(s):
         c, v = card("Keyboard shortcuts", "No keys are set at first. Click a button, press the keys you want (for example Alt, F8 or Ctrl+Shift+L), then click Save. Esc cancels.", "keyboard"); s.hk = {}; s.hk_new = {}
-        for key, label in (("ptt", "Push-to-talk (hold, speak, release)"), ("hk_lang", "Switch language"), ("hk_translate", "Translate selected text")):
+        for key, label in (("ptt", "Push-to-talk (hold, speak, release)"), ("hk_lang", "Switch language"), ("hk_translate", "Translate selected text")) + ((("hk_command", "Voice commands: every press is a command / back to typing"),) if features.on("voice_commands") else ()):
             b = QPushButton(); b.setMinimumHeight(36); b.clicked.connect(lambda _, k=key: s._capture(k)); s.hk[key] = b
             x = QPushButton(); x.setIcon(icons.icon("x", "#14251a", 14)); x.setIconSize(QSize(14, 14)); x.setFixedSize(36, 36); x.setToolTip(tr("Clear")); x.clicked.connect(lambda _, k=key: s._hk_clear(k))
             w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(6); h.addWidget(b, 1); h.addWidget(x); v.addWidget(row(label, w))
@@ -249,6 +253,11 @@ class SettingsWindow(QWidget):
         if len(used) != len(set(used)): s.hk_msg.setText(st("bad", "Two actions use the same keys. Change one of them.")); return
         for k, val in s.hk_new.items(): s.cfg[k] = val
         s.hk_new.clear(); s.changed.emit(); s._hk_show(); s.hk_msg.setText(st("ok", "Saved. Your hotkeys work now."))
+    def _soon(s, title, icon):
+        c, v = card(title, "Coming soon", icon)
+        t = QLabel("This part is still being built. It will appear here as soon as it is ready."); t.setWordWrap(True); t.setObjectName("sub"); v.addWidget(t)
+        b = QLabel("● " + tr("Build under construction")); b.setStyleSheet(f"color:{WARN};font-weight:700"); v.addWidget(b)
+        return page(title, None, c)
     def _commands(s):
         c, v = card("Voice commands", "Say what you want done: open or close an app, minimise or snap a window, screen off, lock, volume. Works in Bangla and English, offline, and uses no extra memory.", "wand-sparkles")
         s.cm_on = Switch("Turn voice commands on", "Off until you switch it on. Then hold the push-to-talk key and say your name first, for example: কণ্ঠ, এক্সেল খোলো."); s.cm_on.setChecked(s.cfg.get("cmd_enable", False)); s.cm_on.toggled.connect(s._cm_toggle); v.addWidget(s.cm_on)
@@ -425,12 +434,6 @@ class SettingsWindow(QWidget):
         who = QLabel(f"<span style='font-size:17px;font-weight:700'>{dev.get('name', '')}</span><br><span style='color:{MUTED_HEX}'>{tr(dev.get('title', ''))}</span>"); who.setTextFormat(Qt.TextFormat.RichText); row_.addWidget(who, 1); vd.addLayout(row_)
         if dev.get("bio"): l = QLabel(tr(dev["bio"])); l.setWordWrap(True); vd.addWidget(l)
         link_row([("Portfolio", dev.get("portfolio_url"), "briefcase"), ("Email", ("mailto:" + dev["email"]) if dev.get("email") else "", "mail"), ("Facebook", dev.get("facebook_url"), "facebook"), ("LinkedIn", dev.get("linkedin_url"), "linkedin"), ("GitHub", dev.get("github_url"), "github")], vd); cards.append(cd)
-        more = [(l.get("title", ""), l.get("url", ""), "file-text") for l in a.get("links", [])]
-        cl, vl = card(tr("Legal"), None, "scale"); cp = QLabel(a.get("copyright", "")); cp.setWordWrap(True); cp.setObjectName("sub"); vl.addWidget(cp)
-        lw = QWidget(); lf = FlowRow(lw)
-        for n, u, ic in more:
-            if n and u: b = btn(n, ic); b.clicked.connect(lambda _, url=u: QDesktopServices.openUrl(QUrl(url))); lf.add(b)
-        lb = btn(tr("Open-source licences"), "file-text"); lb.clicked.connect(s._licences); lf.add(lb); vl.addWidget(lw); cards.append(cl)
         return page("About", None, *cards)
     def _licences(s):
         d = QDialog(s); d.setWindowTitle("Open-source licences"); d.resize(600, 380); d.setStyleSheet(CSS); v = QVBoxLayout(d); t = QTextEdit(); t.setReadOnly(True); t.setPlainText(LICENCES); v.addWidget(t); d.show()
