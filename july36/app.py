@@ -253,6 +253,9 @@ class July36:
             if s.settings_win and hasattr(s.settings_win, "cm_on"): s.settings_win.sync_cmd()
 
     # ---------- voice ----------
+    def _same_lang(s):
+        """Bangla -> Bangla (same From and To): nothing to translate, just hear it exactly."""
+        return s.cfg.get("tr_from") not in (None, "auto") and s.cfg.get("tr_from") == s.cfg.get("tr_to")
     def asr_lang(s):
         if s.cfg.get("tr_voice") and s.cfg["tr_from"] != "auto":
             w = langs.BY[s.cfg["tr_from"]][5]
@@ -289,12 +292,12 @@ class July36:
             return
         if s.cfg.get("sounds", True): sounds.play("stop")
         s.state = "proc"; s.tb.set_state("proc"); s.tb.say("Typing…", "proc", 0); s._gen += 1
-        s.on_cap("proc", s._last_partial, "", "Translating…" if s.cfg.get("tr_voice") else "Typing…")
+        s.on_cap("proc", s._last_partial, "", "Translating…" if (s.cfg.get("tr_voice") and not s._same_lang()) else "Typing…")
         threading.Thread(target=s._process, args=(audio, s._gen), daemon=True).start()
     def _process(s, audio, gen=None):
         s._tl.gen = gen
         try:
-            if s.cfg.get("tr_voice") and s.gemini_on():                       # FAST PATH: Gemini listens and translates in ONE request
+            if s.cfg.get("tr_voice") and s.gemini_on() and not s._same_lang():                       # FAST PATH: Gemini listens and translates in ONE request
                 t0 = time.time()
                 try:
                     from . import gemini
@@ -315,7 +318,7 @@ class July36:
             if not text: s.b.cap.emit("hide", "", "", ""); s.b.msg.emit("Didn't catch that", "info", 1800); return
             text = clean(text, lang, s.cfg.get("auto_punct", True), gemini=(s._via == "gemini")); orig, kind = "", "voice"
             if s._try_command(text): s.b.cap.emit("hide", "", "", ""); return                                                          # a voice command (open Excel, minimise the browser ...): done, nothing is typed
-            if s.cfg.get("tr_voice"):
+            if s.cfg.get("tr_voice") and not s._same_lang():
                 s.b.msg.emit("Translating…", "proc", 0); src = s.cfg["tr_from"] if s.cfg["tr_from"] != "auto" else (lang if lang in langs.BY else "en")
                 if getattr(s._tl, "gen", None) == s._gen: s.b.cap.emit("proc", text, "", "Translating…")                    # what you said shows at once, the translation follows
                 orig = text; text, mode = s.translator.translate(text, src, s.cfg["tr_to"]); kind = "voice+translate"; log("translated via " + mode)
@@ -346,7 +349,7 @@ class July36:
             try:
                 from . import gemini
                 key, mdl = s.cfg["gemini_key"], s.cfg.get("gemini_model", "")
-                out = gemini.transcribe(a, (s.cfg["tr_from"] if s.cfg["tr_from"] != "auto" else "en") if s.cfg.get("tr_voice") else s.asr_lang(), key, mdl)          # live line = your own words (translation follows on release)
+                out = gemini.transcribe(a, (s.cfg["tr_from"] if s.cfg["tr_from"] != "auto" else "en") if s.cfg.get("tr_voice") else s.asr_lang(), key, mdl, live=True)          # live line = your own words (translation follows on release)
                 if out: s.b.cap.emit("partial", out, "", "")
             except Exception as e: log("live caption stopped: " + repr(e)[:120]); s._partial_off = True
             finally: s._pbusy = False

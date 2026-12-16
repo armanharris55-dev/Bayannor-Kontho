@@ -22,7 +22,8 @@ QPushButton#nav:checked{{background:{ACCENT_L_HEX};color:{ACCENT_D_HEX};font-wei
 QLabel#grp{{color:#8a9a8f;font-size:10.5px;font-weight:700;letter-spacing:1.5px;padding:12px 14px 4px}}
 QFrame#card{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:14px}}
 QFrame#tile{{background:{ACCENT_L_HEX};border:none;border-radius:10px}}
-QFrame#feat{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:14px}}
+QFrame#feat{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:16px}}
+QFrame#feat:hover{{background:#f4faf6;border:1px solid {ACCENT_HEX}}}
 QLabel#big{{font-size:18px}} QLabel#h1{{font-size:26px;font-weight:800;color:#0e2a1a}} QLabel#sub{{color:{MUTED_HEX}}} QLabel#h2{{font-size:15px;font-weight:700}}
 """
 LICENCES = f"""{BRAND} uses these open-source components:
@@ -163,6 +164,10 @@ class SettingsWindow(QWidget):
         s.stack.setCurrentIndex(i)
         if i == 2: s._fill_mics()
     def _set(s, k, val): s.cfg[k] = val; s.changed.emit()
+    def _dock_side(s, side):
+        s.cfg["dock_side"] = side; s.cfg["dock_x"] = None; s.cfg["dock_y"] = None; s.changed.emit()
+        try: s.app.tb._relayout()
+        except Exception: pass
 
     # ----- pages -----
     def _general(s):
@@ -199,6 +204,10 @@ class SettingsWindow(QWidget):
             ww = QWidget(); hh = QHBoxLayout(ww); hh.setContentsMargins(0, 0, 0, 0); hh.addWidget(sl, 1); hh.addWidget(lb); v2.addWidget(row(label, ww)); return sl
         s.tw = dim("tb_w", 60, 140, "Toolbar width"); s.th = dim("tb_h", 70, 140, "Toolbar height")
         nw = QLabel("Narrower or lower makes the toolbar shorter; the words inside shrink to fit. Wider or taller gives them more room."); nw.setWordWrap(True); nw.setObjectName("sub"); v2.addWidget(nw)
+        s.ds = QComboBox()
+        for val, name in (("top", "Top of the screen"), ("left", "Left edge of the screen"), ("right", "Right edge of the screen")): s.ds.addItem(tr(name), val)
+        s.ds.setCurrentIndex(max(0, s.ds.findData(s.cfg.get("dock_side", "top")))); s.ds.activated.connect(lambda _=0: s._dock_side(s.ds.currentData())); v2.addWidget(row("Where the tab sits", s.ds))
+        dn = QLabel("The small tab stays on this edge of your monitor. Click it to open the toolbar beside it; click again (red X) to close it. Drag the tab along the edge to move it."); dn.setWordWrap(True); dn.setObjectName("sub"); v2.addWidget(dn)
         s.ah = Switch("Fade the toolbar when I am not using it", "Keeps your screen clear while you work."); s.ah.setChecked(s.cfg.get("autohide", False)); s.ah.toggled.connect(lambda x: s._set("autohide", x)); v2.addWidget(s.ah)
         n = QLabel("A faded toolbar is see-through and ignores clicks. Double-click it to bring it back. When it is hidden, click the eye on the right edge of the screen to open it."); n.setWordWrap(True); n.setObjectName("sub"); v2.addWidget(n)
         rp = btn("Reset toolbar position", "rotate-ccw"); rp.clicked.connect(lambda: s.app.reset_pos()); v2.addWidget(rp, 0, Qt.AlignmentFlag.AlignLeft)
@@ -394,13 +403,13 @@ class SettingsWindow(QWidget):
     def _about(s):
         a = load_about(); dev = a.get("developer", {}) or {}; cards = []
         cards.append(Hero(a))
-        grid = QWidget(); gl = QGridLayout(grid); gl.setContentsMargins(0, 0, 0, 0); gl.setSpacing(12)
+        grid = QWidget(); gl = QGridLayout(grid); gl.setContentsMargins(0, 0, 0, 0); gl.setSpacing(16); gl.setColumnStretch(0, 1); gl.setColumnStretch(1, 1)
         feats = (("mic", "Voice typing", "Hold Alt, speak, release. Text appears at your cursor in any app, in Bangla or English."),
                  ("keyboard", "Bijoy and Banglish", "Type Bangla with Bijoy 52, or type ami and get আমি. Real Unicode, works everywhere."),
                  ("languages", "Translate", "Translate your voice or selected text between Bangla, English and more."),
-                 ("shield-check", "Private", "Speech recognition runs on this computer. Your voice is not uploaded."))
+                 ("shield-check", "Private by choice", "Offline mode keeps your voice on this computer. Cloud mode sends only the short clip you speak to Google Gemini, with your own key."))
         for i, (ic, ttl, txt) in enumerate(feats):
-            f = QFrame(); f.setObjectName("feat"); fv = QVBoxLayout(f); fv.setContentsMargins(18, 16, 18, 16); fv.setSpacing(8)
+            f = QFrame(); f.setObjectName("feat"); fv = QVBoxLayout(f); fv.setContentsMargins(22, 20, 22, 20); fv.setSpacing(10); f.setMinimumHeight(150)
             tl = QFrame(); tl.setObjectName("tile"); tl.setFixedSize(40, 40); tv = QVBoxLayout(tl); tv.setContentsMargins(0, 0, 0, 0); il = QLabel(); il.setPixmap(icons.pixmap(ic, ACCENT_D_HEX, 22, 2.0)); il.setAlignment(Qt.AlignmentFlag.AlignCenter); tv.addWidget(il); fv.addWidget(tl)
             h = QLabel(tr(ttl)); h.setObjectName("h2"); fv.addWidget(h); d = QLabel(tr(txt)); d.setWordWrap(True); d.setObjectName("sub"); fv.addWidget(d); fv.addStretch(1); gl.addWidget(f, i // 2, i % 2)
         cards.append(grid)

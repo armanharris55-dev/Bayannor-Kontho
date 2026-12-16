@@ -182,25 +182,38 @@ class Bubble(Popup):
             xr = s._xrect(); p.setBrush(QColor("#eef1ee") if not s.xhov else QColor("#f9d6d9")); p.setPen(Qt.PenStyle.NoPen); p.drawEllipse(xr); p.drawPixmap(int(xr.center().x() - 7 * k), int(xr.center().y() - 7 * k), icons.pixmap("x", RED_HEX if s.xhov else MUTED_HEX, 14 * k, 2.6))
 
 class DockTab(QWidget):
-    """The pull-tab at the TOP edge of the screen. It is a wide, shallow tab that hangs from the edge: the top corners flare outwards into
-    the screen edge (concave curves), the sides run straight down, and the bottom corners are rounded. Thin light border, big white face.
-    Click it = the toolbar drops down. Drag it left / right to move it along the top edge."""
+    """The pull-tab on a screen edge (top / left / right, chosen in Settings). It is always visible: arrow = the toolbar is closed, click opens it
+    next to the tab; red X = the toolbar is open, click closes it. Small inside a browser, bigger in every other app. Drag it along the edge to move it.
+    Drawn in "top edge" coordinates and rotated for the side edges."""
     def __init__(s, tb):
         super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        s.tb = tb; s.browser = False; s.p0 = None; s.dragging = False; s.x0 = 0; s.fl = 12
+        s.tb = tb; s.browser = False; s.opened = False; s.p0 = None; s.dragging = False; s.x0 = 0; s.fl = 12; s.lw = s.lh = 40; s.t_calm = time.time(); s.calm = False
         s.setCursor(Qt.CursorShape.PointingHandCursor); s.setMouseTracking(True); s.setWindowOpacity(PEEK); s.place(); s.fg = QTimer(s); s.fg.timeout.connect(s._fg_tick); s.fg.start(500)
     def _k(s): return s.tb.k if hasattr(s.tb, "k") else 0.9
+    def side(s):
+        v = s.tb.cfg.get("dock_side", "top"); return v if v in ("top", "left", "right") else "top"
     def _area(s):
         g = s.tb.frameGeometry(); scr = QGuiApplication.screenAt(g.center()) or QGuiApplication.primaryScreen(); return scr.availableGeometry()
-    def place(s):
+    def _size(s):
         k = s._k()
-        if s.browser: s.fl = max(4, int(6 * k)); body = max(30, int(40 * k)); h = max(int(13 * k), s.fl + 6)                          # inside a browser: small, so it never covers the tabs / close / new-tab buttons
-        else: s.fl = max(8, int(12 * k)); body = max(70, int(122 * k)); h = max(int(28 * k), s.fl + 14)                              # on the desktop / WhatsApp / other apps: wider and taller, easy to see
-        w = body + 2 * s.fl; s.resize(w, h); a = s._area()
-        cx = s.tb.cfg.get("dock_x"); cx = a.center().x() if cx is None else int(cx)
-        s.move(min(max(a.left(), cx - w // 2), a.right() - w + 1), a.top())                       # flush with the top edge of the screen
+        if s.browser: s.fl = max(4, int(6 * k)); body = max(30, int(40 * k)); h = max(int(13 * k), s.fl + 6)                          # inside a browser: small, never covers tabs / close / new-tab
+        else: s.fl = max(8, int(12 * k)); body = max(70, int(122 * k)); h = max(int(28 * k), s.fl + 14)                              # any other app: wider and taller, easy to see
+        s.lw, s.lh = body + 2 * s.fl, h
+        if s.side() == "top": s.resize(s.lw, s.lh)
+        else: s.resize(s.lh, s.lw)
+    def place(s):
+        """Closed position: flush with the chosen screen edge, at the saved spot along it. (While the bar is open the Toolbar places both.)"""
+        if s.tb.is_open(): s.tb._relayout(); return
+        s._size(); a = s._area(); sd = s.side()
+        if sd == "top":
+            cx = s.tb.cfg.get("dock_x"); cx = a.center().x() if cx is None else int(cx); s.move(min(max(a.left(), cx - s.width() // 2), a.right() - s.width() + 1), a.top())
+        else:
+            cy = s.tb.cfg.get("dock_y"); cy = a.center().y() if cy is None else int(cy); y = min(max(a.top(), cy - s.height() // 2), a.bottom() - s.height() + 1)
+            s.move(a.left() if sd == "left" else a.right() + 1 - s.width(), y)
     def _fg_tick(s):
-        """Which app is in front? A browser -> small tab; anything else -> big tab."""
+        """Border turns pale a few seconds after you last touched the tab; which app is in front decides small (browser) or big."""
+        calm = time.time() - s.t_calm > 6.0
+        if calm != s.calm: s.calm = calm; s.update()
         if not IS_WIN: return
         try:
             import ctypes, os; from ctypes import wintypes
@@ -216,35 +229,52 @@ class DockTab(QWidget):
         if exe.startswith(("bayannor", "july36")): return
         b = exe in BROWSERS
         if b != s.browser: s.browser = b; s.place(); s.update()
+    def _touch(s): s.t_calm = time.time(); s.calm = False; s.update()
     def _path(s, closed):
-        """Flared top corners -> straight sides -> rounded bottom corners. closed=False leaves the top open (no border line along the screen edge)."""
-        w, h, f = s.width() - 1, s.height() - 1, s.fl; r = max(3.0, (5 if s.browser else 9) * s._k()); pa = QPainterPath(); pa.moveTo(0, 0)
+        """Flared top corners -> straight sides -> rounded bottom corners (logical coordinates: the attached edge is on top)."""
+        w, h, f = s.lw - 1, s.lh - 1, s.fl; r = max(3.0, (5 if s.browser else 9) * s._k()); pa = QPainterPath(); pa.moveTo(0, 0)
         pa.quadTo(f, 0, f, f); pa.lineTo(f, h - r); pa.quadTo(f, h, f + r, h); pa.lineTo(w - f - r, h); pa.quadTo(w - f, h, w - f, h - r); pa.lineTo(w - f, f); pa.quadTo(w - f, 0, w, 0)
         if closed: pa.closeSubpath()
         return pa
-    def set_open(s, opened): s.place(); s.update()
-    def enterEvent(s, e): s.setWindowOpacity(1.0)
-    def leaveEvent(s, e): s.setWindowOpacity(PEEK)
+    def set_open(s, opened): s.opened = bool(opened); s.place(); s._touch()
+    def enterEvent(s, e): s.setWindowOpacity(1.0); s._touch()
+    def leaveEvent(s, e): s.setWindowOpacity(PEEK); s._touch()
+    def _xf(s, p):
+        sd = s.side()
+        if sd == "right": p.translate(s.width(), 0); p.rotate(90)
+        elif sd == "left": p.translate(0, s.height()); p.rotate(-90)
+    def _logical(s, pos):
+        sd = s.side()
+        if sd == "right": return QPointF(pos.y(), s.width() - pos.x())
+        if sd == "left": return QPointF(s.height() - pos.y(), pos.x())
+        return pos
     def paintEvent(s, e):
-        p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.save(); s._xf(p)
         p.setBrush(WHITE); p.setPen(Qt.PenStyle.NoPen); p.drawPath(s._path(True))                            # big white face
-        p.setBrush(Qt.BrushStyle.NoBrush); p.setPen(QPen(QColor(ACCENT_HEX), 1.6)); p.drawPath(s._path(False))     # thin, soft border (not along the screen edge)
-        z = 10 if s.browser else 15; p.drawPixmap(int(s.width() / 2 - z / 2), int(s.height() / 2 - z * 0.4), icons.pixmap("chevron-down", "#d6202f", z, 3.0))
-        s.setToolTip(tr("Show the toolbar"))
-    def _inside(s, e): return s._path(True).contains(e.position())
+        p.setBrush(Qt.BrushStyle.NoBrush); p.setPen(QPen(QColor("#b4bcb6") if s.calm else QColor("#0b0b0b"), 1.8)); p.drawPath(s._path(False))     # black border, pale after a few quiet seconds
+        p.restore(); z = 10 if s.browser else 15; cx, cy = s.width() / 2, s.height() / 2
+        if s.opened: name, col = "x", "#d6202f"                                                              # open: a red X = "click to close"
+        else: name, col = {"top": "chevron-down", "left": "chevron-right", "right": "chevron-left"}[s.side()], "#0b0b0b"          # closed: black arrow pointing into the screen
+        p.drawPixmap(int(cx - z / 2), int(cy - z / 2), icons.pixmap(name, col, z, 3.0))
+        s.setToolTip(tr("Hide the toolbar") if s.opened else tr("Show the toolbar"))
+    def _inside(s, e): return s._path(True).contains(s._logical(e.position()))
     def mousePressEvent(s, e):
-        if e.button() == Qt.MouseButton.LeftButton and s._inside(e): s.p0 = e.globalPosition(); s.dragging = False; s.x0 = s.x()
+        if e.button() == Qt.MouseButton.LeftButton and s._inside(e): s.p0 = e.globalPosition(); s.dragging = False; s.x0 = s.x() if s.side() == "top" else s.y(); s._touch()
     def mouseMoveEvent(s, e):
         if s.p0 is None: return
-        dx = e.globalPosition().x() - s.p0.x()
-        if not s.dragging and abs(dx) > 6: s.dragging = True
+        top = s.side() == "top"; d = (e.globalPosition().x() - s.p0.x()) if top else (e.globalPosition().y() - s.p0.y())
+        if not s.dragging and abs(d) > 6: s.dragging = True
         if s.dragging:
-            a = s._area(); x = min(max(a.left(), int(s.x0 + dx)), a.right() - s.width() + 1); s.move(x, s.y()); s.tb.cfg["dock_x"] = x + s.width() // 2
+            if top: s.tb.cfg["dock_x"] = int(s.x0 + d) + s.width() // 2
+            else: s.tb.cfg["dock_y"] = int(s.x0 + d) + s.height() // 2
+            if s.tb.is_open(): s.tb._relayout()
+            else: s.place()
+            s._touch()
     def mouseReleaseEvent(s, e):
         if e.button() != Qt.MouseButton.LeftButton or s.p0 is None: return
         s.p0 = None
         if s.dragging: s.dragging = False; s.tb.moved.emit(); return
-        s.tb.set_collapsed(False)
+        s.tb.set_collapsed(s.tb.is_open())                                                                       # click = open next to the tab; click again = close
 
 class Toolbar(QWidget):
     lang_changed = pyqtSignal(str); study_req = pyqtSignal(); mode_changed = pyqtSignal(str); translate_changed = pyqtSignal(); settings_req = pyqtSignal(); guide_req = pyqtSignal(); history_req = pyqtSignal(); moved = pyqtSignal(); quit_req = pyqtSignal(); cancel_req = pyqtSignal(); tr_open = pyqtSignal()
@@ -275,7 +305,7 @@ class Toolbar(QWidget):
         s.lp = s.tp = s.mp = None
         if s.bubble: s.bubble.hide(); s.bubble.deleteLater()
         s.bubble = Bubble(k); s.bubble.cancel.connect(s.cancel_req.emit); s.logo = logo_pixmap()
-        if hasattr(s, "dock_tab"): s.dock_tab.place()
+        if hasattr(s, "dock_tab"): s._relayout()
     def cells(s):
         x, out = 0, {}
         for n in ["handle", "lang", "tr", "mic", "more", "toggle"]:
@@ -310,21 +340,41 @@ class Toolbar(QWidget):
     def wake(s):
         if not s.faded: return
         s.faded = False; s.t_act = time.time(); s._opacity_to(1.0, 160); s.update()
+    def is_open(s): return s.isVisible() and not s.cfg.get("collapsed")
+    def _pair(s):
+        """Where the open bar and its tab go: the tab sits on the chosen screen edge, the bar opens right beside it (towards the inside of the screen)."""
+        tab = s.dock_tab; a = tab._area(); tab._size(); tw, th = tab.width(), tab.height(); bw, bh = s.total(), s.box_h; sd = tab.side()
+        if sd == "top":
+            cx = s.cfg.get("dock_x"); cx = a.center().x() if cx is None else int(cx)
+            tl = min(max(a.left() + bw, cx - tw // 2), a.right() - tw + 1); bl = tl - bw
+            if bl < a.left(): bl = a.left(); tl = min(bl + bw, a.right() - tw + 1)
+            return QPoint(bl - M, a.top() - M), QPoint(tl, a.top())
+        cy = s.cfg.get("dock_y"); cy = a.center().y() if cy is None else int(cy); ty = min(max(a.top(), cy - th // 2), a.bottom() - th + 1)
+        by = min(max(a.top(), ty + th // 2 - bh // 2), a.bottom() - bh + 1)
+        if sd == "left": return QPoint(a.left() + tw - M, by - M), QPoint(a.left(), ty)
+        tl = a.right() + 1 - tw; return QPoint(tl - bw - M, by - M), QPoint(tl, ty)
+    def _relayout(s):
+        """Put the tab (and, when the bar is open, the bar beside it) where they belong."""
+        if not hasattr(s, "dock_tab"): return
+        if s.is_open(): bp, tp = s._pair(); s.move(bp); s.dock_tab.move(tp)
+        else: s.dock_tab.place()
+        s.dock_tab.update()
     def set_collapsed(s, on):
-        """on = hide the bar (only the small eye on the right screen edge stays); off = show the bar again at the top centre."""
+        """on = close the bar (the tab stays and shows an arrow); off = open the bar right beside the tab (the tab then shows a red X)."""
         s._close_popups(); s.bubble.hide(); s.faded = False; s.hover = None; s.t_act = time.time(); s.setWindowOpacity(1.0)
-        s.cfg["collapsed"] = bool(on)
+        tab = s.dock_tab
         if on:
-            if s.isVisible(): s.cfg["dock_x"] = s.x() + s.width() // 2                      # the pull-tab comes back right where the bar was
-            s.hide(); s.dock_tab.set_open(False); s.dock_tab.show(); s.dock_tab.raise_()
+            if s.is_open():                                                                                             # the tab stays exactly where it is
+                if tab.side() == "top": s.cfg["dock_x"] = tab.x() + tab.width() // 2
+                else: s.cfg["dock_y"] = tab.y() + tab.height() // 2
+            s.cfg["collapsed"] = True; s.hide(); tab.set_open(False); tab.show(); tab.raise_()
         else:
-            s.dock_tab.hide(); s.move(s.default_pos()); s.show(); s.raise_(); s.fade_in()
-        s.dock_tab.update(); s.moved.emit()
+            s.cfg["collapsed"] = False; tab.opened = True; bp, tp = s._pair(); s.move(bp); tab.move(tp); s.show(); tab.show(); s.raise_(); tab.raise_(); s.fade_in(); tab.update()
+        s.moved.emit()
     def start(s):
-        """App start: the pull-tab sits at the top edge; the bar drops down unless the user had hidden it."""
-        s.dock_tab.set_open(False)
-        if s.cfg.get("collapsed"): s.dock_tab.show()
-        else: s.dock_tab.hide(); s.move(s.default_pos()); s.show(); s.fade_in()
+        """App start: the tab is on its edge and the toolbar is open beside it (it stays open until the user closes it)."""
+        if s.cfg.get("collapsed"): s.dock_tab.set_open(False); s.dock_tab.show()
+        else: s.set_collapsed(False)
     def showEvent(s, e): s.dock_tab.update()
     def hideEvent(s, e): s.dock_tab.update()
     def _screen_rect(s):
@@ -498,8 +548,10 @@ class Toolbar(QWidget):
         if s.pc is not None and e.buttons() & Qt.MouseButton.LeftButton:
             if not s.dragging and (e.globalPosition() - s.p0).manhattanLength() > 6: s.dragging = True; s._close_popups(); s.bubble.hide()
             if s.dragging:
-                np_ = (e.globalPosition() - s.drag).toPoint(); a = s._screen_rect()
-                x = min(max(a.left() - M, np_.x()), a.right() - s.width() + M + 1); s.move(x, a.top() - M); s.cfg["dock_x"] = x + s.width() // 2      # the bar only slides left / right along the top edge
+                np_ = (e.globalPosition() - s.drag).toPoint(); tab = s.dock_tab
+                if tab.side() == "top": s.cfg["dock_x"] = np_.x() + M + s.total() + tab.width() // 2          # the bar slides along the edge, the tab follows it
+                else: s.cfg["dock_y"] = np_.y() + M + s.box_h // 2
+                s._relayout()
             return
         h = s._hit(e.position().toPoint())
         if h == "more" and not (s.mp and s.mp.isVisible()): s._open_more()                  # just rest the cursor on "More": the drop-down opens
@@ -523,7 +575,4 @@ class Toolbar(QWidget):
         elif n == "more": s._open_more()
         elif n == "tr": s._toggle_tr()
         elif n == "toggle": s.set_collapsed(True)
-    def default_pos(s):
-        """Open bar: glued to the top edge of the screen (no gap), centred under where the pull-tab was."""
-        a = QGuiApplication.primaryScreen().availableGeometry(); cx = s.cfg.get("dock_x"); cx = a.center().x() if cx is None else int(cx)
-        x = min(max(a.left() - M, cx - s.width() // 2), a.right() - s.width() + M + 1); return QPoint(x, a.top() - M)
+    def default_pos(s): return s._pair()[0]

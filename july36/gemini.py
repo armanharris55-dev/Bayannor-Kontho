@@ -20,33 +20,33 @@ class GeminiError(Exception):
 def _name(code): return langs.BY[code][1] if code in langs.BY else code
 
 # One persistent HTTPS connection (keep-alive): the TLS handshake (~0.3-0.6 s) is paid once, not on every sentence.
-_conn, _clock = None, threading.Lock()
-def _http(body, key, model, timeout):
-    global _conn
+_conns = {"main": [None, threading.Lock()], "live": [None, threading.Lock()]}      # the live caption has its OWN connection: it can never make the final answer wait
+def _http(body, key, model, timeout, which="main"):
+    slot = _conns[which]; _clock = slot[1]
     hdr = {"Content-Type": "application/json", "x-goog-api-key": key, "Accept-Encoding": "identity"}
     with _clock:
         for attempt in (0, 1):
             try:
-                if _conn is None: _conn = http.client.HTTPSConnection(HOST, timeout=timeout)
-                _conn.timeout = timeout
-                if _conn.sock: _conn.sock.settimeout(timeout)
-                _conn.request("POST", PATH.format(model), body=body, headers=hdr)
-                r = _conn.getresponse(); data = r.read(); return r.status, data
+                if slot[0] is None: slot[0] = http.client.HTTPSConnection(HOST, timeout=timeout)
+                c = slot[0]; c.timeout = timeout
+                if c.sock: c.sock.settimeout(timeout)
+                c.request("POST", PATH.format(model), body=body, headers=hdr)
+                r = c.getresponse(); data = r.read(); return r.status, data
             except (http.client.HTTPException, OSError):          # stale keep-alive connection: reconnect once
-                try: _conn.close()
+                try: slot[0].close()
                 except Exception: pass
-                _conn = None
+                slot[0] = None
                 if attempt: raise
 def warm(key):
     """Open the connection in the background right after start-up / mode switch, so the first sentence is already fast."""
     if not key: return
     def run():
-        global _conn
-        try:
-            with _clock:
-                if _conn is None: _conn = http.client.HTTPSConnection(HOST, timeout=10)
-                _conn.connect()
-        except Exception: pass
+        for w in ("main", "live"):
+            try:
+                with _conns[w][1]:
+                    if _conns[w][0] is None: _conns[w][0] = http.client.HTTPSConnection(HOST, timeout=10)
+                    _conns[w][0].connect()
+            except Exception: pass
     threading.Thread(target=run, daemon=True).start()
 
 def _body(parts, think, max_tokens):
@@ -54,7 +54,7 @@ def _body(parts, think, max_tokens):
     if think: cfg["thinkingConfig"] = think
     return json.dumps({"contents": [{"parts": parts}], "generationConfig": cfg}).encode("utf-8")
 
-def _call(key, models, parts, timeout=25, max_tokens=1024):
+def _call(key, models, parts, timeout=25, max_tokens=1024, which="main"):
     if not key: raise GeminiError("No Gemini API key", True)
     if isinstance(models, str): models = [models]
     last = None
@@ -62,7 +62,7 @@ def _call(key, models, parts, timeout=25, max_tokens=1024):
       if m in _bad: continue
       ti = _think.get(m, 0)
       while ti < len(THINK_TRIES):
-        try: st, raw = _http(_body(parts, THINK_TRIES[ti], max_tokens), key, m, timeout)
+        try: st, raw = _http(_body(parts, THINK_TRIES[ti], max_tokens), key, m, timeout, which)
         except (http.client.HTTPException, OSError, TimeoutError): raise GeminiError("No internet connection to Gemini")
         if st == 200:
             _think[m] = ti
@@ -108,11 +108,11 @@ def _asr_ask(lang):
     if lang == "en": return "Transcribe the speech in this audio exactly as spoken, in English. " + PUNCT_EN
     return f"Transcribe the speech in this audio exactly as spoken, in {_name(lang)}. " + PUNCT_ANY
 
-def transcribe(audio, lang, key, model=""):
+def transcribe(audio, lang, key, model="", live=False):
     """audio: float32 mono 16 kHz. Returns the text ('' if no speech). The text comes back already punctuated."""
     if len(audio) == 0 or float(np.max(np.abs(audio))) < 0.005: return None
     ask = _asr_ask(lang) + " Output ONLY the transcript text, with no quotes, no labels and no comments. If there is no speech, output nothing."
-    return _call(key, _models(model, ASR_MODELS), [_audio_part(audio), {"text": ask}], max_tokens=1024)
+    return _call(key, _models(model, ASR_MODELS), [_audio_part(audio), {"text": ask}], max_tokens=1024, which="live" if live else "main")
 
 def transcribe_translate(audio, src, tgt, key, model=""):
     """Voice translation in ONE request (listen + translate): half the waiting time of recognise-then-translate. src may be 'auto'."""
