@@ -133,7 +133,7 @@ class SettingsWindow(QWidget):
         s.stack = QStackedWidget(); s.grp = QButtonGroup(s); s.grp.setExclusive(True)
         gen_, hk_, mic_, mod_, gem_ = s._general(), s._hotkeys(), s._mic(), s._models(), s._gemini(); trn_, typ_ = s._translation(), s._typing()
         vc = s._commands() if features.on("voice_commands") else s._soon("Voice commands", "wand-sparkles")                     # "Coming soon" until the admin publishes it
-        pages = [("General", "sliders-horizontal", gen_), ("Hotkeys and Typing", "keyboard", merge(hk_, typ_, "Hotkeys and Typing")), ("Microphone", "mic", mic_), ("Voice models", "audio-lines", mod_),
+        pages = [("General", "sliders-horizontal", gen_), ("Hotkeys and Typing", "keyboard", merge(hk_, typ_, "Hotkeys and Typing")), ("Microphone", "mic", mic_), ("Voice models", "audio-lines", mod_ if features.on("voice_mode") else s._soon("Voice models", "audio-lines")),
                  ("Voice mode and Translate", "sparkles", merge(gem_, trn_, "Voice mode and Translate")), ("Voice commands", "wand-sparkles", vc), ("Updates", "refresh-cw", s._updates()), ("About", "info", s._about())]
         groups = {0: "PREFERENCES", 2: "VOICE AND TYPING", 6: "APP"}
         for i, (name, ic, pg) in enumerate(pages):

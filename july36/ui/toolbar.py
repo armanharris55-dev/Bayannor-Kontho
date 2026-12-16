@@ -197,7 +197,7 @@ class Bubble(Popup):
         h = int(32 * k); s.box = QRect(M, M, w, h); s.resize(w + 2 * M, h + 2 * M)
         if kind == "rec": s.t0 = time.time()
         s.tick.start(250) if kind in ("rec", "proc") else s.tick.stop()
-        was = s.isVisible(); r = tb.cells().get("mic"); s.place(tb, 6, (r.center().x() - w // 2) if r else 0); s.show(); s.raise_(); s.update(); s.hide_t.stop()
+        was = s.isVisible(); s.place(tb, 6, max(0, tb.total() // 2 - w // 2)); s.show(); s.raise_(); s.update(); s.hide_t.stop()
         if not was: pop_in(s, 5, 120)
         if ms: s.hide_t.start(ms)
     def _xrect(s): k = s.k; return QRectF(s.box.width() - 30 * k, (s.box.height() - 22 * k) / 2, 22 * k, 22 * k)
@@ -301,7 +301,7 @@ class DockTab(QWidget):
         s.tb.set_collapsed(s.tb.is_open())                                                                       # click = open next to the tab; click again = close
 
 class Toolbar(QWidget):
-    lang_changed = pyqtSignal(str); study_req = pyqtSignal(); mode_changed = pyqtSignal(str); translate_changed = pyqtSignal(); settings_req = pyqtSignal(); guide_req = pyqtSignal(); history_req = pyqtSignal(); moved = pyqtSignal(); quit_req = pyqtSignal(); cancel_req = pyqtSignal(); tr_open = pyqtSignal()
+    lang_changed = pyqtSignal(str); study_req = pyqtSignal(); mode_changed = pyqtSignal(str); translate_changed = pyqtSignal(); settings_req = pyqtSignal(); guide_req = pyqtSignal(); chart_req = pyqtSignal(); update_req = pyqtSignal(); history_req = pyqtSignal(); moved = pyqtSignal(); quit_req = pyqtSignal(); cancel_req = pyqtSignal(); tr_open = pyqtSignal()
     def __init__(s, cfg):
         super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         s.cfg, s.state, s.levels, s.drag, s.hover, s.note = cfg, "idle", [0.0] * 9, None, None, ""
@@ -329,9 +329,9 @@ class Toolbar(QWidget):
     def _widths(s, kw, compact):
         """Width of every cell for a width factor kw. compact = icons only: every cell is just wide enough for its icon."""
         k = s.k
-        if compact: W = {n: int(v * k) for n, v in dict(handle=18, lang=46, tr=46, mic=46, more=38, toggle=30).items()}
+        if compact: W = {n: int(v * k) for n, v in dict(handle=18, lang=46, tr=46, more=38, toggle=30).items()}
         else:
-            base = dict(handle=14, lang=122, tr=106, mic=130, more=74, toggle=30)                      # compact: no wasted space
+            base = dict(handle=14, lang=122, tr=106, more=84, toggle=30)                      # compact: no wasted space
             W = {n: max(int(26 * k), int(v * k * kw)) for n, v in base.items()}; W["more"], W["toggle"] = int(74 * k), int(30 * k)            # icon cells keep their size
         W["logo"] = int(48 * k); return W
     def _total_for(s, kw, compact): return sum(v for n, v in s._widths(kw, compact).items() if n != "logo")
@@ -343,7 +343,7 @@ class Toolbar(QWidget):
         s.W = s._widths(kw, s.compact)
     def cells(s):
         x, out = 0, {}
-        for n in ["handle", "lang", "tr", "mic", "more", "toggle"]:
+        for n in ["handle", "lang", "tr", "more", "toggle"]:
             out[n] = QRect(x, 0, s.W[n], s.box_h); x += s.W[n]
         return out
     def _wpad(s): return 2 * M                                                       # docked on the right edge: no margin on that side
@@ -430,10 +430,8 @@ class Toolbar(QWidget):
             if n == "lang" and s.lp and s.lp.isVisible(): col = ACCENT_L
             elif n == "tr" and s.tp and s.tp.isVisible(): col = ACCENT_L
             elif s.xp and s.xp.isVisible() and s.xw == n: col = ACCENT_L
-            elif n == "mic" and s.state == "rec": col = RED
-            elif n == "mic" and s.state == "proc": col = ACCENT_D
             elif hv: col = lerp(WHITE, HOVER, hv)
-            if s.pc == n and not s.dragging and n != "mic": col = PRESS
+            if s.pc == n and not s.dragging: col = PRESS
             if col is not None: s._hl(p, r, col, k)
             for rc, pos, t0 in s.ripples:
                 if rc != n: continue
@@ -443,7 +441,7 @@ class Toolbar(QWidget):
             h = c["handle"]; p.setBrush(QColor("#a9b8ad")); p.setPen(Qt.PenStyle.NoPen)                                    # grip
             for i in range(3):
                 for j in range(2): p.drawEllipse(QPointF(h.center().x() - 2.4 * k + j * 4.8 * k, h.center().y() - 6.5 * k + i * 6.5 * k), 1.3 * k, 1.3 * k)
-        for n in ("lang", "tr", "mic"):                                                                      # thin separators
+        for n in ("lang", "tr"):                                                                      # thin separators
             r = c[n]; p.setPen(QPen(LINE, 1)); p.drawLine(QPointF(r.right() + .5, 14 * k), QPointF(r.right() + .5, s.box_h - 14 * k))
         if s.compact: s._paint_icons(p, c)
         else:
@@ -456,22 +454,6 @@ class Toolbar(QWidget):
             r = c["tr"]; on = bool(s.cfg.get("tr_voice")); s._ic(p, "languages", r.x() + 20 * k, r.center().y(), 20, ACCENT_HEX if on else MUTED_HEX, 1.9)
             p.setPen(MUTED); p.setFont(s._fit(tr("Translate"), r.width() - 42 * k, 10.5 * k, False)); p.drawText(QRectF(r.x() + 36 * k, r.y() + ty, r.width() - 42 * k, 15 * k), Qt.AlignmentFlag.AlignVCenter, tr("Translate"))
             lbl = f"{langs.short(s.cfg['tr_from'])} → {langs.short(s.cfg['tr_to'])}"; p.setPen(ACCENT_D if on else INK); p.setFont(s._fit(lbl, r.width() - 42 * k, main, True)); p.drawText(QRectF(r.x() + 36 * k, r.y() + ty + 16 * k, r.width() - 40 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, lbl)
-            r = c["mic"]; label = nice(s.cfg.get("ptt", "")) or tr("Not set")
-            if s.state == "rec":
-                s._ic(p, "mic", r.x() + 20 * k, r.center().y(), 20, "#ffffff", 2.0); t = time.time()
-                for i in range(5):
-                    lv = min(1.0, s.levels[i + 3] * 9); hgt = (4 + 20 * lv * (0.55 + 0.45 * math.sin(t * 9 + i * 1.3))) * k
-                    p.setBrush(QColor(255, 255, 255, 235)); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(QRectF(r.x() + 38 * k + i * 6.2 * k, r.center().y() - hgt / 2, 3.4 * k, max(4 * k, hgt)), 1.7 * k, 1.7 * k)
-                p.setPen(WHITE); p.setFont(s._fit(tr("Listening"), r.width() - 78 * k, 12.5 * k, True)); p.drawText(QRectF(r.x() + 72 * k, r.y(), r.width() - 74 * k, r.height()), Qt.AlignmentFlag.AlignVCenter, tr("Listening"))
-            elif s.state == "proc":
-                s._ic(p, "mic", r.x() + 20 * k, r.center().y(), 20, "#ffffff", 2.0); dots = "." * (1 + int(time.time() * 3) % 3)
-                p.setPen(WHITE); p.setFont(font(SANS, 12 * k, True)); p.drawText(QRectF(r.x() + 38 * k, r.y(), r.width() - 40 * k, r.height()), Qt.AlignmentFlag.AlignVCenter, tr("Typing") + dots)
-            else:
-                s._ic(p, "mic", r.x() + 20 * k, r.center().y(), 20, ACCENT_HEX, 1.9)
-                p.setPen(MUTED); p.setFont(s._fit(tr("Voice"), r.width() - 40 * k, 10.5 * k, False)); p.drawText(QRectF(r.x() + 36 * k, r.y() + ty, r.width() - 40 * k, 15 * k), Qt.AlignmentFlag.AlignVCenter, tr("Voice"))
-                if s.note: p.setPen(RED); p.setFont(s._fit(s.note, r.width() - 44 * k, 12.5 * k)); txt = s.note
-                else: p.setPen(INK); txt = tr(f"Hold {label}"); p.setFont(s._fit(txt, r.width() - 44 * k, main, True))
-                p.drawText(QRectF(r.x() + 36 * k, r.y() + ty + 16 * k, r.width() - 40 * k, 22 * k), Qt.AlignmentFlag.AlignVCenter, txt)
             r = c["more"]; p.setPen(INK); mf = s._fit(tr("More"), r.width() - 40 * k, 14 * k, True); p.setFont(mf); p.drawText(QRectF(r.x() + 10 * k, r.y(), r.width() - 36 * k, r.height()), Qt.AlignmentFlag.AlignVCenter, tr("More"))
             s._ic(p, "chevron-up" if (s.xp and s.xp.isVisible() and s.xw == "more") else "chevron-down", r.right() - 16 * k, r.center().y(), 15, MUTED_HEX, 2.4)
         s._ic(p, "chevron-up", c["toggle"].center().x(), c["toggle"].center().y(), 18, "#d6202f", 2.8)                   # roll the toolbar back up: only the small pull-tab stays on the top edge
@@ -484,12 +466,8 @@ class Toolbar(QWidget):
         k = s.ke; cy = lambda r: r.center().y(); cx = lambda r: r.center().x()
         r = c["lang"]; s._ic(p, "globe", cx(r), cy(r), 22, ACCENT_HEX, 1.9)
         r = c["tr"]; s._ic(p, "languages", cx(r), cy(r), 22, ACCENT_HEX if s.cfg.get("tr_voice") else MUTED_HEX, 1.9)
-        r = c["mic"]; busy = s.state in ("rec", "proc")
-        if s.state == "rec":                                                                                         # the red cell + the live level around the icon
-            lv = min(1.0, max(s.levels[-3:]) * 9); s._ic(p, "mic", cx(r), cy(r), 22, "#ffffff", 2.0)
-            ring = QColor(255, 255, 255, int(70 + 150 * lv)); p.setPen(QPen(ring, 2 * k)); p.setBrush(Qt.BrushStyle.NoBrush); rad = (13 + 4 * lv) * k; p.drawEllipse(QPointF(cx(r), cy(r)), rad, rad)
-        else: s._ic(p, "mic", cx(r), cy(r), 22, "#ffffff" if busy else ACCENT_HEX, 2.0 if busy else 1.9)
-        if s.note and not busy: p.setBrush(RED); p.setPen(QPen(WHITE, 1.2)); p.drawEllipse(QPointF(cx(r) + 9 * k, cy(r) - 9 * k), 4.2 * k, 4.2 * k)       # something needs attention: red dot
+        r = c["more"]
+        if s.note: p.setBrush(RED); p.setPen(QPen(WHITE, 1.2)); p.drawEllipse(QPointF(cx(r) + 9 * k, cy(r) - 9 * k), 4.2 * k, 4.2 * k)       # something needs attention: red dot
         r = c["more"]; s._ic(p, "ellipsis", cx(r), cy(r), 22, INK_HEX, 2.4)
     # ---- state ----
     def set_state(s, st):
@@ -520,17 +498,18 @@ class Toolbar(QWidget):
         s._close_popups()
         if not s.tp: s.tp = TranslatePopup(s.cfg, s.k); s.tp.changed.connect(lambda: (s.translate_changed.emit(), s.update())); s.tp.study.connect(lambda: (s._close_popups(), s.study_req.emit()))
         s.tp.refresh(); s.tp.place(s, 8, s.cells()["tr"].x()); s.tp.show(); pop_in(s.tp, 10, 180); s.update(); s.tr_open.emit()
-    MENU_W = {"more": 232, "mic": 262, "tr": 252}
+    MENU_W = {"more": 262, "tr": 252}
     def _menu_items(s, which):
         """The rows of a drop-down. Rebuilt every time something changes, so ticks and switches are always right."""
         cl = s.cfg.get("mode") == "cloud"; mode = dict(key="mode", icon="sparkles" if cl else "cpu", text=tr("Cloud") if cl else tr("Offline"), sub=tr("tap to switch"), accent=cl)
         trv = dict(key="trv", icon="languages", text=tr("Translate my voice") + ("" if __import__("july36.features", fromlist=["on"]).on("voice_translate") else "  (" + tr("Coming soon") + ")"), toggle=bool(s.cfg.get("tr_voice")))
-        if which == "more": return [mode, dict(key="hist", icon="history", text=tr("History")), dict(key="gear", icon="settings", text=tr("Settings")), dict(sep=True), dict(key="guide", icon="book-open", text=tr("How to use Bayannor Kontho"))]
-        if which == "mic":
-            key = nice(s.cfg.get("ptt", ""))
-            first = dict(info=True, icon="mic", text=tr(f"Hold {key}"), sub=tr("to speak")) if key else dict(key="gear", icon="mic", text=tr("Set your push-to-talk key"), accent=True, chev=True)
-            out = [first, trv, mode, dict(sep=True), dict(key="gear", icon="settings", text=tr("Settings"))]
-            if s.note: out.insert(1, dict(info=True, icon="triangle-alert", text=tr(s.note)))
+        if which == "more":
+            from .. import features
+            von = features.on("voice_mode"); key = nice(s.cfg.get("ptt", ""))
+            voice = dict(key="voice", icon="mic", text=tr("Voice"), accent=von, sub=(tr(f"Hold {key}") if key else tr("Not set")) if von else tr("Coming soon"))
+            out = [voice] + ([trv] if von else []) + ([dict(info=True, icon="triangle-alert", text=tr(s.note))] if (von and s.note) else []) + [mode, dict(sep=True),
+                   dict(key="hist", icon="history", text=tr("History")), dict(key="gear", icon="settings", text=tr("Settings")), dict(key="chart", icon="keyboard", text=tr("Keyboard layout chart")),
+                   dict(sep=True), dict(key="guide", icon="book-open", text=tr("How to use Bayannor Kontho"))]
             return out
         f, t = s.cfg["tr_from"], s.cfg["tr_to"]
         return [dict(info=True, icon="languages", text=f"{lname_short(f)} → {lname_short(t)}"),
@@ -561,6 +540,8 @@ class Toolbar(QWidget):
             if key == "hist": s.history_req.emit()
             elif key == "gear": s.settings_req.emit()
             elif key == "guide": s.guide_req.emit()
+            elif key == "chart": s.chart_req.emit()
+            elif key == "voice": s.voice_info()
             elif key == "pad": s.study_req.emit()
             elif key == "langs": s._toggle_tr(True)
             return
@@ -581,11 +562,18 @@ class Toolbar(QWidget):
         m.addAction(icons.icon("chevron-left" if col else "chevron-right", INK_HEX, 18), tr("Open the toolbar") if col else tr("Roll up to the top edge"), lambda: s.set_collapsed(not col))
         m.addAction(icons.icon("maximize-2" if s.compact else "minimize-2", INK_HEX, 18), tr("Show the words") if s.compact else tr("Show only icons (or drag an end of the bar)"), lambda: s.set_compact(not s.compact))
         m.addAction(icons.icon("eye-off", INK_HEX, 18), tr("Hide the toolbar (bring it back from the tray icon)"), s.hide_bar)
-        m.addSeparator(); m.addAction(icons.icon("book-open", INK_HEX, 18), tr("How to use Bayannor Kontho"), s.guide_req.emit); m.addAction(icons.icon("history", INK_HEX, 18), tr("History"), s.history_req.emit); m.addAction(icons.icon("settings", INK_HEX, 18), tr("Settings"), s.settings_req.emit)
+        m.addSeparator(); m.addAction(icons.icon("languages", INK_HEX, 18), tr("Translator pad"), s.study_req.emit); m.addAction(icons.icon("history", INK_HEX, 18), tr("History"), s.history_req.emit)
+        m.addAction(icons.icon("keyboard", INK_HEX, 18), tr("Keyboard layout chart"), s.chart_req.emit); m.addAction(icons.icon("settings", INK_HEX, 18), tr("Settings"), s.settings_req.emit)
+        m.addAction(icons.icon("refresh-cw", INK_HEX, 18), tr("Check for updates"), s.update_req.emit); m.addAction(icons.icon("book-open", INK_HEX, 18), tr("How to use Bayannor Kontho"), s.guide_req.emit)
         m.addSeparator(); m.addAction(icons.icon("power", INK_HEX, 18), tr("Quit"), s.quit_req.emit)
         s.menu_open = True
         try: m.exec(gpos)
         finally: s.menu_open = False; s.t_act = time.time()
+    def voice_info(s):
+        """The Voice row in More: 'Coming soon: under construction' until the admin publishes voice mode; then a reminder of the key."""
+        from .. import features
+        if not features.on("voice_mode"): s.say(tr("Coming soon: under construction"), "info", 3000)
+        else: s.say(tr(f"Hold {nice(s.cfg.get('ptt', '')) or tr('Not set')}") + " " + tr("to speak"), "info", 3000)
     def hide_bar(s): s.set_collapsed(True)
     def chip_anchor(s):
         """Rectangle-like object (the visible box of the open bar) that the Translate chip lines up under."""
@@ -623,7 +611,6 @@ class Toolbar(QWidget):
         if not s.compact or n is None: return ""
         if n == "lang": return tr("Language") + ": " + tr({"en": "English", "uni": "Unicode", "bl": "Banglish"}[lang_key(s.cfg)])
         if n == "tr": return tr("Translate") + ": " + f"{langs.short(s.cfg['tr_from'])} → {langs.short(s.cfg['tr_to'])}"
-        if n == "mic": return s.note or (tr("Voice") + ": " + tr(f"Hold {nice(s.cfg.get('ptt', '')) or tr('Not set')}"))
         if n == "more": return tr("More")
         if n == "toggle": return tr("Roll up to the top edge")
         return ""
@@ -671,9 +658,7 @@ class Toolbar(QWidget):
         n, s.pc = s.pc, None; s.update(); s.t_act = time.time()
         if s.faded or e.button() != Qt.MouseButton.LeftButton or n is None: return
         if s.dragging: s.dragging = False; s.moved.emit(); return
-        if n == "mic" and s.state in ("rec", "proc"): s.cancel_req.emit()          # click the red mic = cancel this recording / this typing
-        elif n == "mic" and s.compact: s._toggle_menu("mic")                       # icons only: the mic icon opens its own list
-        elif n == "lang": s._toggle_lang()
+        if n == "lang": s._toggle_lang()
         elif n == "more": s._toggle_menu("more")
         elif n == "tr": s._toggle_tr(full=not s.compact)
         elif n == "toggle": s.set_collapsed(True)

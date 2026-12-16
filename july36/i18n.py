@@ -9,6 +9,7 @@ _DG = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
 def digits(s): return str(s).translate(_DG) if lang == "bn" else str(s)
 
 BN = {
+ "Keyboard layout chart": "কিবোর্ড লেআউট চার্ট",
  "Translate my voice": "আমার ভয়েস অনুবাদ করুন", "More languages…": "আরও ভাষা…", "to speak": "বলতে", "Set your push-to-talk key": "পুশ-টু-টক কী ঠিক করুন",
  "Show live captions at the bottom right while I speak": "কথা বলার সময় নিচের ডান দিকে লাইভ লেখা দেখান", "A see-through card shows what you say, then the translation. In Cloud mode the words appear while you are still speaking.": "একটি স্বচ্ছ কার্ডে আপনি যা বলছেন তা দেখা যায়, তারপর অনুবাদ। ক্লাউড মোডে কথা বলার মাঝেই লেখা আসতে থাকে।",
  # toolbar / popups / menu

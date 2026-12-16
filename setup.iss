@@ -1,4 +1,4 @@
-#define MyAppName "Bayannor Kontho"
+﻿#define MyAppName "Bayannor Kontho"
 #define MyAppId "{{3F9A6C21-7B84-4E0D-A2C5-91D6E8B04F73}"
 #define MyDir "BayannorKontho"
 #define MyOut "Bayannor-Kontho-Windows-Setup-x64"
@@ -13,7 +13,7 @@
   #undef MyOut
   #define MyOut "Bayannor-Kontho-Admin-Windows-Setup-x64"
 #endif
-#define MyAppVersion "2.9.23"
+#define MyAppVersion "2.10"
 #define MyPublisher "Possify 360"
 #define MyWeb "https://possify360.com"
 #define MyFB "https://www.facebook.com/profile.php?id=61597409950834"
