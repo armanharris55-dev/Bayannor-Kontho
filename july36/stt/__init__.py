@@ -52,6 +52,29 @@ def trim_silence(a, sr=16000):
     if len(idx) == 0: return a
     return a[max(0, idx[0] - 7) * n: (idx[-1] + 11) * n]
 
+class _TokProxy:
+    """faster-whisper asks its tokenizer for token_to_id(). Some tokenizers builds (or a half-bundled one) do not offer it; this wrapper answers
+    from the vocabulary instead, and passes every other call straight through, so the offline model always works."""
+    def __init__(s, tok): s._t = tok; s._v = None
+    def __getattr__(s, n): return getattr(s._t, n)
+    def token_to_id(s, token):
+        f = getattr(s._t, "token_to_id", None)
+        if f is not None:
+            try: return f(token)
+            except Exception: pass
+        if s._v is None:
+            try: s._v = s._t.get_vocab(True)
+            except TypeError: s._v = s._t.get_vocab()
+        if token in s._v: return s._v[token]
+        try: return s._t.encode(token, add_special_tokens=False).ids[0]
+        except Exception: return None
+
+def _fix_tokenizer(m):
+    try:
+        t = m.hf_tokenizer
+        if not isinstance(t, _TokProxy) and not hasattr(t, "token_to_id"): m.hf_tokenizer = _TokProxy(t)
+    except Exception: log(traceback.format_exc())
+
 class Engine:
     def __init__(s, cfg):
         s.cfg, s.models, s.locks, s.gpu, s.sup = cfg, {}, {}, False, {}
@@ -100,6 +123,7 @@ class Engine:
                 if "alloc" in str(e).lower() and not s.gpu: raise RuntimeError("Not enough free memory for this model. Close other programs or use the Small model.")
                 if not s.gpu: raise
                 s.gpu = False; m = WhisperModel(p, device="cpu", compute_type="int8", cpu_threads=th)
+            _fix_tokenizer(m)
             try: list(m.transcribe(np.zeros(16000, dtype="float32"), language="bn" if key == "bn" else "en", beam_size=1, without_timestamps=True, vad_filter=False)[0])    # warm-up: the first real sentence is not slower than the rest
             except Exception: pass
             s.models[key] = m; mem.trim(); return m

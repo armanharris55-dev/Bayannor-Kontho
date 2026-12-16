@@ -4,6 +4,7 @@ from PyQt6.QtGui import QPainter, QCursor, QGuiApplication, QFontMetrics, QColor
 from PyQt6.QtWidgets import QWidget, QListWidget, QListWidgetItem, QCheckBox, QPushButton, QLabel, QVBoxLayout, QHBoxLayout, QMenu
 from .theme import *
 from . import icons, style
+from .orb import SiriOrb
 from ..translate import langs
 from ..keyboard import nice
 from ..i18n import t as tr, digits
@@ -191,7 +192,7 @@ class DockTab(QWidget):
         s.setCursor(Qt.CursorShape.PointingHandCursor); s.setMouseTracking(True); s.setWindowOpacity(PEEK); s.place(); s.fg = QTimer(s); s.fg.timeout.connect(s._fg_tick); s.fg.start(500)
     def _k(s): return s.tb.k if hasattr(s.tb, "k") else 0.9
     def side(s):
-        v = s.tb.cfg.get("dock_side", "top"); return v if v in ("top", "right") else "top"
+        return "left"                                                                                   # the tab always lives on the left edge (no setting)
     def _area(s):
         g = s.tb.frameGeometry(); scr = QGuiApplication.screenAt(g.center()) or QGuiApplication.primaryScreen(); return scr.availableGeometry()
     def _size(s):
@@ -208,7 +209,7 @@ class DockTab(QWidget):
             cx = s.tb.cfg.get("dock_x"); cx = a.left() + int(a.width() * 0.78) if cx is None else int(cx); s.move(min(max(a.left(), cx - s.width() // 2), a.right() - s.width() + 1), a.top())
         else:
             cy = s.tb.cfg.get("dock_y"); cy = a.center().y() if cy is None else int(cy); y = min(max(a.top(), cy - s.height() // 2), a.bottom() - s.height() + 1)
-            s.move(a.right() + 1 - s.width(), y)
+            s.move(a.left(), y)
     def _fg_tick(s):
         """Border turns pale a few seconds after you last touched the tab; which app is in front decides small (browser) or big."""
         calm = time.time() - s.t_calm > 6.0
@@ -253,7 +254,7 @@ class DockTab(QWidget):
         p.setBrush(Qt.BrushStyle.NoBrush); p.setPen(QPen(QColor("#b4bcb6") if s.calm else QColor("#0b0b0b"), 1.8)); p.drawPath(s._path(False))     # black border, pale after a few quiet seconds
         p.restore(); z = 10 if s.browser else 15; cx, cy = s.width() / 2, s.height() / 2
         if s.opened: name, col = "x", "#d6202f"                                                              # open: a red X = "click to close"
-        else: name, col = {"top": "chevron-down", "right": "chevron-left"}[s.side()], "#0b0b0b"          # closed: black arrow pointing into the screen
+        else: name, col = {"top": "chevron-down", "left": "chevron-right", "right": "chevron-left"}[s.side()], "#0b0b0b"          # closed: black arrow pointing into the screen
         p.drawPixmap(int(cx - z / 2), int(cy - z / 2), icons.pixmap(name, col, z, 3.0))
         s.setToolTip(tr("Hide the toolbar") if s.opened else tr("Show the toolbar"))
     def _inside(s, e): return s._path(True).contains(s._logical(e.position()))
@@ -278,6 +279,7 @@ class Toolbar(QWidget):
     def __init__(s, cfg):
         super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         s.cfg, s.state, s.levels, s.drag, s.hover, s.note = cfg, "idle", [0.0] * 9, None, None, ""
+        s.orb = SiriOrb(cfg)                                                                                       # Siri-style voice animation
         s.pc, s.p0, s.dragging = None, None, False; s.lp = s.tp = s.mp = None; s.mp_out = 0; s.bubble = None; s.logo = logo_pixmap(); s.hv, s.ripples = {}, []
         s.faded, s.t_act, s.t_fade, s.menu_open, s._ofade = False, time.time(), 0.0, False, None
         s.tuck, s._tuck_to = 0.0, 0.0; s.tk = QTimer(s); s.tk.timeout.connect(s._tuck_step)                     # 0 = arrow out, 1 = tucked into the edge
@@ -456,7 +458,7 @@ class Toolbar(QWidget):
         s._ic(p, "chevron-up", c["toggle"].center().x(), c["toggle"].center().y(), 18, "#d6202f", 2.8)                   # roll the toolbar back up: only the small pull-tab stays on the top edge
     # ---- state ----
     def set_state(s, st):
-        s.state = st
+        s.state = st; s.orb.set_state(st)
         if st == "rec": s.anim.start(66); s.fx.start(66)
         else: s.anim.stop(); s.levels = [0.0] * 9
         if st != "idle": s.wake()
@@ -464,7 +466,7 @@ class Toolbar(QWidget):
         s.update()
     def set_note(s, t):
         if t != s.note: s.note = t; s.update()
-    def push_level(s, v): s.levels = s.levels[1:] + [v]
+    def push_level(s, v): s.levels = s.levels[1:] + [v]; s.orb.push_level(v)
     def say(s, text, kind="info", ms=2500): s.bubble.show_msg(s, text, kind, ms)
     def hide_bubble(s): s.bubble.hide()
     # ---- popups ----

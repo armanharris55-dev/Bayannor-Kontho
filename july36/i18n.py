@@ -22,7 +22,7 @@ BN = {
  "Bangla → English": "বাংলা → ইংরেজি", "English → Bangla": "ইংরেজি → বাংলা", "From": "যে ভাষা থেকে", "To": "যে ভাষায়", "Auto-detect": "নিজে থেকে চিনুন",
  "Translate my voice as I speak": "কথা বলার সময় আমার ভয়েস অনুবাদ করুন",
  # bubbles / messages
- "More": "আরও", "tap to switch": "ক্লিক করে বদলান", "Typing…": "লিখছি…", "Translating…": "অনুবাদ হচ্ছে…", "Done": "হয়েছে", "Didn't catch that": "বুঝতে পারিনি", "Loading…": "লোড হচ্ছে…", "Model error": "মডেলে সমস্যা",
+ "More": "আরও", "Go ahead, I'm listening": "জি বলুন, আমি শুনছি", "Got it, doing it now": "ঠিক আছে, আমি করে দিচ্ছি", "Thank you": "ধন্যবাদ", "One moment": "জি, এক মুহূর্ত", "Show the voice animation": "ভয়েস অ্যানিমেশন দেখান", "A glowing Siri-style orb appears at the bottom of the screen while you speak.": "কথা বলার সময় স্ক্রিনের নিচে সিরির মতো একটি রঙিন গোল অ্যানিমেশন আসে।", "tap to switch": "ক্লিক করে বদলান", "Typing…": "লিখছি…", "Translating…": "অনুবাদ হচ্ছে…", "Done": "হয়েছে", "Didn't catch that": "বুঝতে পারিনি", "Loading…": "লোড হচ্ছে…", "Model error": "মডেলে সমস্যা",
  "Voice engine is loading…": "ভয়েস ইঞ্জিন লোড হচ্ছে…", "Voice model not ready. See Settings, Voice models.": "ভয়েস মডেল তৈরি নয়। সেটিংস > ভয়েস মডেল দেখুন।",
  "No sound from the microphone. See Settings, Microphone, Test.": "মাইক্রোফোন থেকে কোনো শব্দ আসছে না। সেটিংস > মাইক্রোফোন > টেস্ট দেখুন।",
  "Select some text first, then press the hotkey": "আগে কিছু লেখা সিলেক্ট করুন, তারপর হটকি চাপুন",

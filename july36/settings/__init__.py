@@ -25,7 +25,7 @@ DEFAULTS = {
     "device": "cpu",               # cpu (lightest, default) | cuda (graphics card, only if you choose it)
     "model_idle_min": 1,          # release the speech + translation models from RAM after N idle minutes (0 = never)
     "autostart": True, "first_run": True, "splash": True,
-    "pos": None, "collapsed": False, "dock_side": "top", "dock_x": None, "dock_y": None, "ui_scale": 90,
+    "pos": None, "collapsed": False, "dock_side": "left", "dock_x": None, "dock_y": None, "ui_scale": 90,
     "autohide": False, "hide_after": 4, "collapse_after": 6,   # toolbar: fade to a watermark after N s idle, collapse to the logo N s later (0 = never)
     "mode": "",                    # "cloud" = Gemini API, "offline" = everything on this computer (no internet used); "" = decide on first start
     "auto_install": True,          # at start-up: download and install a new version by itself

@@ -164,10 +164,6 @@ class SettingsWindow(QWidget):
         s.stack.setCurrentIndex(i)
         if i == 2: s._fill_mics()
     def _set(s, k, val): s.cfg[k] = val; s.changed.emit()
-    def _dock_side(s, side):
-        s.cfg["dock_side"] = side; s.cfg["dock_x"] = None; s.cfg["dock_y"] = None; s.changed.emit()
-        try: s.app.tb._relayout()
-        except Exception: pass
 
     # ----- pages -----
     def _general(s):
@@ -192,6 +188,7 @@ class SettingsWindow(QWidget):
         s.ap = Switch("Add punctuation and capital letters automatically", "Voice typing adds full stops, commas and capitals for you."); s.ap.setChecked(s.cfg.get("auto_punct", True)); s.ap.toggled.connect(lambda x: s._set("auto_punct", x)); v.addWidget(s.ap)
         s.sn = Switch("Play a soft sound when recording starts and ends", "Also plays the chime when an update arrives."); s.sn.setChecked(s.cfg.get("sounds", True)); s.sn.toggled.connect(lambda x: s._set("sounds", x)); v.addWidget(s.sn)
         s.lc = Switch("Show live captions at the bottom right while I speak", "A see-through card shows what you say, then the translation. In Cloud mode the words appear while you are still speaking."); s.lc.setChecked(s.cfg.get("live_card", True)); s.lc.toggled.connect(lambda x: s._set("live_card", x)); v.addWidget(s.lc)
+        s.ob = Switch("Show the voice animation", "A glowing Siri-style orb appears at the bottom of the screen while you speak."); s.ob.setChecked(s.cfg.get("orb", True)); s.ob.toggled.connect(lambda x: s._set("orb", x)); v.addWidget(s.ob)
         s.sp = Switch("Show the start-up screen", "The loading card with the logo when Bayannor Kontho opens."); s.sp.setChecked(s.cfg.get("splash", True)); s.sp.toggled.connect(lambda x: s._set("splash", x)); v.addWidget(s.sp)
         c2, v2 = card("Toolbar", "Drag it from anywhere to move it. Right-click it for more options. Switch language from the toolbar's Language button.", "panel-left-close")
         s.sz = QSlider(Qt.Orientation.Horizontal); s.sz.setRange(50, 150); s.sz.setValue(s.cfg.get("ui_scale", 90)); s.szl = QLabel(f"{s.sz.value()} %"); s.szl.setFixedWidth(50)
@@ -204,10 +201,6 @@ class SettingsWindow(QWidget):
             ww = QWidget(); hh = QHBoxLayout(ww); hh.setContentsMargins(0, 0, 0, 0); hh.addWidget(sl, 1); hh.addWidget(lb); v2.addWidget(row(label, ww)); return sl
         s.tw = dim("tb_w", 60, 140, "Toolbar width"); s.th = dim("tb_h", 70, 140, "Toolbar height")
         nw = QLabel("Narrower or lower makes the toolbar shorter; the words inside shrink to fit. Wider or taller gives them more room."); nw.setWordWrap(True); nw.setObjectName("sub"); v2.addWidget(nw)
-        s.ds = QComboBox()
-        for val, name in (("top", "Top of the screen"), ("right", "Right edge of the screen")): s.ds.addItem(tr(name), val)
-        s.ds.setCurrentIndex(max(0, s.ds.findData(s.cfg.get("dock_side", "top")))); s.ds.activated.connect(lambda _=0: s._dock_side(s.ds.currentData())); v2.addWidget(row("Where the tab sits", s.ds))
-        dn = QLabel("The small tab stays on this edge of your monitor. Click it to open the toolbar (it opens at the top centre, and you can drag it anywhere); click again (red X) to close it. Drag the tab along the edge to move it."); dn.setWordWrap(True); dn.setObjectName("sub"); v2.addWidget(dn)
         s.ah = Switch("Fade the toolbar when I am not using it", "Keeps your screen clear while you work."); s.ah.setChecked(s.cfg.get("autohide", False)); s.ah.toggled.connect(lambda x: s._set("autohide", x)); v2.addWidget(s.ah)
         n = QLabel("A faded toolbar is see-through and ignores clicks. Double-click it to bring it back. When it is hidden, click the eye on the right edge of the screen to open it."); n.setWordWrap(True); n.setObjectName("sub"); v2.addWidget(n)
         rp = btn("Reset toolbar position", "rotate-ccw"); rp.clicked.connect(lambda: s.app.reset_pos()); v2.addWidget(rp, 0, Qt.AlignmentFlag.AlignLeft)

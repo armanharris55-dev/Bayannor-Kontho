@@ -91,7 +91,7 @@ try {
     if (Test-Path "build") { Remove-Item "build" -Recurse -Force }
     Run $vpy @("-m", "PyInstaller", "--noconfirm", "--noconsole", "--name", "BayannorKontho", "--icon", "july36.ico",
         "--paths", "stubs", "--add-data", "assets;assets",
-        "--collect-all", "faster_whisper", "--collect-all", "ctranslate2", "--collect-all", "sentencepiece",
+        "--collect-all", "faster_whisper", "--collect-all", "tokenizers", "--collect-all", "ctranslate2", "--collect-all", "sentencepiece",
         "--exclude-module", "onnxruntime", "--exclude-module", "hf_xet", "--exclude-module", "tkinter", "--exclude-module", "matplotlib",
         "--exclude-module", "scipy", "--exclude-module", "pandas", "--exclude-module", "IPython", "--exclude-module", "pytest",
         "--exclude-module", "PyQt6.QtWebEngineCore", "--exclude-module", "PyQt6.QtWebEngineWidgets", "--exclude-module", "PyQt6.QtWebEngineQuick", "--exclude-module", "PyQt6.QtWebChannel",
