@@ -1,0 +1,37 @@
+# PRIVATE admin installer, built on GitHub only when YOU press "Run workflow" (Actions, Admin build, Run workflow).
+# The finished installer is attached to a DRAFT release. A draft is visible only to people who can push to this repository (you),
+# it is never public, and the in-app updater ignores drafts. Never publish that draft.
+# One-time setup: add the repository secret ADMIN_BUILD_B64 (see ADMIN_README.md). The secret holds your admin password file; it is not in the repo.
+name: Admin build (private)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  admin:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: Put the admin password file in place (from the secret)
+        shell: pwsh
+        env:
+          ADMIN_B64: ${{ secrets.ADMIN_BUILD_B64 }}
+        run: |
+          if (-not $env:ADMIN_B64) { throw "The secret ADMIN_BUILD_B64 is missing. See ADMIN_README.md." }
+          [IO.File]::WriteAllBytes("bayannor_kontho/_admin_build.py", [Convert]::FromBase64String($env:ADMIN_B64))
+      - run: choco install innosetup -y
+      - name: Build the admin installer
+        shell: pwsh
+        run: |
+          (Get-Content build_all.ps1) | Where-Object { $_ -notmatch 'Read-Host' } | Set-Content build_all.ps1
+          .\build_all.ps1 -Admin
+      - name: Save it in a DRAFT release (private)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $f = "installer/Bayannor-Kontho-Admin-Windows-Setup-x64.exe"
+          if (-not (Test-Path $f)) { throw "The admin installer was not built." }
+          gh release create "admin-private-${{ github.run_number }}" $f --draft --title "PRIVATE admin build #${{ github.run_number }} (do not publish)" --notes "Private admin installer. Draft only. Never publish this release." --target "${{ github.sha }}"
