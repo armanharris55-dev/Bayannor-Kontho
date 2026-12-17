@@ -6,6 +6,7 @@ from .settings import DATA
 
 # id, English name, Bangla name, shown to everybody at first?
 FEATURES = [
+    ("voice_mode", "Voice mode (speak to type)", "ভয়েস মোড (বলে টাইপ)", False),
     ("voice_commands", "Voice commands", "ভয়েস কমান্ড", False),
     ("voice_translate", "Translate my voice", "কণ্ঠ অনুবাদ", False),
     ("translator_pad", "Translator pad", "অনুবাদ প্যাড", True),

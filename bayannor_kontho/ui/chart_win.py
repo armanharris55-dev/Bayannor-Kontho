@@ -41,7 +41,7 @@ class LayoutChart(QWidget):
                 p.setPen(RED); p.setFont(font(SANS, 15, True)); p.drawText(QRectF(rc.x(), rc.y() + 3, K - 7, 22), Qt.AlignmentFlag.AlignRight, sh)
                 p.setPen(MUTED); p.setFont(font(SANS, 14)); p.drawText(QRectF(rc.x(), rc.y() + K - 23, K - 7, 20), Qt.AlignmentFlag.AlignRight, a3)
         p.setPen(INK); p.setFont(font(SANS, 13)); p.drawText(QRectF(18, 48 + 4 * (K + 8) + 4, 960, 70), Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
-            "Bijoy order: type ি ে ৈ before the consonant. Conjunct = consonant + ্ (the G key) + consonant. Reph = Shift+A (র্) before the consonant. A kar at the start of a word becomes the whole vowel (ি = ই). "
+            "Type the consonant first, then the kar. Conjunct = consonant + ্ (the G key) + consonant. Reph = Shift+A (র্) before the consonant. A kar at the start of a word becomes the whole vowel (ি = ই). "
             "Ctrl and Alt shortcuts are never touched. Want a key somewhere else? Settings, Typing, Edit the key layout file.")
 
 
@@ -103,26 +103,26 @@ class BanglishGuide(QTextBrowser):
     def showEvent(s, e): s.setHtml(banglish_html()); super().showEvent(e)
 
 
-# ------------------------------------------------------------------ Bijoy / Unicode keyboard guide
+# ------------------------------------------------------------------ Unicode keyboard guide
 KEYNAME = {0x29: "`", 0x2B: "\\"}
 def _kc(sc):
     for chars, scs in ROWS:
         if sc in scs: return chars[scs.index(sc)]
     return "?"
-BJ_SEQ = [("H  F  ⇧Q  V  F", "বাংলা", "ব া ং ল া – ⇧ = Shift"), ("D  J", "কি", "ি is typed BEFORE the consonant (as in Bijoy)"), ("J  ⇧D", "কী", "ী (Shift+D) is typed after"), ("C  J  F", "কো", "ে + ক + া join into ো"),
-          ("J  Z", "ক্র", "Z = ্র (ra-phala)"), ("J  ⇧Z", "ক্য", "Shift+Z = ্য (ya-phala)"), ("J  G  ⇧N", "ক্ষ", "consonant + G (hasanta) + consonant"), ("J  ⇧A  M", "কর্ম", "Shift+A = র্ (reph) is typed before the consonant it sits on"),
+BJ_SEQ = [("H  F  ⇧Q  V  F", "বাংলা", "ব া ং ল া – ⇧ = Shift"), ("J  D", "কি", "ি is typed after the consonant"), ("J  ⇧D", "কী", "ী (Shift+D) is typed after"), ("J  C  F", "কো", "ে + া join into ো by themselves"),
+          ("J  Z", "ক্র", "Z = ্র (ra-phala)"), ("J  ⇧Z", "ক্য", "Shift+Z = ্য (ya-phala)"), ("J  G  ⇧N", "ক্ষ", "consonant + G (hasanta) + consonant"), ("J  ⇧A  M", "কর্ম", "Shift+A = র্ (reph) comes right before the consonant it sits on"),
           ("⇧F  F", "আ", "Shift+F = অ, then া joins into আ"), ("AltGr+F", "আ", "independent vowels: AltGr+D = ই, AltGr+S = উ, AltGr+C = এ, AltGr+A = ঋ"), ("D", "ই", "a kar alone at the start of a word becomes the whole vowel"), ("X  J", "ওক", "X = ও"),
           ("J  ⇧F", "কঅ", "Shift+F = অ"), ("J  ⇧W", "কয়", "Shift+W = য়")]
-OFFICE = ["Works in Word, Excel, PowerPoint, Outlook, browsers, Notepad, WhatsApp, Facebook and every other Windows app. The result is real Unicode, not ANSI Bijoy.",
+OFFICE = ["Works in Word, Excel, PowerPoint, Outlook, browsers, Notepad, WhatsApp, Facebook and every other Windows app. The result is real Unicode.",
           "Pick a Unicode Bangla font: Nirmala UI (comes with Windows), Kalpurush, Noto Sans Bengali, Siyam Rupali. Old fonts such as SutonnyMJ show garbage with Unicode text.",
           "Excel: typing in a cell works normally. Use English mode for formulas, sheet names and numbers you want to calculate with; Bangla digits (১২৩) are text, not numbers.",
           "Passwords, web addresses, file names and e-mail addresses: switch to English first (toolbar → Language → English, or the language hotkey).",
           "Ctrl, Alt and Windows shortcuts (Ctrl+C, Ctrl+S, Alt+Tab, Win+D) are never touched. AltGr is used for the extra vowels.",
-          "Copy and paste between apps keeps the text as it is. To send Bangla to people using old Bijoy ANSI software, convert it with a Unicode-to-ANSI converter first.",
-          "Mistake? Backspace removes one character. After Backspace the app starts a new word, so type the kar again before the consonant."]
+          "Copy and paste between apps keeps the text as it is. To send Bangla to people using very old ANSI-only software, convert it with a Unicode-to-ANSI converter first.",
+          "Mistake? Backspace removes one character. After Backspace the app treats the next key as the start of a new word."]
 def bijoy_html(lay_name="bijoy", lay=None):
     css = "body{font-family:'Segoe UI','Nirmala UI',sans-serif;color:#14251a;background:#f6f9f7} h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;color:#0b7a35;margin:18px 0 6px;border-bottom:1px solid #d5ded8} td,th{padding:4px 16px 4px 0;font-size:13px;text-align:left} th{color:#5d6f63;font-weight:600} .b{font-size:18px;font-weight:700} .k{font-family:Consolas,monospace;font-weight:700;background:#e7f4eb;padding:1px 6px} .m{color:#5d6f63;font-size:12px}"
-    names = {"bijoy": "Bijoy 52 (Unicode)", "national": "Bangla national layout (BDS 1738)"}
+    names = {"bijoy": "Standard Bangla (Unicode)", "national": "Bangla national layout (BDS 1738)"}
     h = [f"<style>{css}</style><h1>{names.get(lay_name, lay_name)} – what every key types</h1><div class='m'>Left to right: the key as printed on your keyboard, plain, with Shift, with Right Alt (AltGr), with AltGr + Shift. Keys that are not listed type normally.</div>"]
     rows = ["Number row", "Top row (Q W E R T Y …)", "Home row (A S D F G …)", "Bottom row (Z X C V B …)"]
     for r, (chars, scs) in enumerate(ROWS):
@@ -134,9 +134,9 @@ def bijoy_html(lay_name="bijoy", lay=None):
             h.append(f"<tr><td><span class='k'>{ch.upper() if ch.isalpha() else ch}</span></td>" + "".join(f"<td>{vis(x)}</td>" for x in e) + "</tr>")
         h.append("</table>")
     if lay_name == "bijoy":
-        h.append("<h2>How to type (Bijoy order)</h2><table><tr><th>Press</th><th>You get</th><th>Note</th></tr>")
+        h.append("<h2>How to type</h2><table><tr><th>Press</th><th>You get</th><th>Note</th></tr>")
         for a, b, n in BJ_SEQ: h.append(f"<tr><td><span class='k'>{a}</span></td><td class='b'>{b}</td><td class='m'>{n}</td></tr>")
-        h.append("</table><div class='m'>Kar order: ি ে ৈ are typed BEFORE the consonant (visual order, like Bijoy); া ী ু ূ ৃ ো are typed after. If you prefer Unicode order, change it in Settings → Typing → Kar typing order.</div>")
+        h.append("</table><div class='m'>Kar order: type the consonant first and then the kar (ি ে ৈ া ী ু ূ ৃ), exactly as Unicode stores it. ে followed by া becomes ো by itself.</div>")
     h.append("<h2>Using it in the office</h2><ul class='m'>" + "".join(f"<li>{t}</li>" for t in OFFICE) + "</ul>")
     return "".join(h)
 class BijoyGuide(QTextBrowser):
@@ -146,7 +146,7 @@ class BijoyGuide(QTextBrowser):
         name = s.cfg.get("layout", "bijoy"); s.setHtml(bijoy_html(name, effective(os.path.join(DATA, "layout.json"), name))); super().showEvent(e)
 
 
-# ------------------------------------------------------------------ the keyboard picture (like the printed Bijoy chart)
+# ------------------------------------------------------------------ the keyboard picture (like a printed key chart)
 class KeyboardView(QWidget):
     """Draws the keyboard: big letter = plain key, red = Shift, grey bottom-left = AltGr, grey top-left = AltGr+Shift, tiny = the English key."""
     OFFS = [0.0, 0.5, 0.75, 1.25]

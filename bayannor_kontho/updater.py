@@ -7,7 +7,7 @@ import hashlib, json, os, re, subprocess, sys, tempfile, time, urllib.error, url
 from . import VERSION
 
 REPO = "armanharris55-dev/Bayannor-Kontho"
-ASSET_NAME = "Bayannor-Kontho-Windows-Setup-x64.exe"          # must match OutputBaseFilename in setup.iss (every release ALSO carries a copy called July36-Windows-Setup-x64.exe, so old installed versions can still update)
+ASSET_NAME = "Bayannor-Kontho-Windows-Setup-x64.exe"          # must match OutputBaseFilename in setup.iss
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"
 UPDATE_DIR = os.path.join(tempfile.gettempdir(), "BayannorKontho-update")
@@ -73,7 +73,7 @@ def check(current=VERSION, api_url=None):
     asset = next((a for a in rel.get("assets", []) if a.get("name") == ASSET_NAME), None)
     if not asset: raise UpdateError(f"Release {tag} has no file named {ASSET_NAME}.")
     url = asset.get("browser_download_url") or ""
-    if not url.startswith(DOWNLOAD_PREFIX) and not (os.environ.get("JULY36_UPDATE_TEST") and not getattr(sys, "frozen", False)):      # only ever download from our own repo
+    if not url.startswith(DOWNLOAD_PREFIX) and not (os.environ.get("BAYANNOR_UPDATE_TEST") and not getattr(sys, "frozen", False)):      # only ever download from our own repo
         raise UpdateError("The update file is not hosted in the official repository.")
     digest = asset.get("digest") or ""                                                       # GitHub adds "sha256:<hex>" to release assets
     sha = digest.split(":", 1)[1].lower() if digest.lower().startswith("sha256:") else ""

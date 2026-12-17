@@ -3,7 +3,7 @@
 param([switch]$Admin)      # -Admin = the PRIVATE admin installer (see build_admin.ps1)
 $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
-$adminFile = Join-Path $PSScriptRoot "july36\_admin_build.py"; $adminHold = $adminFile + ".hold"; $held = $false
+$adminFile = Join-Path $PSScriptRoot "bayannor_kontho\_admin_build.py"; $adminHold = $adminFile + ".hold"; $held = $false
 try { Start-Transcript -Path (Join-Path $PSScriptRoot "build_log.txt") -Force | Out-Null } catch {}
 
 function Step($t) { Write-Host ""; Write-Host "==== $t" -ForegroundColor Green }
@@ -85,20 +85,20 @@ try {
     # ---------- 4. Icon ----------
     Step "4/6  Making icon"
     Run $vpy @("main.py", "--make-icon")
-    if (-not (Test-Path "july36.ico")) { throw "july36.ico was not created." }
+    if (-not (Test-Path "bayannor.ico")) { throw "bayannor.ico was not created." }
 
     # ---------- 5. App build (PyInstaller) ----------
     Step "5/6  Building the app (PyInstaller)"
     if ($Admin) {
-        if (-not (Test-Path $adminFile)) { throw "july36\_admin_build.py is missing. Run:  python tools\make_admin_secret.py   (build_admin.ps1 does this for you)" }
-        $adminArgs = @("--hidden-import", "july36._admin_build")
+        if (-not (Test-Path $adminFile)) { throw "bayannor_kontho\_admin_build.py is missing. Run:  python tools\make_admin_secret.py   (build_admin.ps1 does this for you)" }
+        $adminArgs = @("--hidden-import", "bayannor_kontho._admin_build")
     } else {
         if (Test-Path $adminFile) { Move-Item $adminFile $adminHold -Force; $held = $true }     # the PUBLIC installer must never contain the admin file
-        $adminArgs = @("--exclude-module", "july36._admin_build")
+        $adminArgs = @("--exclude-module", "bayannor_kontho._admin_build")
     }
     if (Test-Path "dist") { Remove-Item "dist" -Recurse -Force }
     if (Test-Path "build") { Remove-Item "build" -Recurse -Force }
-    Run $vpy (@("-m", "PyInstaller", "--noconfirm", "--noconsole", "--name", "BayannorKontho", "--icon", "july36.ico",
+    Run $vpy (@("-m", "PyInstaller", "--noconfirm", "--noconsole", "--name", "BayannorKontho", "--icon", "bayannor.ico",
         "--paths", "stubs", "--add-data", "assets;assets",
         "--collect-all", "faster_whisper", "--collect-all", "tokenizers", "--collect-all", "ctranslate2", "--collect-all", "sentencepiece",
         "--exclude-module", "onnxruntime", "--exclude-module", "hf_xet", "--exclude-module", "tkinter", "--exclude-module", "matplotlib",

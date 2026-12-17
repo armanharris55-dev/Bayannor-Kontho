@@ -123,6 +123,16 @@ if IS_WIN:
             buf = ctypes.create_unicode_buffer(64); user32.GetClassNameW(user32.GetForegroundWindow(), buf, 64)
             return buf.value in ("ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS", "mintty", "VirtualConsoleClass", "Progman", "WorkerW", "Shell_TrayWnd", "CabinetWClass", "ExploreWClass")
         except Exception: return False
+    def fg_window(): return user32.GetForegroundWindow() or 0
+    def set_layout(klid):
+        """Ask the window you are typing in to use a Windows keyboard layout (klid = 8 hex digits). Returns that window, or 0."""
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd: return 0
+        user32.LoadKeyboardLayoutW.restype = ctypes.c_void_p; user32.LoadKeyboardLayoutW.argtypes = [wintypes.LPCWSTR, wintypes.UINT]
+        user32.PostMessageW.argtypes = [ctypes.c_void_p, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        hkl = user32.LoadKeyboardLayoutW(klid, 0)
+        if not hkl: return 0
+        user32.PostMessageW(hwnd, 0x0050, 0, hkl); return hwnd                                   # WM_INPUTLANGCHANGEREQUEST
     def fg_is_self():
         """True when the focused window belongs to Bayannor Kontho itself (its own cards and windows must not trigger the Translate button)."""
         try:
@@ -131,6 +141,8 @@ if IS_WIN:
 else:
     def is_ibeam(): return False
     def fg_is_self(): return False
+    def fg_window(): return 0
+    def set_layout(klid): return 0
     def hit_client(x, y): return True
     def fg_noprobe(): return False
     def caret_info(): return False, None
@@ -190,7 +202,7 @@ def copy_selection(timeout=0.7, auto=False, copied=None):
                 except Exception: got = ""
                 _last_seq = clip_seq(); break
         return got, (old if got else None)
-    mark = "\u0000july36-%f" % time.time(); pc.copy(mark); time.sleep(0.03)      # other systems: marker method
+    mark = "\u0000bayannor_kontho-%f" % time.time(); pc.copy(mark); time.sleep(0.03)      # other systems: marker method
     ctrl_c(); end = time.time() + timeout; got = ""
     while time.time() < end:
         time.sleep(0.04)

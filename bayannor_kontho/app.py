@@ -37,7 +37,7 @@ class HookCB:
     def right_click(s, x, y): s.b.rclick.emit(x, y)
     def select_end(s, x, y, ib=False): s.b.sel_end.emit(x, y, ib)
 
-class July36:
+class BayannorKontho:
     def __init__(s, qapp):
         s.qapp, s.cfg, s.b = qapp, settings.load(), Bridge()
         if s.cfg.get("ui_lang") not in ("en", "bn"):                      # first start: follow Windows (Bangla Windows -> Bangla app)
@@ -50,13 +50,14 @@ class July36:
         s.splash = s.settings_win = s.perm = s.hist_win = s.upd_win = None
         s.busy, s.dl_pct, s.dl_txt, s.merr = set(), {}, {}, {}; s._gen = 0; s._tl = threading.local()          # model download/load state
         s.hook = Hook(HookCB(s.b), s.cfg); s.tb = Toolbar(s.cfg); s.icon, s.pix = app_icon()
+        s._lay = {}; s._lay_t = QTimer(); s._lay_t.timeout.connect(s._layout_tick); s._lay_t.start(400)                     # Unicode in another language: its Windows layout
         s.cap = CaptionCard(s.cfg); s._last_partial, s._pbusy, s._partial_off = "", False, False; s._pt = QTimer(); s._pt.timeout.connect(s._partial_tick)          # live caption card (bottom right)
         b = s.b
         b.ptt_start.connect(s.on_ptt_start); b.ptt_stop.connect(s.on_ptt_stop); b.hotkey.connect(s.on_hotkey); b.captured.connect(s.on_captured)
         b.cap.connect(s.on_cap); b.level.connect(s.tb.push_level); b.msg.connect(lambda t, k, ms: s.tb.say(t, k, ms)); b.state.connect(s.on_state)
         b.progress.connect(s.on_progress); b.ready.connect(s.on_ready); b.dl.connect(s.on_dl); b.models_changed.connect(s.refresh_note); b.models_changed.connect(lambda: s.ready and s._next_dl())
         b.upd_found.connect(s.show_update); b.tr_card.connect(s.show_tr_card); b.upd_dl.connect(lambda: s.splash and s.splash.begin_download()); b.rclick.connect(s.show_tr_chip); b.sel_end.connect(s.on_select_end); b.upd_toast.connect(s.show_toast); b.upd_offer.connect(s.offer_on_splash); b.upd_install.connect(s.boot_install); b.upd_msg.connect(lambda m: QMessageBox.information(None, "Bayannor Kontho - Updates", m))
-        s.tb.lang_changed.connect(s.set_lang); s.tb.mode_changed.connect(s.set_mode); s.tb.translate_changed.connect(s.save); s.tb.settings_req.connect(s.open_settings); s.tb.tr_open.connect(lambda: threading.Thread(target=s.translator.off.preload, daemon=True).start()); s.tb.guide_req.connect(s.open_guide); s.tb.study_req.connect(lambda: s.open_study())
+        s.tb.lang_changed.connect(s.set_lang); s.tb.mode_changed.connect(s.set_mode); s.tb.translate_changed.connect(s.save); s.tb.settings_req.connect(s.open_settings); s.tb.tr_open.connect(lambda: threading.Thread(target=s.translator.off.preload, daemon=True).start()); s.tb.guide_req.connect(s.open_guide); s.tb.chart_req.connect(s.open_chart); s.tb.update_req.connect(lambda: s.check_updates(True)); s.tb.study_req.connect(lambda: s.open_study())
         s.tb.history_req.connect(s.open_history); s.tb.moved.connect(s.save); s.tb.quit_req.connect(s.quit); s.tb.cancel_req.connect(s.cancel_recording)
         s.tray()
 
@@ -182,9 +183,9 @@ class July36:
         s.tr.activated.connect(lambda r: r in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick) and s.tb.reveal())          # click the tray icon = the toolbar is back
     def tray_menu(s):
         from .ui import icons, style; I = lambda n: icons.icon(n, "#14251a", 18); T = i18n.t; m = QMenu(); m.setStyleSheet(style.controls(13))
-        m.addAction(I("panel-left-close"), T("Show toolbar"), s.tb.reveal); m.addAction(I("book-open"), T("How to use Bayannor Kontho"), s.open_guide); m.addAction(I("languages"), T("Translator pad"), lambda: s.open_study()); m.addAction(I("history"), T("History"), s.open_history); m.addAction(I("settings"), T("Settings"), s.open_settings)
+        m.addAction(I("panel-left-close"), T("Show toolbar"), s.tb.reveal); m.addAction(I("keyboard"), T("Keyboard layout chart"), s.open_chart); m.addAction(I("languages"), T("Translator pad"), lambda: s.open_study()); m.addAction(I("history"), T("History"), s.open_history); m.addAction(I("settings"), T("Settings"), s.open_settings)
         if admin.IS_ADMIN_BUILD: m.addAction(I("shield-check"), "Admin", s.open_admin)                      # only in the private admin installer
-        m.addAction(I("refresh-cw"), T("Check for updates"), lambda: s.check_updates(True)); m.addSeparator(); m.addAction(I("power"), T("Quit"), s.quit)
+        m.addAction(I("refresh-cw"), T("Check for updates"), lambda: s.check_updates(True)); m.addAction(I("book-open"), T("How to use Bayannor Kontho"), s.open_guide); m.addSeparator(); m.addAction(I("power"), T("Quit"), s.quit)
         s.tr.setContextMenu(m); s._menu = m
     def set_ui_lang(s, code):
         """Switch the language of the whole app (English / Bangla) and rebuild the open windows."""
@@ -215,6 +216,7 @@ class July36:
     def cur_key(s): return model_key("bn" if s.cfg["lang"] == "uni" else "en", s.cfg)
     def model_ready(s, key): return key in s.engine.models
     def ensure_model(s, key, manual=False, load=True):
+        if not features.on("voice_mode"): return                                                   # nothing is downloaded for a feature that is still under construction
         """Download (if missing) and load a model in the background. Typing/translation keep working meanwhile."""
         if key in s.engine.models or key in s.busy: return
         if not load and s.engine.have(key): return
@@ -280,6 +282,7 @@ class July36:
         return "bn" if s.cfg["lang"] == "uni" else "en"
     def on_ptt_start(s):
         if s.state != "idle": return
+        if not features.on("voice_mode"): s.tb.say("Coming soon: under construction", "info", 2500); return          # voice mode is not published yet (an unlocked admin can still use it)
         try: lang = s.asr_lang()
         except Exception as e: s.tb.say(str(e), "err", 5000); return
         key = model_key(lang, s.cfg)
@@ -347,6 +350,18 @@ class July36:
         except Exception as e: s.b.cap.emit("hide", "", "", ""); log(traceback.format_exc()); s.b.msg.emit("Error: " + (str(e) or e.__class__.__name__)[:80], "err", 6000)
         finally:
             if gen == s._gen: s.b.state.emit("idle" if getattr(s._tl, "ok", False) else "abort"); s.state = "idle"                    # (a cancelled job must not reset a newer recording)
+    def _layout_tick(s):
+        """Unicode + a language other than Bangla: switch the window you type in to that language's Windows layout (and back to English when you leave)."""
+        try:
+            from .keyboard import languages
+            want = languages.klid(s.cfg.get("uni_lang", "bn")) if (s.cfg.get("lang") == "uni" and s.cfg.get("layout") != "banglish") else None
+            hwnd = inject.fg_window()
+            if not hwnd or inject.fg_is_self(): return
+            cur = s._lay.get(hwnd)
+            if want and cur != want: inject.set_layout(want); s._lay[hwnd] = want
+            elif not want and cur and cur != languages.HOME: inject.set_layout(languages.HOME); s._lay[hwnd] = languages.HOME
+            if len(s._lay) > 200: s._lay.clear()
+        except Exception: pass
     def on_state(s, st):
         """Thread-safe state changes from the worker. "abort" = the job failed or was cancelled: the voice orb leaves without the green tick."""
         if st == "abort": s.tb.orb.abort(); st = "idle"
@@ -532,7 +547,10 @@ class July36:
         s.guide_win.show(); s.guide_win.raise_(); s.guide_win.activateWindow()
     def open_settings(s):
         if not s.settings_win:
-            s.settings_win = SettingsWindow(s.cfg, s); s.settings_win.changed.connect(s.save)
+            try:
+                s.settings_win = SettingsWindow(s.cfg, s); s.settings_win.changed.connect(s.save)
+            except Exception as e:
+                s.settings_win = None; log(traceback.format_exc()); s.tb.say("Settings could not open: " + (str(e) or e.__class__.__name__)[:70], "err", 6000); return
             s.b.captured.connect(lambda c: s.settings_win and s.cap_key and (s.settings_win.captured(s.cap_key, c), setattr(s, "cap_key", None)))
         if not s.tb.cfg.get("collapsed"): s.tb.set_collapsed(True)                                  # the bar tucks away to the right edge while Settings is open
         w = s.settings_win

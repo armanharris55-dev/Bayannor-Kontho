@@ -40,6 +40,8 @@ def cut_seconds(t0):
 
 _online = False
 def prefetch(cfg, online):
+    from . import features
+    if not features.on("voice_mode"): return
     """Make the prompts in the background if they are missing (Gemini voice when Cloud + key, else the Windows voice for English)."""
     global _online; _online = bool(online)
     if not enabled(cfg): return

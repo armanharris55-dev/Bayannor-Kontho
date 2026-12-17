@@ -8,6 +8,10 @@ ASSETS = os.path.join(getattr(sys, "_MEIPASS", BASE), "assets")
 if not os.path.isdir(ASSETS): ASSETS = os.path.join(BASE, "assets")
 _ROOT = os.getenv("APPDATA") or os.path.expanduser("~")
 DATA = os.path.join(_ROOT, DATA_NAME)
+_OLD = os.path.join(_ROOT, "July36")                                 # the folder of the very first builds: moved once, so settings, history and the big models stay
+if os.path.isdir(_OLD) and not os.path.exists(DATA):
+    try: os.rename(_OLD, DATA)
+    except OSError: DATA = _OLD                                       # could not move it now (a file is in use): keep using it, try again next start
 LEGACY = [os.path.join(_ROOT, "Kotha"), os.path.join(_ROOT, "Katha")]       # earlier test builds: models downloaded there are re-used
 CFG = os.path.join(DATA, "config.json")
 LOGF = os.path.join(DATA, "log.txt")
@@ -35,7 +39,7 @@ DEFAULTS = {
     "layout": "bijoy",             # bijoy | national
     "tr_from": "bn", "tr_to": "en", "tr_voice": False, "tr_selection": "auto", "tr_chip": True, "tr_online": True,
     "auto_update": True, "skip_version": "", "last_update_check": 0,
-    "auto_punct": True, "tr_select": "button", "card_w": 500, "card_h": 0, "auto_download": True, "prefer_headset": True, "kar_order": "visual",
+    "auto_punct": True, "tr_select": "button", "card_w": 500, "card_h": 0, "auto_download": True, "prefer_headset": True, "kar_order": "unicode", "uni_lang": "bn",
 }
 
 def _dpapi(data, protect):
@@ -65,8 +69,8 @@ def load():
     except Exception: c["model_idle_min"] = 1
     if c.get("mode") not in ("cloud", "offline"): c["mode"] = "offline"                          # first start: Offline mode; the user switches to Cloud when they want
     c["model_en"], c["device"] = "small", "cpu"                                                    # fixed: the lightest choices, no drop-downs for them
-    c["kar_order"], c["tr_select"], c["tr_selection"], c["hide_after"], c["collapse_after"] = "visual", "button", "auto", 4, 6
-    if c.get("layout") not in ("bijoy", "banglish"): c["layout"] = "bijoy"                       # Bijoy 52 is the standard; Banglish is switched from the toolbar's Language button
+    c["kar_order"], c["tr_select"], c["tr_selection"], c["hide_after"], c["collapse_after"] = "unicode", "button", "auto", 4, 6
+    if c.get("layout") not in ("bijoy", "banglish"): c["layout"] = "bijoy"                       # the standard layout; Banglish is switched from the toolbar's Language button
     if c.get("_dock_v") != 2: c["autohide"], c["_dock_v"] = False, 2                                   # new top-edge shutter bar: it stays open until YOU roll it up
     c["cmd_enable"] = False                                                                       # voice commands: coming soon
     c["auto_update"] = c["auto_install"] = True                                                    # updates are required: always checked, always installed
@@ -104,10 +108,12 @@ def set_autostart(on):
     import winreg
     exe = sys.executable
     if getattr(sys, "frozen", False):
-        nx = os.path.join(os.path.dirname(sys.executable), APP_NAME + ".exe")                  # always the new exe, even when started through the old July36.exe compatibility copy
+        nx = os.path.join(os.path.dirname(sys.executable), APP_NAME + ".exe")                  # always the real exe
         if os.path.isfile(nx): exe = nx
     cmd = f'"{exe}"' if getattr(sys, "frozen", False) else f'"{sys.executable}" "{os.path.join(BASE, "main.py")}"'
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_SET_VALUE) as k:
+        try: winreg.DeleteValue(k, "July36")                                                      # the old start-up entry pointed to the old exe name
+        except OSError: pass
         if on: winreg.SetValueEx(k, DATA_NAME, 0, winreg.REG_SZ, cmd)
         else:
             try: winreg.DeleteValue(k, DATA_NAME)

@@ -1,5 +1,5 @@
 """Admin tools. They exist ONLY in the private admin installer (Bayannor-Kontho-Admin-Windows-Setup-x64.exe).
-The public build has no july36/_admin_build.py, so none of this can be switched on there: IS_ADMIN_BUILD is False and unlocked() is always False.
+The public build has no bayannor_kontho/_admin_build.py, so none of this can be switched on there: IS_ADMIN_BUILD is False and unlocked() is always False.
 _admin_build.py (never uploaded to GitHub, see .gitignore) holds only a salted hash of the password, not the password itself."""
 import base64, hashlib, hmac, json, os, re, sys, time, unicodedata, urllib.error, urllib.request
 try:

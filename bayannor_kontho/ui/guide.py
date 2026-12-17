@@ -31,10 +31,10 @@ STEPS = [
   "en": ("Part 1 · Handle", ["Press and hold the dotted handle and drag to move the bar anywhere while it is open. The next time you open it, it comes back to the top center."]),
   "bn": ("অংশ ১ · হ্যান্ডেল", ["বার খোলা থাকলে ফোঁটা ফোঁটা হ্যান্ডেল চেপে ধরে টেনে যেখানে খুশি সরান। পরেরবার খুললে আবার ওপরের মাঝখানে আসবে।"])}),
  (("cell_lang", "lang_popup"), {
-  "en": ("Part 2 · Language", ["Click it (or press Ctrl+Shift+L) and choose what you type in: English, Unicode (Bangla with the Bijoy keyboard) or Banglish (type ami, get আমি). The cell shows the current one.",
-     "On the keyboard, type Bangla with the Bijoy layout. For a full vowel, press the hasanta key (D) and then the kar key, for example D + i = ই."]),
-  "bn": ("অংশ ২ · ভাষা", ["ক্লিক করুন (বা Ctrl+Shift+L চাপুন) এবং বাছুন কোন ভাষায় লিখবেন: ইংরেজি, ইউনিকোড (বিজয় কিবোর্ডে বাংলা) বা ব্যাংলিশ (ami লিখলে আমি)। ঘরে এখনকার ভাষা দেখায়।",
-     "কিবোর্ডে বিজয় লেআউটে বাংলা লিখুন। পূর্ণ স্বরবর্ণের জন্য হসন্ত কী (D) চেপে তারপর কার কী চাপুন, যেমন D + i = ই।"])}),
+  "en": ("Part 2 · Language", ["Click it (or press Ctrl+Shift+L) and choose what you type in: English, Unicode (Bangla keyboard) or Banglish (type ami, get আমি). The cell shows the current one.",
+     "On the keyboard, type the consonant first and then the kar. A kar alone at the start of a word is the whole vowel (D = ই). Elsewhere press the hasanta key (G) and then the kar key, or hold Right Alt: AltGr + D = ই."]),
+  "bn": ("অংশ ২ · ভাষা", ["ক্লিক করুন (বা Ctrl+Shift+L চাপুন) এবং বাছুন কোন ভাষায় লিখবেন: ইংরেজি, ইউনিকোড (বাংলা কিবোর্ড) বা ব্যাংলিশ (ami লিখলে আমি)। ঘরে এখনকার ভাষা দেখায়।",
+     "কিবোর্ডে আগে ব্যঞ্জন, তারপর কার টাইপ করুন। শব্দের শুরুতে একা কার মানেই পূর্ণ স্বরবর্ণ (D = ই)। অন্য জায়গায় হসন্ত কী (G) চেপে তারপর কার কী চাপুন, বা Right Alt ধরে AltGr + D = ই।"])}),
  (("cell_mode",), {
   "en": ("Part 3 · Mode: Online or Offline", ["Click to switch. Offline works with no internet and no key. Online uses Google Gemini and is faster and more accurate (it needs a free Gemini key from Settings, Gemini AI)."]),
   "bn": ("অংশ ৩ · মোড: অনলাইন না অফলাইন", ["ক্লিক করে বদলান। অফলাইনে ইন্টারনেট বা কী লাগে না। অনলাইনে Google Gemini চলে, আরও দ্রুত ও নির্ভুল (সেটিংস > Gemini AI থেকে ফ্রি Gemini কী লাগে)।"])}),

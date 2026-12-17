@@ -132,8 +132,9 @@ class SettingsWindow(QWidget):
         nm = QLabel(wordmark_html(19, stacked=True) + f"<br><span style='color:{MUTED_HEX};font-size:12px'>{tr('Settings')}</span>"); nm.setTextFormat(Qt.TextFormat.RichText); nm.setProperty("nolocalize", True); nm.setWordWrap(False); s.nm = nm; th.addWidget(nm, 1); top.setFixedHeight(112); sv.addWidget(top)
         s.stack = QStackedWidget(); s.grp = QButtonGroup(s); s.grp.setExclusive(True)
         gen_, hk_, mic_, mod_, gem_ = s._general(), s._hotkeys(), s._mic(), s._models(), s._gemini(); trn_, typ_ = s._translation(), s._typing()
+        s._keep = (mod_,)                                                              # a page that is not shown must not be deleted: other code still updates its labels
         vc = s._commands() if features.on("voice_commands") else s._soon("Voice commands", "wand-sparkles")                     # "Coming soon" until the admin publishes it
-        pages = [("General", "sliders-horizontal", gen_), ("Hotkeys and Typing", "keyboard", merge(hk_, typ_, "Hotkeys and Typing")), ("Microphone", "mic", mic_), ("Voice models", "audio-lines", mod_),
+        pages = [("General", "sliders-horizontal", gen_), ("Hotkeys and Typing", "keyboard", merge(hk_, typ_, "Hotkeys and Typing")), ("Microphone", "mic", mic_), ("Voice models", "audio-lines", mod_ if features.on("voice_mode") else s._soon("Voice models", "audio-lines")),
                  ("Voice mode and Translate", "sparkles", merge(gem_, trn_, "Voice mode and Translate")), ("Voice commands", "wand-sparkles", vc), ("Updates", "refresh-cw", s._updates()), ("About", "info", s._about())]
         groups = {0: "PREFERENCES", 2: "VOICE AND TYPING", 6: "APP"}
         for i, (name, ic, pg) in enumerate(pages):
@@ -379,7 +380,12 @@ class SettingsWindow(QWidget):
         from .chart_win import KeyboardView, bijoy_html, banglish_html
         from ..keyboard.layout import effective
         from PyQt6.QtWidgets import QTextBrowser
-        c, v = card("Keyboard", "Bijoy 52 style: type ি ে ৈ before the consonant. Switch between English, Unicode and Banglish from the toolbar's Language button.", "type")
+        c, v = card("Keyboard", "Type the consonant first, then the kar, just as Unicode stores it. Switch between English, Unicode and Banglish from the toolbar's Language button.", "type")
+        from ..keyboard.languages import UNI_LANGS
+        s.ul = QComboBox()
+        for code, en, nat, _k in UNI_LANGS: s.ul.addItem(en if code == "bn" else f"{en}  ·  {nat}", code)
+        s.ul.setCurrentIndex(max(0, s.ul.findData(s.cfg.get("uni_lang", "bn")))); s.ul.activated.connect(lambda: s._set("uni_lang", s.ul.currentData())); v.addWidget(row("Unicode typing language", s.ul))
+        ul_note = QLabel(tr("Bangla is built in. Any other language uses its Windows keyboard layout, which this app switches on for you while the toolbar language is Unicode.")); ul_note.setWordWrap(True); ul_note.setObjectName("sub"); v.addWidget(ul_note)
         s.kv = KeyboardView(s.cfg); s.kvc, kvv = card("Keyboard map", "Every key and what it types. Big letter = the key, red = with Shift, grey = with Right Alt (AltGr)."); kvv.addWidget(s.kv)
         s.gd = QTextBrowser(); s.gd.setFrameShape(QFrame.Shape.NoFrame); s.gd.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); s.gd.setStyleSheet("background:transparent"); s.gd.setOpenExternalLinks(True)
         s.gdc, gv = card("Full key list"); gv.addWidget(s.gd)
@@ -408,7 +414,7 @@ class SettingsWindow(QWidget):
         cards.append(Hero(a))
         grid = QWidget(); gl = QGridLayout(grid); gl.setContentsMargins(0, 0, 0, 0); gl.setSpacing(16); gl.setColumnStretch(0, 1); gl.setColumnStretch(1, 1)
         feats = (("mic", "Voice typing", "Hold Alt, speak, release. Text appears at your cursor in any app, in Bangla or English."),
-                 ("keyboard", "Bijoy and Banglish", "Type Bangla with Bijoy 52, or type ami and get আমি. Real Unicode, works everywhere."),
+                 ("keyboard", "Unicode and Banglish", "Type Bangla on the keyboard, or type ami and get আমি. Real Unicode, works everywhere."),
                  ("languages", "Translate", "Translate your voice or selected text between Bangla, English and more."),
                  ("shield-check", "Private by choice", "Offline mode keeps your voice on this computer. Cloud mode sends only the short clip you speak to Google Gemini, with your own key."))
         for i, (ic, ttl, txt) in enumerate(feats):
@@ -474,13 +480,21 @@ class SettingsWindow(QWidget):
             if pct < 0:
                 for pk in (s.pk, s.pk2): pk.setText(st("bad", "Download failed: " + msg))
     def _status(s):
-        for rows in (s.mrow, s.mrow2):
+        """Runs every second. It must never raise: in PyQt6 one error inside a timer closes the whole app."""
+        try: s._status_inner()
+        except Exception:
+            try:
+                from ..settings import log; import traceback; log("settings status: " + traceback.format_exc())
+            except Exception: pass
+    def _status_inner(s):
+        for rows in (getattr(s, "mrow", {}), getattr(s, "mrow2", {})):
             for k, (lab, b) in rows.items():
-                kind, txt, can = s.app.model_status(k); lab.setText(st(kind, txt)); b.setEnabled(can)
+                try: kind, txt, can = s.app.model_status(k); lab.setText(st(kind, txt)); b.setEnabled(can)
+                except RuntimeError: pass                                                     # that page is not shown (Coming soon): nothing to update
         s._upd_text(); s._pk(); h = s.app.hook
         s.st.setText(st("ok", "Keyboard hook running") if h.ok else st("bad", "Keyboard hook: " + (h.err or "not running")))
         s.st.setText(s.st.text() + "<br>" + (st("warn", f"The focused app runs as administrator. Start {BRAND} as administrator to type into it.") if s.app.elevated_issue() else st("ok", "Window access normal")))
-    def closeEvent(s, e): s.app.save(); e.accept(); QTimer.singleShot(800, __import__("july36.mem", fromlist=["trim"]).trim)
+    def closeEvent(s, e): s.app.save(); e.accept(); QTimer.singleShot(800, __import__("bayannor_kontho.mem", fromlist=["trim"]).trim)
 
 class PermissionDialog(QWidget):
     done = pyqtSignal(); tested = pyqtSignal(float)

@@ -1,4 +1,4 @@
-"""Unicode Bangla keyboard layouts. Default: BIJOY (the classic Bijoy key positions). Also available: the Bangla national layout (BDS 1738).
+"""Unicode Bangla keyboard layouts. Default: the standard Bangla key positions. Also available: the Bangla national layout (BDS 1738).
 Keys are PHYSICAL keys (Windows scan codes). Each entry: (normal, shift, AltGr, AltGr+Shift). Empty string = leave the key alone
 (ASCII punctuation passes through). An entry may hold several characters (e.g. the reph key types র + ্)."""
 BIJOY = {
@@ -17,7 +17,7 @@ BIJOY = {
     0x18: ('গ', 'ঘ', '', ''),      # O
     0x19: ('ড়', 'ঢ়', '', ''),      # P
     0x2B: ('ৎ', 'ঃ', '', ''),      # \
-    0x28: ('ৎ', 'ঃ', "'", '"'),    # '   (as on the Bijoy chart: ৎ and ঃ; AltGr gives the English quote)
+    0x28: ('ৎ', 'ঃ', "'", '"'),    # '   (as on the key chart: ৎ and ঃ; AltGr gives the English quote)
     0x1E: ('ৃ', 'র্', 'ঋ', 'ৠ'),    # A   (Shift = reph)
     0x1F: ('ু', 'ূ', 'উ', 'ঊ'),     # S
     0x20: ('ি', 'ী', 'ই', 'ঈ'),     # D
@@ -88,7 +88,7 @@ ROWS = [("`1234567890-=", [0x29] + list(range(0x02, 0x0E))), ("qwertyuiop[]\\", 
 SC_BY_CHAR = {ch: sc for chars, scs in ROWS for ch, sc in zip(chars, scs)}
 
 def effective(path=None, name="bijoy"):
-    """The chosen layout + the user's own changes from %APPDATA%\\July36\\layout.json, e.g. {"f": ["া", "অ", "", ""]}
+    """The chosen layout + the user's own changes from %APPDATA%\\Bayannor Kontho\\layout.json, e.g. {"f": ["া", "অ", "", ""]}
     (US key -> [normal, shift, AltGr, AltGr+shift]). Keys starting with _ are ignored (comments)."""
     import json
     lay = dict(LAYOUTS.get(name, BIJOY))

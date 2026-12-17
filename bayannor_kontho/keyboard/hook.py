@@ -23,7 +23,7 @@ def parse(chord):
     return [set(GENERIC.get(p, (p,))) for p in chord.lower().split("+") if p]
 def nice(chord): return "+".join(NICE.get(p, p.upper() if len(p) > 1 else p.upper()) for p in chord.split("+") if p)
 
-PRE_KAR = "\u09bf\u09c7\u09c8"            # ি ে ৈ are written BEFORE the consonant in Bijoy-style (visual) typing
+PRE_KAR = "\u09bf\u09c7\u09c8"            # ি ে ৈ are written BEFORE the consonant when the kar is typed first (visual order)
 # a kar typed where no consonant comes before it stands for the whole vowel: ি->ই  ী->ঈ  ু->উ  ূ->ঊ  ৃ->ঋ  ে->এ  ৈ->ঐ  া->আ  ো->ও  ৌ->ঔ
 KAR_VOWEL = {"\u09bf": "\u0987", "\u09c0": "\u0988", "\u09c1": "\u0989", "\u09c2": "\u098a", "\u09c3": "\u098b", "\u09c7": "\u098f",
              "\u09c8": "\u0990", "\u09be": "\u0986", "\u09cb": "\u0993", "\u09cc": "\u0994"}
@@ -47,8 +47,8 @@ class Hook:
     def reload(s):
         s.ptt = parse(s.cfg.get("ptt", "lalt"))
         s.hot = {"lang": parse(s.cfg.get("hk_lang", "")), "translate": parse(s.cfg.get("hk_translate", "")), "command": parse(s.cfg.get("hk_command", ""))}
-        s.mode = s.cfg.get("lang", "uni"); s.visual = s.cfg.get("kar_order", "visual") == "visual"; s.ks = "idle"
-        s.banglish = s.cfg.get("layout", "bijoy") == "banglish"; s.pbuf = s.pout = ""
+        s.mode = s.cfg.get("lang", "uni"); s.visual = s.cfg.get("kar_order", "unicode") == "visual"; s.ks = "idle"
+        s.banglish = s.cfg.get("layout", "bijoy") == "banglish"; s.pbuf = s.pout = ""; s.uni_bn = s.banglish or s.cfg.get("uni_lang", "bn") == "bn"
         s.layout = effective(os.path.join(DATA, "layout.json"), s.cfg.get("layout", "bijoy"))
         s.l3 = not any("ralt" in r for r in s.ptt)           # Right Alt (AltGr) = 3rd layer, unless it is the push-to-talk key
     def capture(s):
@@ -69,7 +69,7 @@ class Hook:
                 except Exception: pass
             s.cb.ptt_stop(cancel)
 
-    # ---- Unicode Bangla output with Bijoy-style visual kar order ----
+    # ---- Unicode Bangla output (kar after the consonant) ----
     def _out(s, text):
         inject.send_unicode(text); s.lc = text[-1] if text else s.lc; s.ws = "in" if is_word(s.lc) else "start"
     def _bs(s): inject.tap(0x08)
@@ -88,7 +88,7 @@ class Hook:
     def _type(s, ch):
         """Type one Bangla character. Visual order: ি ে ৈ typed first are placed after the consonant (cluster)."""
         if ch in KAR_VOWEL and s.lc == "্" and s.ks == "idle":
-            # Hasanta (G key) then a kar key = the whole independent vowel, the way Bijoy users type it: ্+ি -> ই, ্+ী -> ঈ, ্+ু -> উ, ্+ে -> এ ...
+            # Hasanta (G key) then a kar key = the whole independent vowel, the usual way: ্+ি -> ই, ্+ী -> ঈ, ্+ু -> উ, ্+ে -> এ ...
             s._bs(); s._out(KAR_VOWEL[ch]); return
         if s.visual:
             st = s.ks
@@ -103,6 +103,7 @@ class Hook:
                 if is_cons(ch): s._out(ch + s.kar); s.ks = "cons"; return
                 s._out(s.kar); s.ks = "idle"
             if ch in PRE_KAR: s.kar = ch; s.ks = "wait"; return                                 # shown only once the consonant is typed
+        if ch in ("\u09be", "\u09d7") and s.lc == "\u09c7" and s.ws == "in": s._bs(); s._out("\u09cb" if ch == "\u09be" else "\u09cc"); return      # ে + া = ো, ে + ৗ = ৌ (one real character)
         if ch == "\u09be" and s.lc == "\u0985" and s.ws == "in": s._bs(); s._out("\u0986"); return   # অ + া = আ
         if ch in KAR_VOWEL and s.ws == "start": s._out(KAR_VOWEL[ch]); return                 # kar at the start of a word = the whole vowel
         s._out(ch)
@@ -177,7 +178,7 @@ class Hook:
         if not s.rec and not s.lock and s._exact(s.ptt) and name in ptt_names:
             s.rec = True; s.cb.ptt_start(); return False
         # ---- Bangla typing ----
-        if s.mode == "uni" and not s.rec and not (flags & LLKHF_EXT or name in ("lctrl", "rctrl", "lalt", "ralt", "lwin", "rwin")):
+        if s.mode == "uni" and s.uni_bn and not s.rec and not (flags & LLKHF_EXT or name in ("lctrl", "rctrl", "lalt", "ralt", "lwin", "rwin")):
             if s.keys & {"lctrl", "rctrl", "lalt", "lwin", "rwin"}:
                 if name not in MODS: s._flush()
                 return False                                                                   # shortcuts pass through untouched

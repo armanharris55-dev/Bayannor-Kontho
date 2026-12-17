@@ -58,7 +58,7 @@ def canon(target):
 
 def apps_path(): return os.path.join(settings.DATA, "apps.json")
 def custom_apps():
-    """Your own names -> program / file / web address, from %APPDATA%\\July36\\apps.json (any language)."""
+    """Your own names -> program / file / web address, from %APPDATA%\\Bayannor Kontho\\apps.json (any language)."""
     try:
         with open(apps_path(), encoding="utf-8") as f: d = json.load(f)
         return {norm(k): (k, str(v)) for k, v in d.items() if not str(k).startswith("_") and v}
