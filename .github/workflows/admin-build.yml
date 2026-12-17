@@ -14,36 +14,23 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
-      - name: Find the project folder
-        shell: pwsh
-        run: |
-          $script = Get-ChildItem -Recurse -File -Filter build_all.ps1 | Sort-Object { $_.FullName.Length } | Select-Object -First 1
-          if (-not $script) { git ls-files; throw "build_all.ps1 was not found in the repository." }
-          $dir = $script.DirectoryName
-          if (-not (Test-Path (Join-Path $dir "bayannor_kontho") -PathType Container)) {
-            git ls-files
-            throw "Folder bayannor_kontho was not found next to build_all.ps1. Push your source code to GitHub."
-          }
-          "PROJECT_DIR=$dir" >> $env:GITHUB_ENV
       - name: Put the admin password file in place (from the secret)
         shell: pwsh
-        working-directory: ${{ env.PROJECT_DIR }}
         env:
           ADMIN_B64: ${{ secrets.ADMIN_BUILD_B64 }}
         run: |
           if (-not $env:ADMIN_B64) { throw "The secret ADMIN_BUILD_B64 is missing. See ADMIN_README.md." }
-          $target = Join-Path $PWD "bayannor_kontho/_admin_build.py"
+          if (-not (Test-Path "july36" -PathType Container)) { throw "Folder july36 was not found." }
+          $target = Join-Path $PWD "july36/_admin_build.py"
           [IO.File]::WriteAllBytes($target, [Convert]::FromBase64String($env:ADMIN_B64))
       - run: choco install innosetup -y
       - name: Build the admin installer
         shell: pwsh
-        working-directory: ${{ env.PROJECT_DIR }}
         run: |
           (Get-Content build_all.ps1) | Where-Object { $_ -notmatch 'Read-Host' } | Set-Content build_all.ps1
           .\build_all.ps1 -Admin
       - name: Save it in a DRAFT release (private)
         shell: pwsh
-        working-directory: ${{ env.PROJECT_DIR }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
