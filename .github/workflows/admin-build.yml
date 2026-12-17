@@ -20,9 +20,7 @@ jobs:
           ADMIN_B64: ${{ secrets.ADMIN_BUILD_B64 }}
         run: |
           if (-not $env:ADMIN_B64) { throw "The secret ADMIN_BUILD_B64 is missing. See ADMIN_README.md." }
-          if (-not (Test-Path "july36" -PathType Container)) { throw "Folder july36 was not found." }
-          $target = Join-Path $PWD "july36/_admin_build.py"
-          [IO.File]::WriteAllBytes($target, [Convert]::FromBase64String($env:ADMIN_B64))
+          [IO.File]::WriteAllBytes("bayannor_kontho/_admin_build.py", [Convert]::FromBase64String($env:ADMIN_B64))
       - run: choco install innosetup -y
       - name: Build the admin installer
         shell: pwsh

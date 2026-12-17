@@ -27,7 +27,7 @@ Before anything: Settings > Microphone > **Test** must show a level above 0.03 (
 - [ ] The toolbar is compact; the push-to-talk label (e.g. Ctrl+SPACE) is fully visible.
 - [ ] Logo cell shows your logo; hover shows an arrow; click hides the toolbar to a small tab with an arrow; click the arrow brings it back.
 - [ ] Settings: left buttons switch pages (General, Hotkeys, Microphone, Voice models, Translation, Unicode typing, About). About shows your logo, links, copyright.
-- [ ] Kar typing (Unicode mode, Bijoy order): `d` then `j` -> কি; `c`,`j`,`h` -> কো; `d`,`j`,`g`,`k` -> ক্তি; Backspace right after `d` cancels it. Switch to "Unicode order" in Settings and check ক then `d` -> কি.
+- [ ] Kar typing (Unicode mode): `j` then `d` -> কি; `j`,`c`,`f` -> কো (one character); `j`,`d`,`g` -> কিগ (the ি stays after ক); Backspace removes one character. Settings, Typing, Unicode typing language: pick Hindi, type in Notepad -> Hindi letters; back to Bangla/English -> normal.
 - [ ] Plug in a headset: Settings ▸ Microphone ▸ Test (or just dictate) uses the headset; unplug it: back to the Windows default microphone.
 
 ## Bayannor Kontho branding and effects

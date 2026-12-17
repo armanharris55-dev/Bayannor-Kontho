@@ -5,8 +5,8 @@ It is NOT built by GitHub and must never be uploaded or sent to anybody. Users c
 
 ## 1. Build it (on your PC)
     powershell -ExecutionPolicy Bypass -File .\build_admin.ps1
-The first time it asks for a password (only a salted hash is stored, in `july36/_admin_build.py`, which is git-ignored).
-The zip you got already contains that file with the password you chose. To change the password: delete `july36/_admin_build.py`, run `build_admin.ps1` again.
+The first time it asks for a password (only a salted hash is stored, in `bayannor_kontho/_admin_build.py`, which is git-ignored).
+The zip you got already contains that file with the password you chose. To change the password: delete `bayannor_kontho/_admin_build.py`, run `build_admin.ps1` again.
 It installs next to the public app (own name, own folder, own shortcut) and never updates itself: install each new admin build by hand.
 
 ## 2. Use it
@@ -30,3 +30,15 @@ Tell your users in your privacy text. Users can switch it off in Settings, Gener
 - The password only protects the admin screen of your own build. Anything that matters (publishing switches, reading numbers) is protected by the **server's ADMIN_TOKEN**, which is not in the public app.
 - A password made from your own name is easy to guess. Use a long one if anybody else can touch your PC.
 - "Running now" = reported in the last 7 minutes. Uninstalls are counted only when the user left sharing on and was online.
+
+
+## Get the admin installer from GitHub (private)
+
+The admin installer can be built on GitHub, so you can download it from any computer. It is kept in a **draft release**: only people who can push to the repository can see a draft, so nobody else can download it. **Never click "Publish release" on it**, because then everybody could.
+
+One-time setup (on the PC that has `bayannor_kontho\_admin_build.py`):
+
+1. In PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\Users\arman\Desktop\bayannor_kontho\bayannor_kontho\_admin_build.py")) | Set-Clipboard`
+2. On GitHub: the repository, Settings, Secrets and variables, Actions, New repository secret. Name: `ADMIN_BUILD_B64`. Value: paste. Save.
+
+Each time you want a new admin installer: GitHub, Actions, **Admin build (private)**, Run workflow. After about 10 to 20 minutes open Releases: a draft called "PRIVATE admin build" holds `Bayannor-Kontho-Admin-Windows-Setup-x64.exe`. Download it and delete old drafts.
