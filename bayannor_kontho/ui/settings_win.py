@@ -13,18 +13,19 @@ from ..audio import input_devices, test_mic, pick, refresh as refresh_audio
 from ..translate import nllb_path
 
 OK, BAD, WARN = "#0b7a35", "#d6202f", "#b86e00"
+TINTS = (("#0b7a35", "#e3f4ea", "#f2faf5"), ("#2563eb", "#e4edfd", "#f3f7ff"), ("#7c3aed", "#eee6fd", "#f8f4ff"), ("#d97706", "#fdefd9", "#fffaf1"))      # one colour per About tile
 CSS = style.controls(13) + f"""
-QWidget#root{{background:#f3f6f4}}
-QFrame#side{{background:#ffffff;border-right:1px solid {LINE_HEX}}}
+QWidget#root{{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #f4f8f5,stop:1 #e9f1ec)}}
+QFrame#side{{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #ffffff,stop:1 #f1f7f3);border-right:1px solid {LINE_HEX}}}
 QPushButton#nav{{background:transparent;border:none;border-radius:10px;text-align:left;padding:10px 14px;font-size:13.5px;color:#33463a}}
-QPushButton#nav:hover{{background:#eef4ef}}
-QPushButton#nav:checked{{background:{ACCENT_L_HEX};color:{ACCENT_D_HEX};font-weight:700}}
+QPushButton#nav:hover{{background:#eaf3ed}}
+QPushButton#nav:checked{{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #d7eddf,stop:1 #eef7f1);color:{ACCENT_D_HEX};font-weight:700;border-left:4px solid {ACCENT_HEX}}}
 QLabel#grp{{color:#8a9a8f;font-size:10.5px;font-weight:700;letter-spacing:1.5px;padding:12px 14px 4px}}
-QFrame#card{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:14px}}
-QFrame#tile{{background:{ACCENT_L_HEX};border:none;border-radius:10px}}
+QFrame#card{{background:#ffffff;border:1px solid #d5e0d8;border-top:3px solid {ACCENT_HEX};border-radius:16px}}
+QFrame#tile{{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #e2f3e8,stop:1 #c9e8d6);border:none;border-radius:11px}}
 QFrame#feat{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:16px}}
 QFrame#feat:hover{{background:#f4faf6;border:1px solid {ACCENT_HEX}}}
-QLabel#big{{font-size:18px}} QLabel#h1{{font-size:26px;font-weight:800;color:#0e2a1a}} QLabel#sub{{color:{MUTED_HEX}}} QLabel#h2{{font-size:15px;font-weight:700}}
+QLabel#big{{font-size:18px}} QLabel#h1{{font-size:28px;font-weight:800;color:#0b3a1f}} QLabel#sub{{color:{MUTED_HEX}}} QLabel#h2{{font-size:15px;font-weight:700}}
 """
 LICENCES = f"""{BRAND} uses these open-source components:
  - OpenAI Whisper models (MIT) and faster-whisper (MIT)
@@ -99,26 +100,40 @@ class FlowRow(QWidget):
     def add(s, w): s.lay.addWidget(w, s.n // 4, s.n % 4); s.n += 1; s.lay.setColumnStretch(3, 1)
 
 class Hero(QFrame):
-    """About page header: green gradient board with faint letters, the logo, the Bungee / Baloo Da 2 wordmark and chips."""
+    """About page header: deep-green board with soft colour glows, the logo, the wordmark, chips, and a small living orb with a ring of voice bars."""
     def __init__(s, about):
-        super().__init__(); s.setObjectName("hero"); s.setFixedHeight(214); s.logo = logo_pixmap() or app_icon()[1]; s.about = about
+        import time as _t
+        super().__init__(); s.setObjectName("hero"); s.setFixedHeight(236); s.logo = logo_pixmap() or app_icon()[1]; s.about = about
+        from PyQt6.QtCore import QTimer; s.t0 = _t.time(); s.tm = QTimer(s); s.tm.timeout.connect(s.update)
+    def showEvent(s, e): s.tm.start(50); super().showEvent(e)                                         # it only moves while you look at it
+    def hideEvent(s, e): s.tm.stop(); super().hideEvent(e)
     def paintEvent(s, e):
-        from PyQt6.QtGui import QPainter, QLinearGradient, QColor, QPainterPath, QFontMetricsF
+        import math, time as _t
+        from PyQt6.QtGui import QPainter, QLinearGradient, QRadialGradient, QColor, QPainterPath, QFontMetricsF, QPen
         from PyQt6.QtCore import QRectF, QPointF
-        p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform); W, H = s.width(), s.height()
-        path = QPainterPath(); path.addRoundedRect(QRectF(0, 0, W, H), 18, 18); p.setClipPath(path)
-        g = QLinearGradient(0, 0, W, H); g.setColorAt(0, QColor("#0a3a20")); g.setColorAt(1, QColor("#16703f")); p.fillRect(s.rect(), g)
-        p.setPen(QColor(255, 255, 255, 16)); 
-        for i, (ch, x, y, sz) in enumerate((("ক", .62, .1, 130), ("A", .78, .55, 150), ("অ", .9, .05, 110), ("খ", .5, .62, 100), ("৩৬", .7, .0, 90))):
-            p.setFont(font(["Noto Serif Bengali", "Nirmala UI", "Georgia"], sz, True)); p.drawText(QRectF(W * x - 80, H * y, 160, 160), Qt.AlignmentFlag.AlignCenter, ch)
+        p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform); W, H = s.width(), s.height(); t = _t.time() - s.t0
+        path = QPainterPath(); path.addRoundedRect(QRectF(0, 0, W, H), 20, 20); p.setClipPath(path)
+        g = QLinearGradient(0, 0, W, H); g.setColorAt(0, QColor("#04281a")); g.setColorAt(0.55, QColor("#0b5f37")); g.setColorAt(1, QColor("#16905a")); p.fillRect(s.rect(), g)
+        p.setPen(Qt.PenStyle.NoPen)
+        for fx, fy, r, (cr, cg, cb, ca) in ((.80, .15, 190, (0, 170, 255, 80)), (.97, .95, 210, (150, 80, 255, 70)), (.60, 1.0, 170, (255, 70, 170, 50)), (.05, .0, 160, (60, 230, 200, 40))):
+            rg = QRadialGradient(W * fx, H * fy, r); rg.setColorAt(0, QColor(cr, cg, cb, ca)); rg.setColorAt(1, QColor(cr, cg, cb, 0)); p.setBrush(rg); p.drawEllipse(QPointF(W * fx, H * fy), r, r)
+        cx, cy, R = W - 118, H / 2 - 2, 50.0                                                       # the little orb, like the one that listens to you
+        for i in range(60):
+            a = i / 60 * math.tau - math.pi / 2; lv = 0.35 + 0.65 * abs(math.sin(t * 2.0 + i * 0.5) * math.cos(t * 0.9 + i * 0.17)); r0 = R + 10; r1 = r0 + 4 + lv * 16
+            col = QColor.fromHsvF((i / 60 + t * 0.05) % 1.0, 0.5, 1.0, 0.8); p.setPen(QPen(col, 2.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)); p.drawLine(QPointF(cx + math.cos(a) * r0, cy + math.sin(a) * r0), QPointF(cx + math.cos(a) * r1, cy + math.sin(a) * r1))
+        clip = QPainterPath(); clip.addEllipse(QPointF(cx, cy), R, R); p.save(); p.setClipPath(clip); p.fillRect(QRectF(cx - R, cy - R, 2 * R, 2 * R), QColor(10, 12, 32, 245)); p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
+        for col, ph, fr in ((QColor(0, 170, 255), 0.0, 1.0), (QColor(150, 80, 255), 2.1, 1.3), (QColor(255, 70, 170), 4.2, 0.8), (QColor(60, 230, 200), 5.5, 1.1)):
+            a = t * fr + ph; bx = cx + math.cos(a) * R * 0.5; by = cy + math.sin(a * 1.3) * R * 0.5; c0 = QColor(col); c0.setAlpha(215); c1 = QColor(col); c1.setAlpha(0)
+            rg = QRadialGradient(bx, by, R * 0.9); rg.setColorAt(0, c0); rg.setColorAt(1, c1); p.setBrush(rg); p.setPen(Qt.PenStyle.NoPen); p.drawEllipse(QPointF(bx, by), R * 0.9, R * 0.9)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver); p.restore(); p.setBrush(Qt.BrushStyle.NoBrush); p.setPen(QPen(QColor(255, 255, 255, 140), 1.5)); p.drawEllipse(QPointF(cx, cy), R, R)
         lg = 96; lx, ly = 32, 30; p.setBrush(QColor(255, 255, 255, 30)); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(QRectF(lx - 6, ly - 6, lg + 12, lg + 12), 28, 28); p.drawPixmap(QRectF(lx, ly, lg, lg), s.logo, QRectF(s.logo.rect()))
         name, bn = brand_name(); a_, b_ = name.rsplit(" ", 1); f = font(brand_fam(bn), 44); fm = QFontMetricsF(f); p.setFont(f); x = lx + lg + 26; base = ly + 52
         p.setPen(QColor("#fff6e0")); p.drawText(QPointF(x, base), a_); p.setPen(QColor("#f2b632")); p.drawText(QPointF(x + fm.horizontalAdvance(a_ + " "), base), b_)
-        p.setPen(QColor(255, 246, 224, 215)); p.setFont(font(SANS_, 14)); p.drawText(QRectF(x, base + 12, W - x - 20, 26), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, tr("Speak in any tongue. Watch it type."))
-        cx = 32; cy = H - 52
+        p.setPen(QColor(255, 246, 224, 225)); p.setFont(font(SANS_, 14)); p.drawText(QRectF(x, base + 12, max(120.0, W - x - 250), 26), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, tr("Speak in any tongue. Watch it type."))
+        cx2 = 32; cy2 = H - 56
         for txt in (f"{tr('Version')} {i18n.digits(VERSION)}", tr("Bangla and English"), tr("Works offline"), tr("Free")):
-            f2 = font(SANS_, 12, True); p.setFont(f2); w = QFontMetricsF(f2).horizontalAdvance(txt) + 26; p.setBrush(QColor(255, 255, 255, 36)); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(QRectF(cx, cy, w, 28), 14, 14)
-            p.setPen(QColor("#fff6e0")); p.drawText(QRectF(cx, cy, w, 28), Qt.AlignmentFlag.AlignCenter, txt); cx += w + 8
+            f2 = font(SANS_, 12, True); p.setFont(f2); w = QFontMetricsF(f2).horizontalAdvance(txt) + 26; p.setBrush(QColor(255, 255, 255, 38)); p.setPen(QPen(QColor(255, 255, 255, 55), 1)); p.drawRoundedRect(QRectF(cx2, cy2, w, 30), 15, 15)
+            p.setPen(QColor("#fff6e0")); p.drawText(QRectF(cx2, cy2, w, 30), Qt.AlignmentFlag.AlignCenter, txt); cx2 += w + 8
 SANS_ = ["Segoe UI Variable Text", "Segoe UI", "Nirmala UI", "Noto Sans", "DejaVu Sans"]
 
 class SettingsWindow(QWidget):
@@ -135,7 +150,7 @@ class SettingsWindow(QWidget):
         s._keep = (mod_,)                                                              # a page that is not shown must not be deleted: other code still updates its labels
         vc = s._commands() if features.on("voice_commands") else s._soon("Voice commands", "wand-sparkles")                     # "Coming soon" until the admin publishes it
         pages = [("General", "sliders-horizontal", gen_), ("Hotkeys and Typing", "keyboard", merge(hk_, typ_, "Hotkeys and Typing")), ("Microphone", "mic", mic_), ("Voice models", "audio-lines", mod_ if features.on("voice_mode") else s._soon("Voice models", "audio-lines")),
-                 ("Voice mode and Translate", "sparkles", merge(gem_, trn_, "Voice mode and Translate")), ("Voice commands", "wand-sparkles", vc), ("Updates", "refresh-cw", s._updates()), ("About", "info", s._about())]
+                 ("Gemini API and Translate", "sparkles", merge(gem_, trn_, "Gemini API and Translate")), ("Voice commands", "wand-sparkles", vc), ("Updates", "refresh-cw", s._updates()), ("About", "info", s._about())]
         groups = {0: "PREFERENCES", 2: "VOICE AND TYPING", 6: "APP"}
         for i, (name, ic, pg) in enumerate(pages):
             if i in groups: gl = QLabel(tr(groups[i])); gl.setObjectName("grp"); sv.addWidget(gl)
@@ -170,7 +185,7 @@ class SettingsWindow(QWidget):
     # ----- pages -----
     def _general(s):
         from .. import gemini
-        ck, vk = card("Voice mode and Gemini key", "Pick Cloud or Offline and paste your free Gemini key. All the details are on the page Voice mode and Translate.", "sparkles")
+        ck, vk = card("Gemini API and key", "Pick Cloud or Offline and paste your free Gemini key. All the details are on the page Gemini API and Translate.", "sparkles")
         s.mdb = []; vk.addWidget(row("Voice typing and translation", s._mode_buttons()))
         s.gk2 = QLineEdit(s.cfg.get("gemini_key", "")); s.gk2.setEchoMode(QLineEdit.EchoMode.Password); s.gk2.setPlaceholderText("Paste your key here (it starts with AIza)"); s.gk2.setClearButtonEnabled(True); s.gk2.editingFinished.connect(lambda: s._gk_sync(s.gk2))
         eye2 = btn("", "eye-off"); eye2.setCheckable(True); eye2.setToolTip("Show or hide the key"); eye2.setFixedWidth(42); eye2.toggled.connect(lambda on: s.gk2.setEchoMode(QLineEdit.EchoMode.Normal if on else QLineEdit.EchoMode.Password))
@@ -178,7 +193,7 @@ class SettingsWindow(QWidget):
         kw = QWidget(); kh = QHBoxLayout(kw); kh.setContentsMargins(0, 0, 0, 0); kh.setSpacing(8); kh.addWidget(s.gk2, 1); kh.addWidget(eye2); kh.addWidget(gf2); vk.addWidget(kw)
         tb2 = btn("Test the key", "circle-check"); tb2.clicked.connect(lambda: s._gtest(s.gk2)); s.gs2 = QLabel(""); s.gs2.setWordWrap(True); s.gs2.setTextFormat(Qt.TextFormat.RichText)
         r2 = QWidget(); rh2 = QHBoxLayout(r2); rh2.setContentsMargins(0, 0, 0, 0); rh2.addWidget(tb2); rh2.addWidget(s.gs2, 1); vk.addWidget(r2)
-        cd, vd = card("Downloads", "The voice models and the offline translation pack download in the background. Details are on the pages Voice models and Voice mode and Translate.", "download")
+        cd, vd = card("Downloads", "The voice models and the offline translation pack download in the background. Details are on the pages Voice models and Gemini API and Translate.", "download")
         s.mrow2 = {}
         for key, label in (("bn", "Bangla voice model (about 1.5 GB)"), ("small", "English voice model (about 0.5 GB)")):
             lab, b = QLabel(), btn("Download", "download"); lab.setTextFormat(Qt.TextFormat.RichText); b.clicked.connect(lambda _, k=key: s.app.ensure_model(k, manual=True, load=(k == s.app.cur_key()))); s.mrow2[key] = (lab, b)
@@ -195,20 +210,16 @@ class SettingsWindow(QWidget):
         s.vs = Switch("Speak to me like Siri", "Says \"Yes, go ahead\" when you press the key and \"Thank you\" when you let go. The voice is made once with your Gemini key, then it works offline."); s.vs.setChecked(s.cfg.get("voice_say", True)); s.vs.toggled.connect(lambda x: s._set("voice_say", x)); v.addWidget(s.vs)
         s.sp = Switch("Show the start-up screen", "The loading card with the logo when Bayannor Kontho opens."); s.sp.setChecked(s.cfg.get("splash", True)); s.sp.toggled.connect(lambda x: s._set("splash", x)); v.addWidget(s.sp)
         c2, v2 = card("Toolbar", "Drag it from anywhere to move it. Drag its left or right end inwards to shrink it to icons only. Right-click it for more options. Switch language from the toolbar's Language button.", "panel-left-close")
-        s.ic = Switch("Show only icons", "A short bar of icons. Click an icon to open its list. Turn it off to see the words too."); s.ic.setChecked(s.cfg.get("tb_compact", True)); s.ic.toggled.connect(lambda x: (s._set("tb_compact", x), s.app.tb.apply_scale(), s.app.tb.update())); v2.addWidget(s.ic)
         s.sz = QSlider(Qt.Orientation.Horizontal); s.sz.setRange(50, 150); s.sz.setValue(s.cfg.get("ui_scale", 90)); s.szl = QLabel(f"{s.sz.value()} %"); s.szl.setFixedWidth(50)
         s.sz.valueChanged.connect(lambda x: s.szl.setText(f"{x} %")); s.sz.sliderReleased.connect(lambda: s._set("ui_scale", s.sz.value()))
         w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.addWidget(s.sz, 1); h.addWidget(s.szl); v2.addWidget(row("Size", w))
         def dim(key, lo, hi, label):                                           # separate width and height, with the real pixel size shown
             sl = QSlider(Qt.Orientation.Horizontal); sl.setRange(lo, hi); sl.setValue(int(s.cfg.get(key, 100))); lb = QLabel(); lb.setFixedWidth(120); lb.setObjectName("sub")
             def txt(x): k = s.cfg.get("ui_scale", 90) / 100; lb.setText(f"{x} %  ({int((527 if key == 'tb_w' else 54) * x / 100 * (k / 0.9 if key == 'tb_w' else k))} px)")
-            sl.valueChanged.connect(txt); sl.sliderReleased.connect(lambda: (s.cfg.__setitem__("tb_compact", False) if key == "tb_w" else None, s._set(key, sl.value()))); txt(sl.value())
+            sl.valueChanged.connect(txt); sl.sliderReleased.connect(lambda: s._set(key, sl.value())); txt(sl.value())
             ww = QWidget(); hh = QHBoxLayout(ww); hh.setContentsMargins(0, 0, 0, 0); hh.addWidget(sl, 1); hh.addWidget(lb); v2.addWidget(row(label, ww)); return sl
         s.tw = dim("tb_w", 60, 140, "Toolbar width"); s.th = dim("tb_h", 70, 140, "Toolbar height")
         nw = QLabel("Narrower or lower makes the toolbar shorter; the words inside shrink to fit. Wider or taller gives them more room."); nw.setWordWrap(True); nw.setObjectName("sub"); v2.addWidget(nw)
-        s.ic = Switch("Show only icons on the toolbar", "Hides the words. You can also drag the left or right end of the toolbar."); s.ic.setChecked(s.cfg.get("tb_compact", False)); s.ic.toggled.connect(lambda x: s._set("tb_compact", x)); v2.addWidget(s.ic)
-        s.ah = Switch("Fade the toolbar when I am not using it", "Keeps your screen clear while you work."); s.ah.setChecked(s.cfg.get("autohide", False)); s.ah.toggled.connect(lambda x: s._set("autohide", x)); v2.addWidget(s.ah)
-        n = QLabel("A faded toolbar is see-through and ignores clicks. Double-click it to bring it back. When it is hidden, click the eye on the right edge of the screen to open it."); n.setWordWrap(True); n.setObjectName("sub"); v2.addWidget(n)
         rp = btn("Reset toolbar position", "rotate-ccw"); rp.clicked.connect(lambda: s.app.reset_pos()); v2.addWidget(rp, 0, Qt.AlignmentFlag.AlignLeft)
         return page("General", "Everything important in one place.", ck, cd, c2, c)
     def _updates(s):
@@ -419,7 +430,7 @@ class SettingsWindow(QWidget):
                  ("shield-check", "Private by choice", "Offline mode keeps your voice on this computer. Cloud mode sends only the short clip you speak to Google Gemini, with your own key."))
         for i, (ic, ttl, txt) in enumerate(feats):
             f = QFrame(); f.setObjectName("feat"); fv = QVBoxLayout(f); fv.setContentsMargins(22, 20, 22, 20); fv.setSpacing(10); f.setMinimumHeight(150)
-            tl = QFrame(); tl.setObjectName("tile"); tl.setFixedSize(40, 40); tv = QVBoxLayout(tl); tv.setContentsMargins(0, 0, 0, 0); il = QLabel(); il.setPixmap(icons.pixmap(ic, ACCENT_D_HEX, 22, 2.0)); il.setAlignment(Qt.AlignmentFlag.AlignCenter); tv.addWidget(il); fv.addWidget(tl)
+            tl = QFrame(); tl.setObjectName("tile"); tl.setFixedSize(44, 44); tl.setStyleSheet(f"QFrame#tile{{background:{TINTS[i % 4][1]};border:none;border-radius:13px}}"); f.setStyleSheet(f"QFrame#feat{{background:#ffffff;border:1px solid {LINE_HEX};border-top:3px solid {TINTS[i % 4][0]};border-radius:16px}}QFrame#feat:hover{{background:{TINTS[i % 4][2]};border:1px solid {TINTS[i % 4][0]};border-top:3px solid {TINTS[i % 4][0]}}}"); tv = QVBoxLayout(tl); tv.setContentsMargins(0, 0, 0, 0); il = QLabel(); il.setPixmap(icons.pixmap(ic, TINTS[i % 4][0], 22, 2.0)); il.setAlignment(Qt.AlignmentFlag.AlignCenter); tv.addWidget(il); fv.addWidget(tl)
             h = QLabel(tr(ttl)); h.setObjectName("h2"); fv.addWidget(h); d = QLabel(tr(txt)); d.setWordWrap(True); d.setObjectName("sub"); fv.addWidget(d); fv.addStretch(1); gl.addWidget(f, i // 2, i % 2)
         cards.append(grid)
         def link_row(items, lay):
@@ -436,7 +447,7 @@ class SettingsWindow(QWidget):
             ob = btn(a.get("order_text") or "Order a custom website", "shopping-cart", "danger", "#ffffff"); ob.setMinimumHeight(44); ob.clicked.connect(lambda _, url=a["order_url"]: QDesktopServices.openUrl(QUrl(url))); vv.addWidget(ob)
         cards.append(cc)
         cd, vd = card(tr("Developer"), None, "user"); row_ = QHBoxLayout(); row_.setSpacing(16); av = QLabel((dev.get("name") or "A")[:1].upper()); av.setFixedSize(60, 60); av.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        av.setStyleSheet(f"background:{ACCENT_HEX};color:#fff;border-radius:30px;font-size:26px;font-weight:800"); row_.addWidget(av)
+        av.setStyleSheet("background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #0b7a35,stop:1 #34b970);color:#fff;border-radius:30px;font-size:26px;font-weight:800"); row_.addWidget(av)
         who = QLabel(f"<span style='font-size:17px;font-weight:700'>{dev.get('name', '')}</span><br><span style='color:{MUTED_HEX}'>{tr(dev.get('title', ''))}</span>"); who.setTextFormat(Qt.TextFormat.RichText); row_.addWidget(who, 1); vd.addLayout(row_)
         if dev.get("bio"): l = QLabel(tr(dev["bio"])); l.setWordWrap(True); vd.addWidget(l)
         link_row([("Portfolio", dev.get("portfolio_url"), "briefcase"), ("Email", ("mailto:" + dev["email"]) if dev.get("email") else "", "mail"), ("Facebook", dev.get("facebook_url"), "facebook"), ("LinkedIn", dev.get("linkedin_url"), "linkedin"), ("GitHub", dev.get("github_url"), "github")], vd); cards.append(cd)

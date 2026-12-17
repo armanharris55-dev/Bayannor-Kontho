@@ -39,7 +39,7 @@ DEFAULTS = {
     "layout": "bijoy",             # bijoy | national
     "tr_from": "bn", "tr_to": "en", "tr_voice": False, "tr_selection": "auto", "tr_chip": True, "tr_online": True,
     "auto_update": True, "skip_version": "", "last_update_check": 0,
-    "auto_punct": True, "tr_select": "button", "card_w": 500, "card_h": 0, "auto_download": True, "prefer_headset": True, "kar_order": "unicode", "uni_lang": "bn",
+    "auto_punct": True, "tr_select": "button", "card_w": 500, "card_h": 0, "auto_download": True, "prefer_headset": True, "kar_order": "visual", "uni_lang": "bn",
 }
 
 def _dpapi(data, protect):
@@ -69,7 +69,8 @@ def load():
     except Exception: c["model_idle_min"] = 1
     if c.get("mode") not in ("cloud", "offline"): c["mode"] = "offline"                          # first start: Offline mode; the user switches to Cloud when they want
     c["model_en"], c["device"] = "small", "cpu"                                                    # fixed: the lightest choices, no drop-downs for them
-    c["kar_order"], c["tr_select"], c["tr_selection"], c["hide_after"], c["collapse_after"] = "unicode", "button", "auto", 4, 6
+    c["kar_order"], c["tr_select"], c["tr_selection"], c["hide_after"], c["collapse_after"] = "visual", "button", "auto", 4, 6          # Bijoy Bayanno style: ে ি ৈ are typed BEFORE the consonant (ে then ক = কে)
+    c["tb_compact"], c["autohide"] = True, False                                                   # fixed: the toolbar shows icons only and never fades on its own
     if c.get("layout") not in ("bijoy", "banglish"): c["layout"] = "bijoy"                       # the standard layout; Banglish is switched from the toolbar's Language button
     if c.get("_dock_v") != 2: c["autohide"], c["_dock_v"] = False, 2                                   # new top-edge shutter bar: it stays open until YOU roll it up
     c["cmd_enable"] = False                                                                       # voice commands: coming soon

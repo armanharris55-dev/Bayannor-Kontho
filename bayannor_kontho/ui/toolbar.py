@@ -11,7 +11,7 @@ from ..i18n import t as tr, digits
 
 IS_WIN = sys.platform == "win32"
 NOFOCUS = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool | Qt.WindowType.WindowDoesNotAcceptFocus
-LANG_ITEMS = [("en", "English", "Voice and typing"), ("uni", "Unicode", "Bangla and other languages"), ("bl", "Banglish", "Type ami, get আমি")]
+LANG_ITEMS = [("en", "English", "Voice and typing"), ("uni", "Unicode", "Bangla and other languages"), ("bl", "Banglish", "Type ami, get আমি"), ("chart", "Key list", "See the full keyboard layout")]
 def lname_short(code): return tr(langs.name(code)) if code != "auto" else tr("Auto-detect")
 def lang_key(cfg): return "en" if cfg.get("lang") == "en" else ("bl" if cfg.get("layout") == "banglish" else "uni")
 M = 10                                                   # transparent margin around every floating box (room for the soft shadow)
@@ -491,7 +491,10 @@ class Toolbar(QWidget):
         if s.lp and s.lp.isVisible(): s.lp.hide(); s.update(); return
         s._close_popups(); s.lp = LangPopup(lang_key(s.cfg), s.k); s.lp.chosen.connect(s._picked)
         s.lp.place(s, 8, s.cells()["lang"].x()); s.lp.show(); pop_in(s.lp); s.update()
-    def _picked(s, key): s.lp.hide(); s.lang_changed.emit(key); s.update()
+    def _picked(s, key):
+        s.lp.hide()
+        if key == "chart": s.chart_req.emit(); s.update(); return                                        # the full key list opens in its own window
+        s.lang_changed.emit(key); s.update()
     def _toggle_tr(s, full=True):
         if s.tp and s.tp.isVisible(): s.tp.hide(); s.update(); return
         if not full: s._toggle_menu("tr"); return

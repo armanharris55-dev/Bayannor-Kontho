@@ -258,6 +258,14 @@ class BayannorKontho:
             if s.cfg.get("layout") == "banglish": s.cfg["layout"] = "bijoy"
         else: s.cfg["lang"] = lang
         s.save(); s.ensure_model(s.cur_key(), load=False); s.refresh_note(); s.tb.update()
+        if lang in ("uni", "bl"): s._chart_once(lang)
+    def _chart_once(s, lang):
+        """The first time Unicode / Banglish is chosen, the full key list opens by itself in its own window (it never takes the typing focus)."""
+        flag = "chart_seen_bl" if lang == "bl" else "chart_seen_uni"
+        if s.cfg.get(flag): return
+        s.cfg[flag] = True; s.save()
+        try: s.open_chart(focus=False)
+        except Exception: pass
     def on_hotkey(s, name):
         if name == "lang":
             if s.cfg["lang"] == "uni": s.set_lang("en")
@@ -572,10 +580,13 @@ class BayannorKontho:
         if w: w.hide(); w.deleteLater(); s.settings_win = None
         s.open_settings()
         if idx is not None and s.settings_win and s.settings_win.grp.button(idx): s.settings_win.grp.button(idx).click()
-    def open_chart(s):
+    def open_chart(s, focus=True):
         want = BanglishGuide if s.cfg.get("layout") == "banglish" else BijoyGuide
         if not isinstance(getattr(s, "chart", None), want): s.chart = BanglishGuide() if want is BanglishGuide else BijoyGuide(s.cfg)
-        s.chart.show(); s.chart.raise_(); s.chart.activateWindow(); s.chart.update()
+        if not focus: from PyQt6.QtCore import Qt; s.chart.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+        s.chart.show()
+        if focus: s.chart.raise_(); s.chart.activateWindow()
+        s.chart.update()
     def edit_layout(s):
         path = os.path.join(settings.DATA, "layout.json")
         if not os.path.isfile(path):

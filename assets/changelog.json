@@ -1,16 +1,16 @@
 {
- "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
- "releases": [
-  {
-   "version": "2.12",
-   "date": "2026-12-17",
-   "changes": [
-    "Everything is now named Bayannor Kontho: the installer is Bayannor-Kontho-Windows-Setup-x64.exe, and the old July36 names are gone. Your settings, history and downloaded voice models move to the new data folder by themselves, once.",
-    "Fixed: opening Settings could close the whole app. Any other unexpected error now goes to the log instead of closing the app.",
-    "Bangla typing follows normal Unicode order: consonant first, then the kar. Typing ে then া gives one real ো.",
-    "Unicode typing works for other languages too: Settings, Typing, Unicode typing language.",
-    "Voice mode and voice commands say Coming soon. The Voice item is in the More menu."
-   ]
-  }
- ]
+  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
+  "releases": [
+    {
+      "version": "2.13",
+      "date": "2026-12-18",
+      "changes": [
+        "Unicode typing now works Bijoy Bayanno style: type ে ি ৈ first, then the letter (ে then ক gives কে). It also joins correctly in conjuncts (ক্ষে, স্ত্রে).",
+        "The full key list has its own place: a Key list row in the Language list, and it opens by itself the first time you pick Unicode or Banglish.",
+        "The toolbar always shows icons only and never fades by itself. Those two options are gone from Settings.",
+        "The Settings page is now called Gemini API and Translate.",
+        "A fresh, more colourful look for Settings and the About page."
+      ]
+    }
+  ]
 }
