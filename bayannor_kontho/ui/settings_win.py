@@ -19,9 +19,9 @@ QWidget#root{{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #f4f8f5,stop
 QFrame#side{{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #ffffff,stop:1 #f1f7f3);border-right:1px solid {LINE_HEX}}}
 QPushButton#nav{{background:transparent;border:none;border-radius:10px;text-align:left;padding:10px 14px;font-size:13.5px;color:#33463a}}
 QPushButton#nav:hover{{background:#eaf3ed}}
-QPushButton#nav:checked{{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #d7eddf,stop:1 #eef7f1);color:{ACCENT_D_HEX};font-weight:700;border-left:4px solid {ACCENT_HEX}}}
+QPushButton#nav:checked{{background:#e3f1e8;color:{ACCENT_D_HEX};font-weight:700}}
 QLabel#grp{{color:#8a9a8f;font-size:10.5px;font-weight:700;letter-spacing:1.5px;padding:12px 14px 4px}}
-QFrame#card{{background:#ffffff;border:1px solid #d5e0d8;border-top:3px solid {ACCENT_HEX};border-radius:16px}}
+QFrame#card{{background:#ffffff;border:1px solid #d5e0d8;border-radius:16px}}
 QFrame#tile{{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #e2f3e8,stop:1 #c9e8d6);border:none;border-radius:11px}}
 QFrame#feat{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:16px}}
 QFrame#feat:hover{{background:#f4faf6;border:1px solid {ACCENT_HEX}}}
@@ -100,36 +100,21 @@ class FlowRow(QWidget):
     def add(s, w): s.lay.addWidget(w, s.n // 4, s.n % 4); s.n += 1; s.lay.setColumnStretch(3, 1)
 
 class Hero(QFrame):
-    """About page header: deep-green board with soft colour glows, the logo, the wordmark, chips, and a small living orb with a ring of voice bars."""
+    """About page header: deep-green board with faint letters of many languages, the logo, the wordmark and chips. Nothing moves."""
     def __init__(s, about):
-        import time as _t
         super().__init__(); s.setObjectName("hero"); s.setFixedHeight(236); s.logo = logo_pixmap() or app_icon()[1]; s.about = about
-        from PyQt6.QtCore import QTimer; s.t0 = _t.time(); s.tm = QTimer(s); s.tm.timeout.connect(s.update)
-    def showEvent(s, e): s.tm.start(50); super().showEvent(e)                                         # it only moves while you look at it
-    def hideEvent(s, e): s.tm.stop(); super().hideEvent(e)
     def paintEvent(s, e):
-        import math, time as _t
         from PyQt6.QtGui import QPainter, QLinearGradient, QRadialGradient, QColor, QPainterPath, QFontMetricsF, QPen
         from PyQt6.QtCore import QRectF, QPointF
-        p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform); W, H = s.width(), s.height(); t = _t.time() - s.t0
+        p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform); W, H = s.width(), s.height()
         path = QPainterPath(); path.addRoundedRect(QRectF(0, 0, W, H), 20, 20); p.setClipPath(path)
         g = QLinearGradient(0, 0, W, H); g.setColorAt(0, QColor("#04281a")); g.setColorAt(0.55, QColor("#0b5f37")); g.setColorAt(1, QColor("#16905a")); p.fillRect(s.rect(), g)
-        p.setPen(Qt.PenStyle.NoPen)
-        for fx, fy, r, (cr, cg, cb, ca) in ((.80, .15, 190, (0, 170, 255, 80)), (.97, .95, 210, (150, 80, 255, 70)), (.60, 1.0, 170, (255, 70, 170, 50)), (.05, .0, 160, (60, 230, 200, 40))):
-            rg = QRadialGradient(W * fx, H * fy, r); rg.setColorAt(0, QColor(cr, cg, cb, ca)); rg.setColorAt(1, QColor(cr, cg, cb, 0)); p.setBrush(rg); p.drawEllipse(QPointF(W * fx, H * fy), r, r)
-        cx, cy, R = W - 118, H / 2 - 2, 50.0                                                       # the little orb, like the one that listens to you
-        for i in range(60):
-            a = i / 60 * math.tau - math.pi / 2; lv = 0.35 + 0.65 * abs(math.sin(t * 2.0 + i * 0.5) * math.cos(t * 0.9 + i * 0.17)); r0 = R + 10; r1 = r0 + 4 + lv * 16
-            col = QColor.fromHsvF((i / 60 + t * 0.05) % 1.0, 0.5, 1.0, 0.8); p.setPen(QPen(col, 2.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)); p.drawLine(QPointF(cx + math.cos(a) * r0, cy + math.sin(a) * r0), QPointF(cx + math.cos(a) * r1, cy + math.sin(a) * r1))
-        clip = QPainterPath(); clip.addEllipse(QPointF(cx, cy), R, R); p.save(); p.setClipPath(clip); p.fillRect(QRectF(cx - R, cy - R, 2 * R, 2 * R), QColor(10, 12, 32, 245)); p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
-        for col, ph, fr in ((QColor(0, 170, 255), 0.0, 1.0), (QColor(150, 80, 255), 2.1, 1.3), (QColor(255, 70, 170), 4.2, 0.8), (QColor(60, 230, 200), 5.5, 1.1)):
-            a = t * fr + ph; bx = cx + math.cos(a) * R * 0.5; by = cy + math.sin(a * 1.3) * R * 0.5; c0 = QColor(col); c0.setAlpha(215); c1 = QColor(col); c1.setAlpha(0)
-            rg = QRadialGradient(bx, by, R * 0.9); rg.setColorAt(0, c0); rg.setColorAt(1, c1); p.setBrush(rg); p.setPen(Qt.PenStyle.NoPen); p.drawEllipse(QPointF(bx, by), R * 0.9, R * 0.9)
-        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver); p.restore(); p.setBrush(Qt.BrushStyle.NoBrush); p.setPen(QPen(QColor(255, 255, 255, 140), 1.5)); p.drawEllipse(QPointF(cx, cy), R, R)
+        for ch, fx, fy, size, turn in (("ক", .70, .22, 46, -14), ("ع", .91, .16, 40, 10), ("অ", .82, .56, 58, 8), ("A", .66, .78, 34, -8), ("अ", .93, .80, 38, 14)):
+            p.save(); p.translate(W * fx, H * fy); p.rotate(turn); p.setPen(QColor(255, 255, 255, 38)); p.setFont(font(SANS_, size)); p.drawText(QRectF(-50, -50, 100, 100), Qt.AlignmentFlag.AlignCenter, ch); p.restore()
         lg = 96; lx, ly = 32, 30; p.setBrush(QColor(255, 255, 255, 30)); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(QRectF(lx - 6, ly - 6, lg + 12, lg + 12), 28, 28); p.drawPixmap(QRectF(lx, ly, lg, lg), s.logo, QRectF(s.logo.rect()))
         name, bn = brand_name(); a_, b_ = name.rsplit(" ", 1); f = font(brand_fam(bn), 44); fm = QFontMetricsF(f); p.setFont(f); x = lx + lg + 26; base = ly + 52
         p.setPen(QColor("#fff6e0")); p.drawText(QPointF(x, base), a_); p.setPen(QColor("#f2b632")); p.drawText(QPointF(x + fm.horizontalAdvance(a_ + " "), base), b_)
-        p.setPen(QColor(255, 246, 224, 225)); p.setFont(font(SANS_, 14)); p.drawText(QRectF(x, base + 12, max(120.0, W - x - 250), 26), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, tr("Speak in any tongue. Watch it type."))
+        p.setPen(QColor(255, 246, 224, 225)); p.setFont(font(SANS_, 14)); p.drawText(QRectF(x, base + 12, max(120.0, W - x - 24), 26), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, tr("Speak in any tongue. Watch it type."))
         cx2 = 32; cy2 = H - 56
         for txt in (f"{tr('Version')} {i18n.digits(VERSION)}", tr("Bangla and English"), tr("Works offline"), tr("Free")):
             f2 = font(SANS_, 12, True); p.setFont(f2); w = QFontMetricsF(f2).horizontalAdvance(txt) + 26; p.setBrush(QColor(255, 255, 255, 38)); p.setPen(QPen(QColor(255, 255, 255, 55), 1)); p.drawRoundedRect(QRectF(cx2, cy2, w, 30), 15, 15)
@@ -430,7 +415,7 @@ class SettingsWindow(QWidget):
                  ("shield-check", "Private by choice", "Offline mode keeps your voice on this computer. Cloud mode sends only the short clip you speak to Google Gemini, with your own key."))
         for i, (ic, ttl, txt) in enumerate(feats):
             f = QFrame(); f.setObjectName("feat"); fv = QVBoxLayout(f); fv.setContentsMargins(22, 20, 22, 20); fv.setSpacing(10); f.setMinimumHeight(150)
-            tl = QFrame(); tl.setObjectName("tile"); tl.setFixedSize(44, 44); tl.setStyleSheet(f"QFrame#tile{{background:{TINTS[i % 4][1]};border:none;border-radius:13px}}"); f.setStyleSheet(f"QFrame#feat{{background:#ffffff;border:1px solid {LINE_HEX};border-top:3px solid {TINTS[i % 4][0]};border-radius:16px}}QFrame#feat:hover{{background:{TINTS[i % 4][2]};border:1px solid {TINTS[i % 4][0]};border-top:3px solid {TINTS[i % 4][0]}}}"); tv = QVBoxLayout(tl); tv.setContentsMargins(0, 0, 0, 0); il = QLabel(); il.setPixmap(icons.pixmap(ic, TINTS[i % 4][0], 22, 2.0)); il.setAlignment(Qt.AlignmentFlag.AlignCenter); tv.addWidget(il); fv.addWidget(tl)
+            tl = QFrame(); tl.setObjectName("tile"); tl.setFixedSize(44, 44); tl.setStyleSheet(f"QFrame#tile{{background:{TINTS[i % 4][1]};border:none;border-radius:13px}}"); f.setStyleSheet(f"QFrame#feat{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:16px}}"); tv = QVBoxLayout(tl); tv.setContentsMargins(0, 0, 0, 0); il = QLabel(); il.setPixmap(icons.pixmap(ic, TINTS[i % 4][0], 22, 2.0)); il.setAlignment(Qt.AlignmentFlag.AlignCenter); tv.addWidget(il); fv.addWidget(tl)
             h = QLabel(tr(ttl)); h.setObjectName("h2"); fv.addWidget(h); d = QLabel(tr(txt)); d.setWordWrap(True); d.setObjectName("sub"); fv.addWidget(d); fv.addStretch(1); gl.addWidget(f, i // 2, i % 2)
         cards.append(grid)
         def link_row(items, lay):
