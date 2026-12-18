@@ -3,8 +3,9 @@ Keys are PHYSICAL keys (Windows scan codes). Each entry: (normal, shift, AltGr, 
 (ASCII punctuation passes through). An entry may hold several characters (e.g. the reph key types র + ্)."""
 BIJOY = {
     0x29: ('ঁ', '', '', ''),                                   # `
-    0x02: ('১', '', '', ''), 0x03: ('২', '', '', ''), 0x04: ('৩', '', '', ''), 0x05: ('৪', '৳', '৳', ''), 0x06: ('৫', '', '', ''),
-    0x07: ('৬', '', '', ''), 0x08: ('৭', '', '', ''), 0x09: ('৮', '', '', ''), 0x0A: ('৯', '', '', ''), 0x0B: ('০', '', '', ''),
+    # Right Alt (the chart's "Link" layer) on the number row = the Bengali currency / fraction signs
+    0x02: ('১', '', '৴', ''), 0x03: ('২', '', '৵', ''), 0x04: ('৩', '', '৶', ''), 0x05: ('৪', '৳', '৳', '৲'), 0x06: ('৫', '', '৷', ''),
+    0x07: ('৬', '', '৸', ''), 0x08: ('৭', '', '', ''), 0x09: ('৮', '', '', ''), 0x0A: ('৯', '', '', ''), 0x0B: ('০', '', '৹', ''),
     0x0C: ('', '', '\u200c', ''), 0x0D: ('', '', '\u200d', ''),    # AltGr + - = ZWNJ, AltGr + = = ZWJ
     0x10: ('ঙ', 'ং', '', ''),      # Q
     0x11: ('য', 'য়', '', ''),      # W

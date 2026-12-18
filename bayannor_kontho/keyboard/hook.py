@@ -43,6 +43,7 @@ class Hook:
         s.copy_t = 0.0                                          # when YOU last pressed Ctrl+C / Ctrl+X (our own copies are never seen here)
         s.pbuf, s.pout = "", ""                                 # Banglish: Latin letters of this word / what is typed for them
         s.ks, s.kar, s.ws, s.lc = "idle", "", "start", ""      # kar state, waiting kar, word state (start|in|unk), last typed char
+        s.cl, s.tail = "", ""                                   # the last consonant cluster typed (ক্ষ) and the kar signs after it: the reph key moves র্ in front of it
         s.reload(); s.thread = None
     def reload(s):
         s.ptt = parse(s.cfg.get("ptt", "lalt"))
@@ -50,6 +51,7 @@ class Hook:
         s.mode = s.cfg.get("lang", "uni"); s.visual = s.cfg.get("kar_order", "unicode") == "visual"; s.ks = "idle"
         s.banglish = s.cfg.get("layout", "bijoy") == "banglish"; s.pbuf = s.pout = ""; s.uni_bn = s.banglish or s.cfg.get("uni_lang", "bn") == "bn"
         s.layout = effective(os.path.join(DATA, "layout.json"), s.cfg.get("layout", "bijoy"))
+        s.reph_after = s.visual and s.cfg.get("reph_order", "after") == "after"     # Bijoy: consonant first, then the reph key (য + reph = র্য)
         s.l3 = not any("ralt" in r for r in s.ptt)           # Right Alt (AltGr) = 3rd layer, unless it is the push-to-talk key
     def capture(s):
         s.capturing, s.cap_all, s.cap_t = True, [], time.time()
@@ -70,9 +72,28 @@ class Hook:
             s.cb.ptt_stop(cancel)
 
     # ---- Unicode Bangla output (kar after the consonant) ----
+    def _track(s, text):
+        """Remember the last consonant cluster (and the kar signs after it) so that the reph key can put র্ in front of it."""
+        for c in text:
+            if is_cons(c):
+                if s.cl.endswith("\u09cd") and not s.tail: s.cl += c
+                else: s.cl, s.tail = c, ""
+            elif c == "\u09cd":
+                if s.cl and not s.tail: s.cl += c
+                else: s.cl = s.tail = ""
+            elif c == "\u09bc":
+                if s.cl and not s.tail: s.cl += c
+                else: s.cl = s.tail = ""
+            elif "\u09be" <= c <= "\u09cc" or c == "\u09d7":
+                if s.cl: s.tail += c
+                else: s.tail = ""
+            else: s.cl = s.tail = ""
     def _out(s, text):
-        inject.send_unicode(text); s.lc = text[-1] if text else s.lc; s.ws = "in" if is_word(s.lc) else "start"
-    def _bs(s): inject.tap(0x08)
+        inject.send_unicode(text); s.lc = text[-1] if text else s.lc; s.ws = "in" if is_word(s.lc) else "start"; s._track(text)
+    def _bs(s):
+        inject.tap(0x08)
+        if s.tail: s.tail = s.tail[:-1]
+        elif s.cl: s.cl = s.cl[:-1]
     def _emit_kar(s):
         """A kar that no consonant followed: at the start of a word it is the full vowel (ই এ ঐ), otherwise the bare sign."""
         k = s.kar; s._out((KAR_VOWEL.get(k) or k) if s.ws == "start" else k)
@@ -84,7 +105,7 @@ class Hook:
         elif s.ks == "hasanta":
             try: s._out(s.kar)
             except Exception: pass
-        s.ks = "idle"; s.ws = "unk" if unk else "start"; s.lc = ""; s.pbuf = s.pout = ""
+        s.ks = "idle"; s.ws = "unk" if unk else "start"; s.lc = ""; s.pbuf = s.pout = ""; s.cl = s.tail = ""
     def _type(s, ch):
         """Type one Bangla character. Visual order: ি ে ৈ typed first are placed after the consonant (cluster)."""
         if ch in KAR_VOWEL and s.lc == "্" and s.ks == "idle":
@@ -96,7 +117,6 @@ class Hook:
                 if is_cons(ch): s._out(ch + s.kar); s.ks = "cons"; return
                 s._emit_kar(); s.ks = "idle"
             elif st == "cons":
-                if ch == "\u09bc": s._bs(); s._out(ch + s.kar); return        # nukta (য় ড় ঢ়) belongs to the consonant, so it goes before the kar
                 if ch == "\u09cd": s._bs(); s._out(ch); s.ks = "hasanta"; return              # conjunct: move the kar behind the cluster
                 if s.kar == "\u09c7" and ch in ("\u09be", "\u09d7"): s._bs(); s._out("\u09cb" if ch == "\u09be" else "\u09cc"); s.ks = "idle"; return   # ে + া = ো, ে + ৗ = ৌ
                 s.ks = "idle"
@@ -191,7 +211,12 @@ class Hook:
             if ch:
                 if lvl >= 2: s.used_l3 = True
                 try:
-                    for c in ch: s._type(c)                      # a key may hold several characters (reph = র + ্)
+                    if ch == "র\u09cd" and s.reph_after and s.cl and s.ks in ("idle", "cons") and (s.cl + s.tail)[-1:] == s.lc:
+                        cl, tail = s.cl, s.tail                  # Bijoy reph: type the consonant first, the reph key after it -> র্ goes in front of that cluster (য + reph = র্য)
+                        for _ in range(len(cl) + len(tail)): s._bs()
+                        s.ks = "idle"; s._out("র\u09cd" + cl + tail)
+                    else:
+                        for c in ch: s._type(c)                  # a key may hold several characters (reph = র + ্)
                 except Exception: log(traceback.format_exc()); return False
                 s.supp.add(ident); return True
             if name == "backspace" or vk == 0x08:
@@ -200,7 +225,7 @@ class Hook:
                     try: s._bs(); s._out(s.kar)
                     except Exception: pass
                     s.ks = "cons"; s.supp.add(ident); return True
-                s.ks = "idle"; s.ws = "unk"; s.lc = ""; return False
+                s.ks = "idle"; s.ws = "unk"; s.lc = ""; s.cl = s.tail = ""; return False
             if name not in MODS: s._flush(vk in NAV_VK)
         elif name not in MODS and s.ks != "idle": s.ks = "idle"
         return False
@@ -231,7 +256,7 @@ class Hook:
             return user32.CallNextHookEx(None, n, w, l)
         sel = {"down": None, "up_t": 0.0, "up_p": (0, 0)}           # for "select text, let go of the mouse": where the button went down, when and where it last came up
         def mproc(n, w, l):
-            if n >= 0 and w in (0x0201, 0x0204, 0x0207): s.ks, s.ws, s.lc, s.pbuf, s.pout = "idle", "start", "", "", ""
+            if n >= 0 and w in (0x0201, 0x0204, 0x0207): s.ks, s.ws, s.lc, s.pbuf, s.pout, s.cl, s.tail = "idle", "start", "", "", "", "", ""
             if n >= 0 and w in (0x0201, 0x0202) and s.cfg.get("tr_select", "button") != "off":
                 try:
                     pt = ctypes.cast(l, ctypes.POINTER(wintypes.POINT)).contents; x, y = pt.x, pt.y

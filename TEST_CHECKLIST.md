@@ -36,3 +36,11 @@ Before anything: Settings > Microphone > **Test** must show a level above 0.03 (
 - [ ] Touch effects: a soft ripple where you click a toolbar cell, smooth hover colour, pressed colour, popups fade in and rise slightly, the REC dot pulses while recording.
 - [ ] About: website, Instagram, Facebook, the red "Order a custom website" button and the developer portfolio button open the right pages. The small "Possify 360" link at the bottom-left of Settings opens the website.
 - [ ] Auto-update still offers a newer GitHub release named Bayannor-Kontho-Windows-Setup-x64.exe (uninstall the old Kotha first; this is a new app id).
+
+## v2.15 (keyboard, About, Admin)
+- [ ] Notepad, Unicode mode: Right Alt + 1 2 3 5 6 0 types ৴ ৵ ৶ ৷ ৸ ৹, Right Alt + Shift + 4 types ৲.
+- [ ] Reph: `j m Shift+A` gives কর্ম; `n Shift+S w Shift+A` gives সূর্য; Shift+A at the start of a word still gives র্. Settings, Typing, "Reph key after the consonant" OFF: `j Shift+A` gives কর্ again.
+- [ ] Reph in Word, Chrome and WhatsApp: the cluster is replaced correctly (these apps erase one character per Backspace; tell the developer if one of them erases more).
+- [ ] About: no orb in the green header, no coloured line on top of the boxes, all boxes square.
+- [ ] Admin: sign in with the owner password (ID empty); create an ID; lock; sign in with that ID; it cannot create IDs. Users table shows Open for and Days in period; the period buttons filter the list.
+- [ ] Automatic tests: `python tests/test_keyboard.py`, `python tests/test_admin.py`, `node admin_server/test_worker.mjs`.

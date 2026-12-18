@@ -119,7 +119,7 @@ class Engine:
             try:
                 import ctranslate2; s.gpu = s.cfg.get("device") == "cuda" and ctranslate2.get_cuda_device_count() > 0     # the graphics card is used only when YOU choose it in Settings
             except Exception: s.gpu = False
-            p, th = mpath(key), max(2, min(4, os.cpu_count() or 2))
+            p, th = mpath(key), max(2, min(6, (os.cpu_count() or 4) - 1))                  # most of the CPU, one core stays free for Windows
             try: m = WhisperModel(p, device="cuda" if s.gpu else "cpu", compute_type="float16" if s.gpu else "int8", cpu_threads=th)
             except MemoryError: raise RuntimeError("Not enough free memory for this model. Close other programs or use the Small model.")
             except Exception as e:

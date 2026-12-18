@@ -4,7 +4,7 @@ import os, sys, threading, time, traceback
 from PyQt6.QtCore import QObject, pyqtSignal, QTimer, QPoint, QUrl
 from PyQt6.QtGui import QDesktopServices, QGuiApplication, QCursor
 from PyQt6.QtWidgets import QSystemTrayIcon, QMenu, QMessageBox
-from . import settings, history, updater, i18n, sounds, mem, commands, voice, features, cloud, admin
+from . import settings, history, updater, i18n, sounds, mem, commands, features, cloud, admin
 from .settings import log
 from .audio import Recorder, refresh as refresh_audio, pick as pick_mic
 from .stt import Engine, clean, model_key, SIZE_TXT
@@ -64,7 +64,6 @@ class BayannorKontho:
     # ---------- start / stop ----------
     def start(s):
         s.hook.start(); first = s.cfg.get("first_run", True)
-        voice.prefetch(s.cfg, s.gemini_on())                                                      # the spoken prompts are made once, in the background
         if s.gemini_on(): from . import gemini; gemini.warm(s.cfg["gemini_key"])           # open the Gemini connection now: the first sentence is already fast
         s.upd_toast_win, s._pending_toast, s._toast_seen = None, None, {}
         s._choice, s._choice_evt = None, threading.Event()
@@ -177,7 +176,7 @@ class BayannorKontho:
         if sz != getattr(s, "_scale", None): s._scale = sz; s.tb.apply_scale()                         # only rebuild the toolbar when its size changed
         s.tb.update()
     def quit(s):
-        s.save(); s.hook.stop(); s.cap.hide_now(); s.tb.hide(); s.tb.dock_tab.hide(); s.qapp.quit()
+        cloud.ping_exit(s.cfg); s.save(); s.hook.stop(); s.cap.hide_now(); s.tb.hide(); s.tb.dock_tab.hide(); s.qapp.quit()
     def tray(s):
         s.tr = QSystemTrayIcon(s.icon); s.tr.setToolTip("Bayannor Kontho"); s.tr.show(); s.tray_menu()
         s.tr.activated.connect(lambda r: r in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick) and s.tb.reveal())          # click the tray icon = the toolbar is back
@@ -202,7 +201,7 @@ class BayannorKontho:
     def cancel_recording(s):
         """The user changed their mind while recording: throw the recording away, type nothing."""
         if s.state == "proc":                                                                   # close during "Typing…": drop the result, type nothing
-            s._gen += 1; s.state = "idle"; s.tb.orb.abort(); s.tb.set_state("idle"); s.tb.hide_bubble(); s.cap.hide_now()
+            s._gen += 1; s.state = "idle"; s.tb.set_state("idle"); s.tb.hide_bubble(); s.cap.hide_now()
             if s.cfg.get("sounds", True): sounds.play("cancel")
             return
         if s.state != "rec": return
@@ -258,6 +257,7 @@ class BayannorKontho:
             if s.cfg.get("layout") == "banglish": s.cfg["layout"] = "bijoy"
         else: s.cfg["lang"] = lang
         s.save(); s.ensure_model(s.cur_key(), load=False); s.refresh_note(); s.tb.update()
+        cloud.count("language")
         if lang in ("uni", "bl"): s._chart_once(lang)
     def _chart_once(s, lang):
         """The first time Unicode / Banglish is chosen, the full key list opens by itself in its own window (it never takes the typing focus)."""
@@ -308,17 +308,17 @@ class BayannorKontho:
         s.state, s.t0 = "rec", time.time(); s.tb.set_state("rec")
         s._last_partial, s._pbusy, s._partial_off = "", False, False; s.on_cap("listen", "", "", "")
         if False: s._pt.start(1100)                       # Cloud: the words appear while you are still speaking
-        if s.cfg.get("sounds", True) and not voice.available(s.cfg, "listen"): sounds.play("start")                   # the spoken prompt replaces the chime
+        if s.cfg.get("sounds", True): sounds.play("start")
+        if s.gemini_on(): from . import gemini; gemini.warm(s.cfg["gemini_key"])                          # open the line to Gemini while you speak: the answer starts the moment you let go
         QTimer.singleShot(150, lambda: s.state == "rec" and s.tb.say("", "rec", 0))
     def on_ptt_stop(s, cancel):
         if s.state != "rec": return
-        s._pt.stop(); audio = s.rec.stop(); cut = voice.cut_seconds(s.t0)
-        if cut: audio = audio[int(cut * 16000):]                                                    # drop the app's own "Yes, go ahead"
+        s._pt.stop(); audio = s.rec.stop()
         if cancel or len(audio) < 4800:
             s.state = "idle"; s.tb.set_state("idle"); s.tb.hide_bubble(); s.cap.hide_now()
             if cancel and s.cfg.get("sounds", True): sounds.play("cancel")
             return
-        if s.cfg.get("sounds", True) and not voice.available(s.cfg, "thanks"): sounds.play("stop")
+        if s.cfg.get("sounds", True): sounds.play("stop")
         s.state = "proc"; s.tb.set_state("proc"); s.tb.say("Typing…", "proc", 0); s._gen += 1
         s.on_cap("proc", s._last_partial, "", "Translating…" if (s.cfg.get("tr_voice") and not s._same_lang()) else "Typing…")
         threading.Thread(target=s._process, args=(audio, s._gen), daemon=True).start()
@@ -335,7 +335,7 @@ class BayannorKontho:
                     if out is None: s.b.cap.emit("hide", "", "", ""); s.b.msg.emit("No sound from the microphone. See Settings, Microphone, Test.", "err", 6000); return
                     if not out: s.b.cap.emit("hide", "", "", ""); s.b.msg.emit("Didn't catch that", "info", 1800); return
                     out = clean(out, s.cfg["tr_to"], False, gemini=True); s._cap_final(out, s._last_partial); s._insert(out)
-                    if s._tl.ok: history.add("voice+translate", out, "", s.cfg["tr_from"], s.cfg["tr_to"])
+                    if s._tl.ok: history.add("voice+translate", out, "", s.cfg["tr_from"], s.cfg["tr_to"]); cloud.count("voice_translate")
                     return
                 except inject.Blocked: raise
                 except Exception as e:
@@ -352,7 +352,7 @@ class BayannorKontho:
                 if getattr(s._tl, "gen", None) == s._gen: s.b.cap.emit("proc", text, "", "Translating…")                    # what you said shows at once, the translation follows
                 orig = text; text, mode = s.translator.translate(text, src, s.cfg["tr_to"]); kind = "voice+translate"; log("translated via " + mode)
             s._cap_final(text, orig); s._insert(text)
-            if s._tl.ok: history.add(kind, text, orig, s.cfg["tr_from"] if orig else lang, s.cfg["tr_to"] if orig else "")
+            if s._tl.ok: history.add(kind, text, orig, s.cfg["tr_from"] if orig else lang, s.cfg["tr_to"] if orig else ""); cloud.count("voice_translate" if orig else "voice")
         except TranslateError as e: s.b.cap.emit("hide", "", "", ""); s.b.msg.emit(str(e), "err", 7000)
         except inject.Blocked: s.b.cap.emit("hide", "", "", ""); s.b.msg.emit("Can't type into an administrator window. Run Bayannor Kontho as administrator.", "err", 7000)
         except Exception as e: s.b.cap.emit("hide", "", "", ""); log(traceback.format_exc()); s.b.msg.emit("Error: " + (str(e) or e.__class__.__name__)[:80], "err", 6000)
@@ -372,7 +372,7 @@ class BayannorKontho:
         except Exception: pass
     def on_state(s, st):
         """Thread-safe state changes from the worker. "abort" = the job failed or was cancelled: the voice orb leaves without the green tick."""
-        if st == "abort": s.tb.orb.abort(); st = "idle"
+        if st == "abort": st = "idle"
         s.tb.set_state(st)
     # ---------- live caption card (switched off: the voice orb replaces it) ----------
     def on_cap(s, kind, main, sub, label): return
@@ -410,7 +410,7 @@ class BayannorKontho:
     def set_mode(s, mode):
         """Cloud (Gemini API) or Offline (this computer only). Offline = no internet used for voice or translation."""
         if mode not in ("cloud", "offline"): return
-        s.cfg["mode"] = mode; s.save(); s.tb.update(); voice.prefetch(s.cfg, s.gemini_on())
+        s.cfg["mode"] = mode; s.save(); s.tb.update()
         if mode == "offline": s.ensure_model(s.cur_key(), load=False)                  # download if missing; loads into RAM when you speak
         elif not s.cfg.get("gemini_key"): s.tb.say("Cloud mode needs a Gemini key. Settings, Gemini AI.", "err", 6000); return
         else: from . import gemini; gemini.warm(s.cfg["gemini_key"])
@@ -440,6 +440,7 @@ class BayannorKontho:
 
     # ---------- translate selected text ----------
     def _translate_selection(s):
+        cloud.count("translate")
         """Hotkey on selected text. In a text box (a caret exists) the translation replaces the text; on web pages and other read-only text it
         appears in a card above the selection. Settings, Translation can force one or the other."""
         old = None; t0 = time.time()
@@ -507,6 +508,7 @@ class BayannorKontho:
         w.show(); w.raise_(); w.activateWindow()
     def soon(s): s.tb.say("Coming soon: this part is still being built", "info", 3000)
     def open_study(s, text=None, src=None, tgt=None):
+        cloud.count("pad")
         if not features.on("translator_pad"): return s.soon()
         if not getattr(s, "study_win", None): s.study_win = StudyPad(s)
         if text: s.study_win.set_text(text, src if src != "auto" else None, tgt)
@@ -514,6 +516,7 @@ class BayannorKontho:
 
     # ---------- updates (GitHub releases) ----------
     def check_updates(s, manual=False):
+        if manual: cloud.count("update_check")
         """Background check. Automatic checks stay silent unless a new version exists; manual ones always answer."""
         if getattr(s, "_checking", False): return
         s._checking = True
@@ -546,6 +549,7 @@ class BayannorKontho:
 
     # ---------- windows ----------
     def open_history(s):
+        cloud.count("history")
         if not features.on("history"): return s.soon()
         if not s.hist_win: s.hist_win = HistoryWindow()
         s.hist_win.show(); s.hist_win.raise_(); s.hist_win.activateWindow()
@@ -554,6 +558,7 @@ class BayannorKontho:
         if not getattr(s, "guide_win", None): s.guide_win = GuideWindow()
         s.guide_win.show(); s.guide_win.raise_(); s.guide_win.activateWindow()
     def open_settings(s):
+        cloud.count("settings")
         if not s.settings_win:
             try:
                 s.settings_win = SettingsWindow(s.cfg, s); s.settings_win.changed.connect(s.save)
@@ -581,6 +586,7 @@ class BayannorKontho:
         s.open_settings()
         if idx is not None and s.settings_win and s.settings_win.grp.button(idx): s.settings_win.grp.button(idx).click()
     def open_chart(s, focus=True):
+        cloud.count("keys")
         want = BanglishGuide if s.cfg.get("layout") == "banglish" else BijoyGuide
         if not isinstance(getattr(s, "chart", None), want): s.chart = BanglishGuide() if want is BanglishGuide else BijoyGuide(s.cfg)
         if not focus: from PyQt6.QtCore import Qt; s.chart.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)

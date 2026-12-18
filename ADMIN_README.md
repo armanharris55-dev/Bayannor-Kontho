@@ -42,3 +42,19 @@ One-time setup (on the PC that has `bayannor_kontho\_admin_build.py`):
 2. On GitHub: the repository, Settings, Secrets and variables, Actions, New repository secret. Name: `ADMIN_BUILD_B64`. Value: paste. Save.
 
 Each time you want a new admin installer: GitHub, Actions, **Admin build (private)**, Run workflow. After about 10 to 20 minutes open Releases: a draft called "PRIVATE admin build" holds `Bayannor-Kontho-Admin-Windows-Setup-x64.exe`. Download it and delete old drafts.
+
+## Users (v2.14, extended in v2.15)
+
+Admin window, card **Users**: one row per install with Status (active now / offline / uninstalled), a short user code, version (check = newest, warning = not updated yet), country and city, how many times the app was opened and closed, time used, last seen and first seen. Pick a row to see which features that user used (numbers only) and the last opens and closes. The list refreshes itself every 30 seconds. The filter shows only "Active now", "Not updated yet", and so on.
+
+**You must deploy the new `admin_server/worker.js` once** (Cloudflare dashboard, Workers, your worker, Edit code, paste, Deploy). Old apps keep working; they show country, opens and last seen. Feature counts and "closed" come from v2.14 and newer.
+
+What is stored per user: random install number, version, country and city (from the Cloudflare connection; the IP address is not stored), counters, and the last 40 opens/closes. Never stored: text, audio, key presses, files, the Gemini key. Users can switch it off in Settings, General, App.
+
+### New in v2.15
+- **Open for**: for everybody who has the app open right now, when this session was opened and how long it has been open (`since 14:05 · 35 min`).
+- **Period filter**: choose From and To dates (or the Today / 7 days / 30 days buttons) and tick *Only people who opened the app in this period*. The column **Days in period** counts the days each person opened the app inside it. The user detail then lists their opens and closes inside the period, with how long each session lasted.
+- **Location** is still the country and city that Cloudflare derives from the connection (no GPS, the IP address is not stored).
+- **Admin IDs**: the owner (the build password, ID left empty) can create extra logins (ID + password) for helpers, remove them, and see the last logins. IDs live only on the PC that has the admin app and only salted hashes are stored. They open the same admin window; only the owner can create or remove IDs.
+- **Deploy `admin_server/worker.js` again** (Cloudflare dashboard, Workers, your worker, Edit code, paste, Deploy). Until you do, the new columns stay empty for the days history; opens and exits work as before. Old users appear in a period by their last-seen day.
+- Server keeps per user: the last 200 opens/closes, the days active (last 60 days) and when the current session started. Nothing else was added to what the app sends, so your privacy text stays correct as long as it says: app version, country and city, when the app opens and closes, and how often features are used.

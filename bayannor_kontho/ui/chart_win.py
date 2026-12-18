@@ -41,7 +41,7 @@ class LayoutChart(QWidget):
                 p.setPen(RED); p.setFont(font(SANS, 15, True)); p.drawText(QRectF(rc.x(), rc.y() + 3, K - 7, 22), Qt.AlignmentFlag.AlignRight, sh)
                 p.setPen(MUTED); p.setFont(font(SANS, 14)); p.drawText(QRectF(rc.x(), rc.y() + K - 23, K - 7, 20), Qt.AlignmentFlag.AlignRight, a3)
         p.setPen(INK); p.setFont(font(SANS, 13)); p.drawText(QRectF(18, 48 + 4 * (K + 8) + 4, 960, 70), Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
-            "Type the consonant first, then the kar. Conjunct = consonant + ্ (the G key) + consonant. Reph = Shift+A (র্) before the consonant. A kar at the start of a word becomes the whole vowel (ি = ই). "
+            "Type the consonant first, then the kar. Conjunct = consonant + ্ (the G key) + consonant. Reph = the consonant first, then Shift+A (ম + Shift+A = র্ম). Right Alt + 1 2 3 5 6 0 = ৴ ৵ ৶ ৷ ৸ ৹. A kar at the start of a word becomes the whole vowel (ি = ই). "
             "Ctrl and Alt shortcuts are never touched. Want a key somewhere else? Settings, Typing, Edit the key layout file.")
 
 
@@ -110,7 +110,7 @@ def _kc(sc):
         if sc in scs: return chars[scs.index(sc)]
     return "?"
 BJ_SEQ = [("H  F  ⇧Q  V  F", "বাংলা", "ব া ং ল া – ⇧ = Shift"), ("J  D", "কি", "ি is typed after the consonant"), ("J  ⇧D", "কী", "ী (Shift+D) is typed after"), ("J  C  F", "কো", "ে + া join into ো by themselves"),
-          ("J  Z", "ক্র", "Z = ্র (ra-phala)"), ("J  ⇧Z", "ক্য", "Shift+Z = ্য (ya-phala)"), ("J  G  ⇧N", "ক্ষ", "consonant + G (hasanta) + consonant"), ("J  ⇧A  M", "কর্ম", "Shift+A = র্ (reph) comes right before the consonant it sits on"),
+          ("J  Z", "ক্র", "Z = ্র (ra-phala)"), ("J  ⇧Z", "ক্য", "Shift+Z = ্য (ya-phala)"), ("J  G  ⇧N", "ক্ষ", "consonant + G (hasanta) + consonant"), ("J  M  ⇧A", "কর্ম", "type the consonant, then Shift+A (reph): র্ is placed in front of it (turn off in Settings, Typing)"),
           ("⇧F  F", "আ", "Shift+F = অ, then া joins into আ"), ("AltGr+F", "আ", "independent vowels: AltGr+D = ই, AltGr+S = উ, AltGr+C = এ, AltGr+A = ঋ"), ("D", "ই", "a kar alone at the start of a word becomes the whole vowel"), ("X  J", "ওক", "X = ও"),
           ("J  ⇧F", "কঅ", "Shift+F = অ"), ("J  ⇧W", "কয়", "Shift+W = য়")]
 OFFICE = ["Works in Word, Excel, PowerPoint, Outlook, browsers, Notepad, WhatsApp, Facebook and every other Windows app. The result is real Unicode.",

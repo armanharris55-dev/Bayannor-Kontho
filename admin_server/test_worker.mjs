@@ -30,4 +30,31 @@ t("flags published, bad ids dropped", s === 200 && JSON.stringify(st.flags) === 
 t("the app now sees the flags", JSON.stringify((await call("/flags"))[1].flags) === JSON.stringify({ voice_commands: true, history: false }));
 t("no token configured on the server = nobody is admin", (await w.fetch(new Request("https://x.test/stats", { headers: { authorization: "Bearer anything-at-all-123456" } }), { KV: env.KV })).status === 401);
 t("unknown path", (await call("/nope"))[0] === 404);
+// ---- per-user details: country, opens, exits, minutes, what they used, who is open now ----
+const ping = async (n, ev, extra = {}, cf = { country: "BD", city: "Dhaka" }) => { const r = new Request("https://x.test/ping", { method: "POST", body: JSON.stringify({ id: id(n), v: "2.13", ev, ...extra }) }); Object.defineProperty(r, "cf", { value: cf }); return (await w.fetch(r, env)).status; };
+t("ping with feature counts", await ping(10, "start", { act: { translate: 3, voice: 2 } }) === 200);
+await ping(10, "hb", { act: { translate: 2, "bad name!": 5, big: 999999 } }); await ping(11, "start", {}, { country: "IN", city: "Kolkata" });
+[s, st] = await call("/stats", "GET", null, env.ADMIN_TOKEN); const u10 = st.users.find(u => u.id === id(10)), u11 = st.users.find(u => u.id === id(11));
+t("country and city come from Cloudflare", u10.c === "BD" && u10.ci === "Dhaka" && u11.c === "IN");
+t("opens counted, running now flag", u10.s === 1 && u10.x === 0 && u10.on === 1);
+t("countries are listed", st.countries.BD && st.countries.BD.n >= 1 && st.countries.IN.n === 1);
+await ping(10, "exit"); [s, st] = await call("/stats", "GET", null, env.ADMIN_TOKEN);
+t("after exit: not running now, exit counted", st.users.find(u => u.id === id(10)).on === 0 && st.users.find(u => u.id === id(10)).x === 1);
+let [us, ud] = await call("/user?id=" + id(10), "GET", null, env.ADMIN_TOKEN);
+t("user detail: feature counts add up, bad names and huge numbers dropped", us === 200 && ud.acts.translate === 5 && ud.acts.voice === 2 && !("big" in ud.acts) && Object.keys(ud.acts).length === 2);
+t("user detail: opens and exits listed", ud.events.length === 2 && ud.events[0][1] === "start" && ud.events[1][1] === "exit");
+t("user detail needs the token", (await call("/user?id=" + id(10)))[0] === 401 && (await call("/user?id=zzz", "GET", null, env.ADMIN_TOKEN))[0] === 400);
+
+// ---- v2.15: open-since, active days, 200 events
+const DAYS = 86400, nowd = Math.floor(Date.now() / 1000 / DAYS);
+await call("/ping", "POST", { id: id(7), v: "2.14", ev: "start" }); [s, st] = await call("/stats", "GET", null, env.ADMIN_TOKEN);
+let u7 = st.users.find(u => u.id === id(7));
+t("a start records when the session was opened (st) and today as an active day", u7.st > 0 && JSON.stringify(u7.d) === JSON.stringify([nowd]));
+const e7 = env.KV.m.get("u:" + id(7)); e7.md.d = [nowd - 90, nowd - 3, nowd - 1, "x"]; e7.md.l -= 300; await call("/ping", "POST", { id: id(7), v: "2.14", ev: "hb" });
+[s, st] = await call("/stats", "GET", null, env.ADMIN_TOKEN); u7 = st.users.find(u => u.id === id(7));
+t("old days (older than 60) and junk are dropped, today is added", JSON.stringify(u7.d) === JSON.stringify([nowd - 3, nowd - 1, nowd]));
+for (let i = 0; i < 230; i++) await call("/ping", "POST", { id: id(8), v: "2.14", ev: i % 2 ? "exit" : "start" });
+const [, ud8] = await call("/user?id=" + id(8), "GET", null, env.ADMIN_TOKEN);
+t("the last 200 opens and exits are kept", ud8.events.length === 200);
+t("metadata stays far below the 1024 byte KV limit", JSON.stringify(env.KV.m.get("u:" + id(7)).md).length < 600);
 console.log(ok ? "ALL GOOD" : "SOMETHING FAILED"); process.exit(ok ? 0 : 1);

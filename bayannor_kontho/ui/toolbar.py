@@ -4,7 +4,6 @@ from PyQt6.QtGui import QPainter, QCursor, QGuiApplication, QFontMetrics, QColor
 from PyQt6.QtWidgets import QWidget, QListWidget, QListWidgetItem, QCheckBox, QPushButton, QLabel, QVBoxLayout, QHBoxLayout, QMenu
 from .theme import *
 from . import icons, style
-from .orb import SiriOrb
 from ..translate import langs
 from ..keyboard import nice
 from ..i18n import t as tr, digits
@@ -305,7 +304,6 @@ class Toolbar(QWidget):
     def __init__(s, cfg):
         super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         s.cfg, s.state, s.levels, s.drag, s.hover, s.note = cfg, "idle", [0.0] * 9, None, None, ""
-        s.orb = SiriOrb(cfg)                                                                                       # Siri-style voice animation
         s.pc, s.p0, s.dragging = None, None, False; s.rs, s.edge_hot, s.compact = None, None, False; s.lp = s.tp = s.xp = None; s.xw = ""; s.xh = False; s.xout = 0; s.bubble = None; s.logo = logo_pixmap(); s.hv, s.ripples = {}, []
         s.faded, s.t_act, s.t_fade, s.menu_open, s._ofade = False, time.time(), 0.0, False, None
         s.fx = QTimer(s); s.fx.timeout.connect(s._fx)
@@ -471,7 +469,7 @@ class Toolbar(QWidget):
         r = c["more"]; s._ic(p, "ellipsis", cx(r), cy(r), 22, INK_HEX, 2.4)
     # ---- state ----
     def set_state(s, st):
-        s.state = st; s.orb.set_state(st)
+        s.state = st
         if st == "rec": s.anim.start(66); s.fx.start(66)
         else: s.anim.stop(); s.levels = [0.0] * 9
         if st != "idle": s.wake()
@@ -479,7 +477,7 @@ class Toolbar(QWidget):
         s.update()
     def set_note(s, t):
         if t != s.note: s.note = t; s.update()
-    def push_level(s, v): s.levels = s.levels[1:] + [v]; s.orb.push_level(v)
+    def push_level(s, v): s.levels = s.levels[1:] + [v]
     def say(s, text, kind="info", ms=2500): s.bubble.show_msg(s, text, kind, ms)
     def hide_bubble(s): s.bubble.hide()
     # ---- popups ----

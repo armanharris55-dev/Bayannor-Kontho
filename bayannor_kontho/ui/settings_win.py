@@ -19,11 +19,11 @@ QWidget#root{{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #f4f8f5,stop
 QFrame#side{{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #ffffff,stop:1 #f1f7f3);border-right:1px solid {LINE_HEX}}}
 QPushButton#nav{{background:transparent;border:none;border-radius:10px;text-align:left;padding:10px 14px;font-size:13.5px;color:#33463a}}
 QPushButton#nav:hover{{background:#eaf3ed}}
-QPushButton#nav:checked{{background:#e3f1e8;color:{ACCENT_D_HEX};font-weight:700}}
+QPushButton#nav:checked{{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #d7eddf,stop:1 #eef7f1);color:{ACCENT_D_HEX};font-weight:700;border-left:4px solid {ACCENT_HEX}}}
 QLabel#grp{{color:#8a9a8f;font-size:10.5px;font-weight:700;letter-spacing:1.5px;padding:12px 14px 4px}}
-QFrame#card{{background:#ffffff;border:1px solid #d5e0d8;border-radius:16px}}
-QFrame#tile{{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #e2f3e8,stop:1 #c9e8d6);border:none;border-radius:11px}}
-QFrame#feat{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:16px}}
+QFrame#card{{background:#ffffff;border:1px solid #d5e0d8;border-radius:0}}
+QFrame#tile{{background:#e3f4ea;border:none;border-radius:0}}
+QFrame#feat{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:0}}
 QFrame#feat:hover{{background:#f4faf6;border:1px solid {ACCENT_HEX}}}
 QLabel#big{{font-size:18px}} QLabel#h1{{font-size:28px;font-weight:800;color:#0b3a1f}} QLabel#sub{{color:{MUTED_HEX}}} QLabel#h2{{font-size:15px;font-weight:700}}
 """
@@ -100,24 +100,27 @@ class FlowRow(QWidget):
     def add(s, w): s.lay.addWidget(w, s.n // 4, s.n % 4); s.n += 1; s.lay.setColumnStretch(3, 1)
 
 class Hero(QFrame):
-    """About page header: deep-green board with faint letters of many languages, the logo, the wordmark and chips. Nothing moves."""
+    """About page header: deep-green board with soft colour glows, the logo, the wordmark and chips. Square, still (no moving orb)."""
     def __init__(s, about):
+        import time as _t
         super().__init__(); s.setObjectName("hero"); s.setFixedHeight(236); s.logo = logo_pixmap() or app_icon()[1]; s.about = about
     def paintEvent(s, e):
+        import math, time as _t
         from PyQt6.QtGui import QPainter, QLinearGradient, QRadialGradient, QColor, QPainterPath, QFontMetricsF, QPen
         from PyQt6.QtCore import QRectF, QPointF
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform); W, H = s.width(), s.height()
-        path = QPainterPath(); path.addRoundedRect(QRectF(0, 0, W, H), 20, 20); p.setClipPath(path)
+        path = QPainterPath(); path.addRect(QRectF(0, 0, W, H)); p.setClipPath(path)
         g = QLinearGradient(0, 0, W, H); g.setColorAt(0, QColor("#04281a")); g.setColorAt(0.55, QColor("#0b5f37")); g.setColorAt(1, QColor("#16905a")); p.fillRect(s.rect(), g)
-        for ch, fx, fy, size, turn in (("ক", .70, .22, 46, -14), ("ع", .91, .16, 40, 10), ("অ", .82, .56, 58, 8), ("A", .66, .78, 34, -8), ("अ", .93, .80, 38, 14)):
-            p.save(); p.translate(W * fx, H * fy); p.rotate(turn); p.setPen(QColor(255, 255, 255, 38)); p.setFont(font(SANS_, size)); p.drawText(QRectF(-50, -50, 100, 100), Qt.AlignmentFlag.AlignCenter, ch); p.restore()
-        lg = 96; lx, ly = 32, 30; p.setBrush(QColor(255, 255, 255, 30)); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(QRectF(lx - 6, ly - 6, lg + 12, lg + 12), 28, 28); p.drawPixmap(QRectF(lx, ly, lg, lg), s.logo, QRectF(s.logo.rect()))
+        p.setPen(Qt.PenStyle.NoPen)
+        for fx, fy, r, (cr, cg, cb, ca) in ((.80, .15, 190, (0, 170, 255, 80)), (.97, .95, 210, (150, 80, 255, 70)), (.60, 1.0, 170, (255, 70, 170, 50)), (.05, .0, 160, (60, 230, 200, 40))):
+            rg = QRadialGradient(W * fx, H * fy, r); rg.setColorAt(0, QColor(cr, cg, cb, ca)); rg.setColorAt(1, QColor(cr, cg, cb, 0)); p.setBrush(rg); p.drawEllipse(QPointF(W * fx, H * fy), r, r)
+        lg = 96; lx, ly = 32, 30; p.setBrush(QColor(255, 255, 255, 30)); p.setPen(Qt.PenStyle.NoPen); p.drawRect(QRectF(lx - 6, ly - 6, lg + 12, lg + 12)); p.drawPixmap(QRectF(lx, ly, lg, lg), s.logo, QRectF(s.logo.rect()))
         name, bn = brand_name(); a_, b_ = name.rsplit(" ", 1); f = font(brand_fam(bn), 44); fm = QFontMetricsF(f); p.setFont(f); x = lx + lg + 26; base = ly + 52
         p.setPen(QColor("#fff6e0")); p.drawText(QPointF(x, base), a_); p.setPen(QColor("#f2b632")); p.drawText(QPointF(x + fm.horizontalAdvance(a_ + " "), base), b_)
-        p.setPen(QColor(255, 246, 224, 225)); p.setFont(font(SANS_, 14)); p.drawText(QRectF(x, base + 12, max(120.0, W - x - 24), 26), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, tr("Speak in any tongue. Watch it type."))
+        p.setPen(QColor(255, 246, 224, 225)); p.setFont(font(SANS_, 14)); p.drawText(QRectF(x, base + 12, max(120.0, W - x - 32), 26), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, tr("Speak in any tongue. Watch it type."))
         cx2 = 32; cy2 = H - 56
         for txt in (f"{tr('Version')} {i18n.digits(VERSION)}", tr("Bangla and English"), tr("Works offline"), tr("Free")):
-            f2 = font(SANS_, 12, True); p.setFont(f2); w = QFontMetricsF(f2).horizontalAdvance(txt) + 26; p.setBrush(QColor(255, 255, 255, 38)); p.setPen(QPen(QColor(255, 255, 255, 55), 1)); p.drawRoundedRect(QRectF(cx2, cy2, w, 30), 15, 15)
+            f2 = font(SANS_, 12, True); p.setFont(f2); w = QFontMetricsF(f2).horizontalAdvance(txt) + 26; p.setBrush(QColor(255, 255, 255, 38)); p.setPen(QPen(QColor(255, 255, 255, 55), 1)); p.drawRect(QRectF(cx2, cy2, w, 30))
             p.setPen(QColor("#fff6e0")); p.drawText(QRectF(cx2, cy2, w, 30), Qt.AlignmentFlag.AlignCenter, txt); cx2 += w + 8
 SANS_ = ["Segoe UI Variable Text", "Segoe UI", "Nirmala UI", "Noto Sans", "DejaVu Sans"]
 
@@ -187,12 +190,10 @@ class SettingsWindow(QWidget):
         [vd.addWidget(x) for x in (s.pk2, s.pb2, s.bar2)]; vd.setAlignment(s.pb2, Qt.AlignmentFlag.AlignLeft)
         c, v = card("App", icon="sliders-horizontal")
         if cloud.server_url(s.cfg) and not admin.IS_ADMIN_BUILD:
-            s.us = Switch("Share anonymous usage numbers", "Helps count how many people use the app. Only a random number, the app version and whether it is running are sent. Never your text, voice, keys or files."); s.us.setChecked(cloud.sharing(s.cfg)); s.us.toggled.connect(lambda x: (s._set("usage_share", x), cloud.set_sharing(x))); v.addWidget(s.us)
+            s.us = Switch("Share anonymous usage numbers", "Helps count and improve the app. Sent: a random number (not your name), the app version, your country and city, when the app opens and closes, and how many times each feature is used. Never your text, voice, keys or files. Turn it off any time."); s.us.setChecked(cloud.sharing(s.cfg)); s.us.toggled.connect(lambda x: (s._set("usage_share", x), cloud.set_sharing(x))); v.addWidget(s.us)
         s.au = Switch(f"Start {BRAND} when Windows starts", "Ready in the tray every time you turn the PC on."); s.au.setChecked(s.cfg.get("autostart", True)); s.au.toggled.connect(s._auto); v.addWidget(s.au)
         s.ap = Switch("Add punctuation and capital letters automatically", "Voice typing adds full stops, commas and capitals for you."); s.ap.setChecked(s.cfg.get("auto_punct", True)); s.ap.toggled.connect(lambda x: s._set("auto_punct", x)); v.addWidget(s.ap)
         s.sn = Switch("Play a soft sound when recording starts and ends", "Also plays the chime when an update arrives."); s.sn.setChecked(s.cfg.get("sounds", True)); s.sn.toggled.connect(lambda x: s._set("sounds", x)); v.addWidget(s.sn)
-        s.ob = Switch("Show the voice animation", "A glowing Siri-style orb appears at the bottom of the screen while you speak."); s.ob.setChecked(s.cfg.get("orb", True)); s.ob.toggled.connect(lambda x: s._set("orb", x)); v.addWidget(s.ob)
-        s.vs = Switch("Speak to me like Siri", "Says \"Yes, go ahead\" when you press the key and \"Thank you\" when you let go. The voice is made once with your Gemini key, then it works offline."); s.vs.setChecked(s.cfg.get("voice_say", True)); s.vs.toggled.connect(lambda x: s._set("voice_say", x)); v.addWidget(s.vs)
         s.sp = Switch("Show the start-up screen", "The loading card with the logo when Bayannor Kontho opens."); s.sp.setChecked(s.cfg.get("splash", True)); s.sp.toggled.connect(lambda x: s._set("splash", x)); v.addWidget(s.sp)
         c2, v2 = card("Toolbar", "Drag it from anywhere to move it. Drag its left or right end inwards to shrink it to icons only. Right-click it for more options. Switch language from the toolbar's Language button.", "panel-left-close")
         s.sz = QSlider(Qt.Orientation.Horizontal); s.sz.setRange(50, 150); s.sz.setValue(s.cfg.get("ui_scale", 90)); s.szl = QLabel(f"{s.sz.value()} %"); s.szl.setFixedWidth(50)
@@ -382,6 +383,8 @@ class SettingsWindow(QWidget):
         for code, en, nat, _k in UNI_LANGS: s.ul.addItem(en if code == "bn" else f"{en}  ·  {nat}", code)
         s.ul.setCurrentIndex(max(0, s.ul.findData(s.cfg.get("uni_lang", "bn")))); s.ul.activated.connect(lambda: s._set("uni_lang", s.ul.currentData())); v.addWidget(row("Unicode typing language", s.ul))
         ul_note = QLabel(tr("Bangla is built in. Any other language uses its Windows keyboard layout, which this app switches on for you while the toolbar language is Unicode.")); ul_note.setWordWrap(True); ul_note.setObjectName("sub"); v.addWidget(ul_note)
+        s.rp = Switch("Reph key after the consonant (Bijoy style)", "ON: type the consonant first, then Shift+A, and র্ is placed in front of it (ম then Shift+A = র্ম). OFF: Shift+A types র্ right at the cursor."); s.rp.setChecked(s.cfg.get("reph_order", "after") == "after")
+        s.rp.toggled.connect(lambda x: s._set("reph_order", "after" if x else "before")); v.addWidget(s.rp)
         s.kv = KeyboardView(s.cfg); s.kvc, kvv = card("Keyboard map", "Every key and what it types. Big letter = the key, red = with Shift, grey = with Right Alt (AltGr)."); kvv.addWidget(s.kv)
         s.gd = QTextBrowser(); s.gd.setFrameShape(QFrame.Shape.NoFrame); s.gd.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); s.gd.setStyleSheet("background:transparent"); s.gd.setOpenExternalLinks(True)
         s.gdc, gv = card("Full key list"); gv.addWidget(s.gd)
@@ -389,7 +392,7 @@ class SettingsWindow(QWidget):
         c2, v2 = card("Good to know", icon="info")
         for t in ("Shift types the second letter on a key (F = া, Shift+F = অ). Right Alt (AltGr) adds independent vowels: AltGr+D = ই, AltGr+S = উ, AltGr+C = এ.",
                   "A kar typed where no consonant comes before it becomes the whole vowel: ি at the start of a word is ই, ে is এ. Shift+F then F gives আ.",
-                  "Conjuncts: consonant, then ্ (the G key), then consonant. Reph: Shift+A (র্) before the consonant. Ra-phala: Z. Ya-phala: Shift+Z.",
+                  "Conjuncts: consonant, then ্ (the G key), then consonant. Reph: type the consonant, then Shift+A, and র্ goes in front of it (ম + Shift+A = র্ম, so ক ম Shift+A = কর্ম). Ra-phala: Z. Ya-phala: Shift+Z. AltGr + 1 2 3 5 6 0 = ৴ ৵ ৶ ৷ ৸ ৹, AltGr + 4 = ৳, AltGr + Shift + 4 = ৲.",
                   "Banglish: small o is silent inside a word and ো at the end (bhalo = ভালো). Capital O = ো, capital T D N S R = ট ড ণ শ ড়. _ is an invisible break (bo_i = বই). Space or a click ends the word."):
             l = QLabel("•  " + t); l.setWordWrap(True); l.setStyleSheet("padding:3px 0"); v2.addWidget(l)
         eb = btn("Edit the key layout file (advanced: change single keys)", "file-text"); eb.clicked.connect(s.app.edit_layout); v2.addWidget(eb, 0, Qt.AlignmentFlag.AlignLeft)
@@ -415,7 +418,7 @@ class SettingsWindow(QWidget):
                  ("shield-check", "Private by choice", "Offline mode keeps your voice on this computer. Cloud mode sends only the short clip you speak to Google Gemini, with your own key."))
         for i, (ic, ttl, txt) in enumerate(feats):
             f = QFrame(); f.setObjectName("feat"); fv = QVBoxLayout(f); fv.setContentsMargins(22, 20, 22, 20); fv.setSpacing(10); f.setMinimumHeight(150)
-            tl = QFrame(); tl.setObjectName("tile"); tl.setFixedSize(44, 44); tl.setStyleSheet(f"QFrame#tile{{background:{TINTS[i % 4][1]};border:none;border-radius:13px}}"); f.setStyleSheet(f"QFrame#feat{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:16px}}"); tv = QVBoxLayout(tl); tv.setContentsMargins(0, 0, 0, 0); il = QLabel(); il.setPixmap(icons.pixmap(ic, TINTS[i % 4][0], 22, 2.0)); il.setAlignment(Qt.AlignmentFlag.AlignCenter); tv.addWidget(il); fv.addWidget(tl)
+            tl = QFrame(); tl.setObjectName("tile"); tl.setFixedSize(44, 44); tl.setStyleSheet(f"QFrame#tile{{background:{TINTS[i % 4][1]};border:none;border-radius:0}}"); f.setStyleSheet(f"QFrame#feat{{background:#ffffff;border:1px solid {LINE_HEX};border-radius:0}}QFrame#feat:hover{{background:{TINTS[i % 4][2]};border:1px solid {TINTS[i % 4][0]}}}"); tv = QVBoxLayout(tl); tv.setContentsMargins(0, 0, 0, 0); il = QLabel(); il.setPixmap(icons.pixmap(ic, TINTS[i % 4][0], 22, 2.0)); il.setAlignment(Qt.AlignmentFlag.AlignCenter); tv.addWidget(il); fv.addWidget(tl)
             h = QLabel(tr(ttl)); h.setObjectName("h2"); fv.addWidget(h); d = QLabel(tr(txt)); d.setWordWrap(True); d.setObjectName("sub"); fv.addWidget(d); fv.addStretch(1); gl.addWidget(f, i // 2, i % 2)
         cards.append(grid)
         def link_row(items, lay):
@@ -432,7 +435,7 @@ class SettingsWindow(QWidget):
             ob = btn(a.get("order_text") or "Order a custom website", "shopping-cart", "danger", "#ffffff"); ob.setMinimumHeight(44); ob.clicked.connect(lambda _, url=a["order_url"]: QDesktopServices.openUrl(QUrl(url))); vv.addWidget(ob)
         cards.append(cc)
         cd, vd = card(tr("Developer"), None, "user"); row_ = QHBoxLayout(); row_.setSpacing(16); av = QLabel((dev.get("name") or "A")[:1].upper()); av.setFixedSize(60, 60); av.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        av.setStyleSheet("background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #0b7a35,stop:1 #34b970);color:#fff;border-radius:30px;font-size:26px;font-weight:800"); row_.addWidget(av)
+        av.setStyleSheet("background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #0b7a35,stop:1 #34b970);color:#fff;border-radius:0;font-size:26px;font-weight:800"); row_.addWidget(av)
         who = QLabel(f"<span style='font-size:17px;font-weight:700'>{dev.get('name', '')}</span><br><span style='color:{MUTED_HEX}'>{tr(dev.get('title', ''))}</span>"); who.setTextFormat(Qt.TextFormat.RichText); row_.addWidget(who, 1); vd.addLayout(row_)
         if dev.get("bio"): l = QLabel(tr(dev["bio"])); l.setWordWrap(True); vd.addWidget(l)
         link_row([("Portfolio", dev.get("portfolio_url"), "briefcase"), ("Email", ("mailto:" + dev["email"]) if dev.get("email") else "", "mail"), ("Facebook", dev.get("facebook_url"), "facebook"), ("LinkedIn", dev.get("linkedin_url"), "linkedin"), ("GitHub", dev.get("github_url"), "github")], vd); cards.append(cd)

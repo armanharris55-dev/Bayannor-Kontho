@@ -39,7 +39,7 @@ DEFAULTS = {
     "layout": "bijoy",             # bijoy | national
     "tr_from": "bn", "tr_to": "en", "tr_voice": False, "tr_selection": "auto", "tr_chip": True, "tr_online": True,
     "auto_update": True, "skip_version": "", "last_update_check": 0,
-    "auto_punct": True, "tr_select": "button", "card_w": 500, "card_h": 0, "auto_download": True, "prefer_headset": True, "kar_order": "visual", "uni_lang": "bn",
+    "auto_punct": True, "tr_select": "button", "card_w": 500, "card_h": 0, "auto_download": True, "prefer_headset": True, "kar_order": "visual", "reph_order": "after", "uni_lang": "bn",
 }
 
 def _dpapi(data, protect):
