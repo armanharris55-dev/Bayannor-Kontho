@@ -13,7 +13,7 @@
   #undef MyOut
   #define MyOut "Bayannor-Kontho-Admin-Windows-Setup-x64"
 #endif
-#define MyAppVersion "2.14"
+#define MyAppVersion "2.18"
 #define MyPublisher "Possify 360"
 #define MyWeb "https://possify360.com"
 #define MyFB "https://www.facebook.com/profile.php?id=61597409950834"

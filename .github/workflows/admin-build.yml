@@ -4,7 +4,7 @@
 # One-time setup: add the repository secret ADMIN_BUILD_B64 (see ADMIN_README.md). The secret holds your admin password file; it is not in the repo.
 name: Admin build (private)
 on:
-  workflow_dispatch:
+  workflow_dispatch: null
 permissions:
   contents: write
 jobs:

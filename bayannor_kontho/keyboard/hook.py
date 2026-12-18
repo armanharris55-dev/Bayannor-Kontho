@@ -96,6 +96,7 @@ class Hook:
                 if is_cons(ch): s._out(ch + s.kar); s.ks = "cons"; return
                 s._emit_kar(); s.ks = "idle"
             elif st == "cons":
+                if ch == "\u09bc": s._bs(); s._out(ch + s.kar); return        # nukta (য় ড় ঢ়) belongs to the consonant, so it goes before the kar
                 if ch == "\u09cd": s._bs(); s._out(ch); s.ks = "hasanta"; return              # conjunct: move the kar behind the cluster
                 if s.kar == "\u09c7" and ch in ("\u09be", "\u09d7"): s._bs(); s._out("\u09cb" if ch == "\u09be" else "\u09cc"); s.ks = "idle"; return   # ে + া = ো, ে + ৗ = ৌ
                 s.ks = "idle"
