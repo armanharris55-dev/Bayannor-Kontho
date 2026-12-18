@@ -55,6 +55,10 @@ def server_stats(url, token):
     """Installs / running now / uninstalls from your own server (admin_server/worker.js). Returns the dict or raises."""
     return _get(url.rstrip("/") + "/stats", {"Authorization": "Bearer " + token})
 
+def server_user(url, token, uid):
+    """One user in detail: feature counts and the last opens / exits."""
+    return _get(url.rstrip("/") + "/user?id=" + uid, {"Authorization": "Bearer " + token})
+
 def publish_flags(url, token, flags):
     req = urllib.request.Request(url.rstrip("/") + "/flags", data=json.dumps({"flags": flags}).encode("utf-8"), method="POST",
                                  headers={"Authorization": "Bearer " + token, "Content-Type": "application/json", "User-Agent": "BayannorKontho-Admin"})

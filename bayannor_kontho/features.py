@@ -11,7 +11,6 @@ FEATURES = [
     ("voice_translate", "Translate my voice", "কণ্ঠ অনুবাদ", False),
     ("translator_pad", "Translator pad", "অনুবাদ প্যাড", True),
     ("history", "History", "ইতিহাস", True),
-    ("spoken_prompts", "Spoken replies (\"Yes, go ahead\")", "কণ্ঠে সাড়া (\"জি বলুন\")", True),
 ]
 DEFAULTS = {f[0]: f[3] for f in FEATURES}
 CACHE = os.path.join(DATA, "flags.json")

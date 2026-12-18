@@ -42,3 +42,11 @@ One-time setup (on the PC that has `bayannor_kontho\_admin_build.py`):
 2. On GitHub: the repository, Settings, Secrets and variables, Actions, New repository secret. Name: `ADMIN_BUILD_B64`. Value: paste. Save.
 
 Each time you want a new admin installer: GitHub, Actions, **Admin build (private)**, Run workflow. After about 10 to 20 minutes open Releases: a draft called "PRIVATE admin build" holds `Bayannor-Kontho-Admin-Windows-Setup-x64.exe`. Download it and delete old drafts.
+
+## Users (v2.14)
+
+Admin window, card **Users**: one row per install with Status (active now / offline / uninstalled), a short user code, version (check = newest, warning = not updated yet), country and city, how many times the app was opened and closed, time used, last seen and first seen. Pick a row to see which features that user used (numbers only) and the last opens and closes. The list refreshes itself every 30 seconds. The filter shows only "Active now", "Not updated yet", and so on.
+
+**You must deploy the new `admin_server/worker.js` once** (Cloudflare dashboard, Workers, your worker, Edit code, paste, Deploy). Old apps keep working; they show country, opens and last seen. Feature counts and "closed" come from v2.14 and newer.
+
+What is stored per user: random install number, version, country and city (from the Cloudflare connection; the IP address is not stored), counters, and the last 40 opens/closes. Never stored: text, audio, key presses, files, the Gemini key. Users can switch it off in Settings, General, App.

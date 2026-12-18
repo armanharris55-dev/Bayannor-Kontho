@@ -30,4 +30,18 @@ t("flags published, bad ids dropped", s === 200 && JSON.stringify(st.flags) === 
 t("the app now sees the flags", JSON.stringify((await call("/flags"))[1].flags) === JSON.stringify({ voice_commands: true, history: false }));
 t("no token configured on the server = nobody is admin", (await w.fetch(new Request("https://x.test/stats", { headers: { authorization: "Bearer anything-at-all-123456" } }), { KV: env.KV })).status === 401);
 t("unknown path", (await call("/nope"))[0] === 404);
+// ---- per-user details: country, opens, exits, minutes, what they used, who is open now ----
+const ping = async (n, ev, extra = {}, cf = { country: "BD", city: "Dhaka" }) => { const r = new Request("https://x.test/ping", { method: "POST", body: JSON.stringify({ id: id(n), v: "2.13", ev, ...extra }) }); Object.defineProperty(r, "cf", { value: cf }); return (await w.fetch(r, env)).status; };
+t("ping with feature counts", await ping(10, "start", { act: { translate: 3, voice: 2 } }) === 200);
+await ping(10, "hb", { act: { translate: 2, "bad name!": 5, big: 999999 } }); await ping(11, "start", {}, { country: "IN", city: "Kolkata" });
+[s, st] = await call("/stats", "GET", null, env.ADMIN_TOKEN); const u10 = st.users.find(u => u.id === id(10)), u11 = st.users.find(u => u.id === id(11));
+t("country and city come from Cloudflare", u10.c === "BD" && u10.ci === "Dhaka" && u11.c === "IN");
+t("opens counted, running now flag", u10.s === 1 && u10.x === 0 && u10.on === 1);
+t("countries are listed", st.countries.BD && st.countries.BD.n >= 1 && st.countries.IN.n === 1);
+await ping(10, "exit"); [s, st] = await call("/stats", "GET", null, env.ADMIN_TOKEN);
+t("after exit: not running now, exit counted", st.users.find(u => u.id === id(10)).on === 0 && st.users.find(u => u.id === id(10)).x === 1);
+let [us, ud] = await call("/user?id=" + id(10), "GET", null, env.ADMIN_TOKEN);
+t("user detail: feature counts add up, bad names and huge numbers dropped", us === 200 && ud.acts.translate === 5 && ud.acts.voice === 2 && !("big" in ud.acts) && Object.keys(ud.acts).length === 2);
+t("user detail: opens and exits listed", ud.events.length === 2 && ud.events[0][1] === "start" && ud.events[1][1] === "exit");
+t("user detail needs the token", (await call("/user?id=" + id(10)))[0] === 401 && (await call("/user?id=zzz", "GET", null, env.ADMIN_TOKEN))[0] === 400);
 console.log(ok ? "ALL GOOD" : "SOMETHING FAILED"); process.exit(ok ? 0 : 1);
