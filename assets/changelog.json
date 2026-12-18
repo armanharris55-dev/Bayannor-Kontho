@@ -1,0 +1,33 @@
+{
+  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
+  "releases": [
+    {
+      "version": "2.19",
+      "date": "2026-12-18",
+      "changes": [
+        "Version 2.19: improvements and fixes."
+      ]
+    },
+    {
+      "version": "2.15",
+      "date": "2026-12-18",
+      "changes": [
+        "Keyboard: the Right Alt layer of the number row now has the Bengali currency and fraction signs (৴ ৵ ৶ ৷ ৸ ৹ ৲).",
+        "Reph works the Bijoy way: type the consonant, then Shift+A, and র্ is put in front of it (ম then Shift+A gives র্ম). You can switch this off in Settings, Typing.",
+        "About page: no moving orb, no coloured top lines on the boxes, plain square boxes.",
+        "Settings, Admin (admin build only): who has the app open now and for how long, a date range filter, days active in the period, and your own admin IDs."
+      ]
+    },
+    {
+      "version": "2.14",
+      "date": "2026-12-18",
+      "changes": [
+        "Voice typing answers faster: the line to Gemini is opened while you speak, the offline engine uses more of the CPU, and the Siri-style animation and spoken replies are gone. The top bar just says Typing, then Translating.",
+        "Unicode typing works Bijoy Bayanno style: type ে ি ৈ first, then the letter (ে then ক gives কে).",
+        "The full key list has its own window: a Key list row in the Language list.",
+        "The toolbar always shows icons only and never fades by itself.",
+        "A fresh, more colourful look for Settings and the About page."
+      ]
+    }
+  ]
+}
