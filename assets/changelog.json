@@ -1,8 +1,8 @@
-{
+﻿{
   "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
   "releases": [
     {
-      "version": "2.16",
+      "version": "2.20",
       "date": "2026-12-19",
       "changes": [
         "Key list: real tables, much more detail (a note for every special key, 19 verified typing examples, the rules), and a language switch বাংলা / English at the top of the window.",
