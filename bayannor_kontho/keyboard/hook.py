@@ -218,7 +218,13 @@ class Hook:
                         s.ks = "idle"; s._out("র\u09cd" + cl + tail)
                     else:
                         for c in ch: s._type(c)                  # a key may hold several characters (reph = র + ্)
-                except Exception: log(traceback.format_exc()); return False
+                except Exception as e:
+                    log(traceback.format_exc())
+                    if isinstance(e, inject.Blocked) and time.time() - getattr(s, "_warn_t", 0) > 15:        # tell the user WHY English letters appear instead of Bangla
+                        s._warn_t = time.time()
+                        try: s.cb.warn_blocked(inject.fg_title())
+                        except Exception: pass
+                    return False
                 s.supp.add(ident); return True
             if name == "backspace" or vk == 0x08:
                 if s.ks == "wait": s.ks = "idle"; s.supp.add(ident); return True           # cancel the waiting kar

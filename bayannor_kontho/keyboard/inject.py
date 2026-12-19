@@ -133,6 +133,11 @@ if IS_WIN:
         hkl = user32.LoadKeyboardLayoutW(klid, 0)
         if not hkl: return 0
         user32.PostMessageW(hwnd, 0x0050, 0, hkl); return hwnd                                   # WM_INPUTLANGCHANGEREQUEST
+    def fg_title():
+        """The title of the focused window (for the 'cannot type here' message)."""
+        try:
+            h = user32.GetForegroundWindow(); b = ctypes.create_unicode_buffer(120); user32.GetWindowTextW(ctypes.c_void_p(h), b, 120); return b.value.strip()
+        except Exception: return ""
     def fg_is_self():
         """True when the focused window belongs to Bayannor Kontho itself (its own cards and windows must not trigger the Translate button)."""
         try:
@@ -141,6 +146,7 @@ if IS_WIN:
 else:
     def is_ibeam(): return False
     def fg_is_self(): return False
+    def fg_title(): return ""
     def fg_window(): return 0
     def set_layout(klid): return 0
     def hit_client(x, y): return True
