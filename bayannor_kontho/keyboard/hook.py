@@ -222,7 +222,7 @@ class Hook:
                     log(traceback.format_exc())
                     if isinstance(e, inject.Blocked) and time.time() - getattr(s, "_warn_t", 0) > 15:        # tell the user WHY English letters appear instead of Bangla
                         s._warn_t = time.time()
-                        try: s.cb.warn_blocked(inject.fg_title())
+                        try: s.cb.warn_blocked(inject.fg_title(), getattr(e, "code", 0), getattr(e, "elevated", False))
                         except Exception: pass
                     return False
                 s.supp.add(ident); return True

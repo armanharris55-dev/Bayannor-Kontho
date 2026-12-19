@@ -33,7 +33,12 @@ class HookCB:
     def ptt_start(s): s.b.ptt_start.emit()
     def ptt_stop(s, cancel): s.b.ptt_stop.emit(bool(cancel))
     def hotkey(s, n): s.b.hotkey.emit(n)
-    def warn_blocked(s, title=""): s.b.msg.emit(f"Can't type Bangla into this window{(' (' + title[:40] + ')') if title else ''}: it runs as administrator. Use a normal window, or start Bayannor Kontho as administrator.", "err", 8000)
+    def warn_blocked(s, title="", code=0, elevated=False):
+        """Why English letters appear instead of Bangla. An administrator window never even reaches our keyboard hook, so when we got the key the window is NOT the problem: say what Windows really answered."""
+        where = (" (" + title[:40] + ")") if title else ""
+        if elevated: m = i18n.t("Can't type Bangla into this window") + where + ": " + i18n.t("it runs as administrator. Use a normal window, or start Bayannor Kontho as administrator.")
+        else: m = i18n.t("Windows refused the typing here") + where + (f" [{code}]" if code else "") + ". " + i18n.t("Click inside the text first, then type again. If it keeps happening, restart Bayannor Kontho.")
+        s.b.msg.emit(m, "err", 8000)
     def captured(s, c): s.b.captured.emit(c)
     def right_click(s, x, y): s.b.rclick.emit(x, y)
     def select_end(s, x, y, ib=False): s.b.sel_end.emit(x, y, ib)

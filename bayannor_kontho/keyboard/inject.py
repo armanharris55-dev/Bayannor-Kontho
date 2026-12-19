@@ -3,7 +3,10 @@ import sys, time
 IS_WIN = sys.platform == "win32"
 MAGIC = 0x4B415448          # dwExtraInfo tag: our own key events, which our hook must ignore
 
-class Blocked(Exception): pass
+class Blocked(Exception):
+    """Windows refused our keystrokes. code = the Windows error number; elevated = the focused window really is a higher-rights (administrator) window."""
+    code = 0
+    elevated = False
 
 if IS_WIN:
     import ctypes
@@ -19,6 +22,10 @@ if IS_WIN:
     class _U(ctypes.Union): _fields_ = [("ki", KEYBDINPUT), ("mi", MOUSEINPUT), ("hi", HARDWAREINPUT)]
     class INPUT(ctypes.Structure): _fields_ = [("type", wintypes.DWORD), ("u", _U)]
     user32.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int]; user32.SendInput.restype = wintypes.UINT
+    _user32e = ctypes.WinDLL("user32", use_last_error=True)                     # the same function, but it keeps the Windows error number for us
+    _SendInput = _user32e.SendInput; _SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int]; _SendInput.restype = wintypes.UINT
+    user32.PostMessageW.argtypes = [ctypes.c_void_p, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]; user32.PostMessageW.restype = wintypes.BOOL
+    user32.GetGUIThreadInfo.argtypes = [wintypes.DWORD, ctypes.c_void_p]
     user32.GetForegroundWindow.restype = ctypes.c_void_p
     user32.GetWindowThreadProcessId.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD)]
     kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]; kernel32.OpenProcess.restype = ctypes.c_void_p
@@ -30,20 +37,65 @@ if IS_WIN:
     def _ki(vk=0, scan=0, flags=0):
         i = INPUT(); i.type = 1; i.u.ki = KEYBDINPUT(vk, scan, flags, 0, MAGIC); return i
 
+    _last_log = [0.0]
     def _send(items):
-        arr = (INPUT * len(items))(*items)
-        n = user32.SendInput(len(items), arr, ctypes.sizeof(INPUT))
-        if n == 0: raise Blocked("Windows blocked text injection into the focused window (it is running as administrator).")
+        """SendInput, tried up to 3 times (the first try can fail for a moment while the window changes). If it still fails, Blocked carries the Windows error number
+        and whether the focused window is really an administrator window."""
+        arr = (INPUT * len(items))(*items); err = 0
+        for k in range(3):
+            n = _SendInput(len(items), arr, ctypes.sizeof(INPUT))
+            if n: return
+            err = ctypes.get_last_error()
+            if err == 5 and k >= 1: break                                        # access denied twice: waiting will not help
+            time.sleep(0.012)
+        try: el = foreground_blocked()
+        except Exception: el = False
+        if time.time() - _last_log[0] > 10:                                        # one line in log.txt (not one per key)
+            _last_log[0] = time.time()
+            try:
+                from ..settings import log; log(f"SendInput failed: Windows error {err}; window '{fg_title()}'; that window is administrator: {el}; this app is administrator: {bool(shell32.IsUserAnAdmin())}")
+            except Exception: pass
+        e = Blocked(f"Windows refused the typing (error {err})." if not el else "Windows blocked text injection into the focused window (it is running as administrator).")
+        e.code, e.elevated = int(err), bool(el); raise e
 
-    def tap(vk): _send([_ki(vk), _ki(vk, 0, KEYUP)])
+    def _focus_hwnd():
+        """The control that has the keyboard focus in the focused window (or the window itself)."""
+        try:
+            fg = user32.GetForegroundWindow(); tid = user32.GetWindowThreadProcessId(fg, None); g = _GTI(); g.cbSize = ctypes.sizeof(_GTI)
+            if user32.GetGUIThreadInfo(tid, ctypes.byref(g)) and g.hwndFocus: return g.hwndFocus
+            return fg
+        except Exception: return 0
+    def _post_text(text):
+        """Plan B when SendInput is refused: put the characters straight into the focused control (WM_CHAR). Works for normal, non-administrator windows."""
+        h = _focus_hwnd()
+        if not h: return False
+        raw = text.encode("utf-16-le")
+        for k in range(0, len(raw), 2):
+            if not user32.PostMessageW(h, 0x0102, int.from_bytes(raw[k:k + 2], "little"), 1): return False
+        return True
+    def _post_key(vk):
+        h = _focus_hwnd()
+        if not h: return False
+        sc = user32.MapVirtualKeyW(vk, 0) & 0xFF
+        return bool(user32.PostMessageW(h, 0x0100, vk, 1 | (sc << 16))) and bool(user32.PostMessageW(h, 0x0101, vk, 1 | (sc << 16) | (3 << 30)))
+
+    def tap(vk):
+        try: _send([_ki(vk), _ki(vk, 0, KEYUP)])
+        except Blocked as e:
+            if vk == 0x08 and not e.elevated and _post_key(vk): return              # Backspace by Plan B
+            raise
 
     def send_unicode(text):
-        """Type text with KEYEVENTF_UNICODE: independent of the keyboard layout, perfect for Bangla."""
+        """Type text with KEYEVENTF_UNICODE: independent of the keyboard layout, perfect for Bangla. If Windows refuses, Plan B puts the characters into the focused control."""
         raw = text.encode("utf-16-le"); items = []
         for k in range(0, len(raw), 2):
             u = int.from_bytes(raw[k:k + 2], "little")
             items += [_ki(0, u, UNICODE), _ki(0, u, UNICODE | KEYUP)]
-        if items: _send(items)
+        if not items: return
+        try: _send(items)
+        except Blocked as e:
+            if not e.elevated and _post_text(text): return
+            raise
 
     def _combo(mod, key): _send([_ki(mod), _ki(key), _ki(key, 0, KEYUP), _ki(mod, 0, KEYUP)])
     def ctrl_v(): _combo(0x11, 0x56)

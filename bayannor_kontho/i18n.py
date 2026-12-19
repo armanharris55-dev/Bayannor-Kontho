@@ -235,3 +235,8 @@ BN.update({"Show only icons (or drag an end of the bar)": "শুধু আই�
 
 BN.update({"Reph key after the consonant (Bijoy style)": "রেফ কী ব্যঞ্জনের পরে (বিজয় স্টাইল)",
  "ON: type the consonant first, then Shift+A, and র্ is placed in front of it (ম then Shift+A = র্ম). OFF: Shift+A types র্ right at the cursor.": "চালু: আগে ব্যঞ্জন, তারপর Shift+A চাপুন, র্ ব্যঞ্জনের আগে বসবে (ম তারপর Shift+A = র্ম)। বন্ধ: Shift+A কার্সরের জায়গাতেই র্ লেখে।"})
+
+BN.update({"Can't type Bangla into this window": "এই উইন্ডোতে বাংলা টাইপ করা যাচ্ছে না",
+ "it runs as administrator. Use a normal window, or start Bayannor Kontho as administrator.": "এটি অ্যাডমিন হিসেবে চলছে। সাধারণ উইন্ডো ব্যবহার করুন, বা বায়ান্নর কণ্ঠ অ্যাডমিন হিসেবে চালু করুন।",
+ "Windows refused the typing here": "এখানে টাইপ করতে উইন্ডোজ বাধা দিল",
+ "Click inside the text first, then type again. If it keeps happening, restart Bayannor Kontho.": "আগে লেখার জায়গায় ক্লিক করুন, তারপর আবার টাইপ করুন। বারবার হলে বায়ান্নর কণ্ঠ বন্ধ করে আবার চালু করুন।"})
