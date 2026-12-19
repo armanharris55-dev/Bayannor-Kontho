@@ -7,8 +7,8 @@ from .. import mem
 
 # Bangla: fine-tuned medium models (first one that downloads wins). English / other languages: multilingual Whisper.
 MODELS = {"bn": ["bytx/tugstugi-medium-bn-ct2", "SayedShaun/bengali-whisper-medium-ct2"],
-          "small": ["Systran/faster-whisper-small"], "medium": ["Systran/faster-whisper-medium"]}
-SIZE_TXT = {"bn": "~1.5 GB", "small": "~0.5 GB", "medium": "~1.5 GB"}
+          "small": ["Systran/faster-whisper-small"], "medium": ["Systran/faster-whisper-medium"], "turbo": ["deepdml/faster-whisper-large-v3-turbo-ct2", "mobiuslabsgmbh/faster-whisper-large-v3-turbo"]}
+SIZE_TXT = {"bn": "~1.5 GB", "small": "~0.5 GB", "medium": "~1.5 GB", "turbo": "~1.6 GB"}
 
 def mpath(key):
     for b in MODEL_DIRS:
@@ -17,7 +17,7 @@ def mpath(key):
     return None
 
 def model_key(lang, cfg):
-    return "bn" if lang == "bn" else cfg.get("model_en", "small")
+    k = cfg.get("model_en", "small"); return "bn" if lang == "bn" else (k if k in MODELS and k != "bn" else "small")
 
 def clean(t, lang="bn", punct=True, gemini=False):
     if gemini:                                    # Gemini already punctuated the text (? for questions, । for statements): only tidy the spaces

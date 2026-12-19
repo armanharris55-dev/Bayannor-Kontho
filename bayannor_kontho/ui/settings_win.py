@@ -292,9 +292,13 @@ class SettingsWindow(QWidget):
         c, v = card("Voice models", "Models download in the background. Until one is ready you can already type Unicode Bangla and translate selected text; voice starts the moment the download finishes.", "audio-lines")
         s.au_dl = Switch("Download models automatically", "The voice model of your language and the 2.5 GB translation pack download by themselves in the background, once."); s.au_dl.setChecked(s.cfg.get("auto_download", True)); s.au_dl.toggled.connect(lambda x: s._set("auto_download", x)); v.addWidget(s.au_dl)
         s.mrow = {}
-        for key, label in (("bn", "Bangla (about 1.5 GB)"), ("small", "English (about 0.5 GB)")):
+        s.mq = QComboBox()
+        for code, label in (("small", "Fast: small model (about 0.5 GB)"), ("medium", "Better: medium model (about 1.5 GB)"), ("turbo", "Best: large turbo model (about 1.6 GB)")): s.mq.addItem(label, code)
+        s.mq.setCurrentIndex(max(0, s.mq.findData(s.cfg.get("model_en", "small")))); s.mq.activated.connect(lambda: (s._set("model_en", s.mq.currentData()), s.app.on_model_choice(), s.app._next_dl()))
+        for key, label in (("bn", "Bangla voice model (made for Bangla, about 1.5 GB)"), ("small", "English / other languages: Fast (about 0.5 GB)"), ("medium", "English / other languages: Better (about 1.5 GB)"), ("turbo", "English / other languages: Best (about 1.6 GB)")):
             lab, b = QLabel(), btn("Download", "download"); lab.setTextFormat(Qt.TextFormat.RichText); b.clicked.connect(lambda _, k=key: s.app.ensure_model(k, manual=True, load=(k == s.app.cur_key()))); s.mrow[key] = (lab, b)
             w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.addWidget(lab, 1); h.addWidget(b); v.addWidget(row(label, w))
+            if key == "bn": v.addWidget(row("English voice quality", s.mq)); nq = QLabel("Better and Best understand English more accurately but need more memory and are slower on a computer without a graphics card. Bangla always uses its own Bangla model. For the most accurate Bangla and English choose Cloud mode (Gemini API)."); nq.setWordWrap(True); nq.setObjectName("sub"); v.addWidget(nq)
         return page("Voice models", "Speech recognition runs on this computer.", c)
     def _gemini(s):
         from .. import gemini

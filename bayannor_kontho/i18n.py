@@ -9,6 +9,10 @@ _DG = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
 def digits(s): return str(s).translate(_DG) if lang == "bn" else str(s)
 
 BN = {
+ "Fast: small model (about 0.5 GB)": "দ্রুত: ছোট মডেল (প্রায় ০.৫ জিবি)", "Better: medium model (about 1.5 GB)": "ভালো: মাঝারি মডেল (প্রায় ১.৫ জিবি)", "Best: large turbo model (about 1.6 GB)": "সেরা: বড় টার্বো মডেল (প্রায় ১.৬ জিবি)",
+ "Bangla voice model (made for Bangla, about 1.5 GB)": "বাংলা ভয়েস মডেল (বাংলার জন্য তৈরি, প্রায় ১.৫ জিবি)", "English / other languages: Fast (about 0.5 GB)": "ইংরেজি ও অন্য ভাষা: দ্রুত (প্রায় ০.৫ জিবি)",
+ "English / other languages: Better (about 1.5 GB)": "ইংরেজি ও অন্য ভাষা: ভালো (প্রায় ১.৫ জিবি)", "English / other languages: Best (about 1.6 GB)": "ইংরেজি ও অন্য ভাষা: সেরা (প্রায় ১.৬ জিবি)", "English voice quality": "ইংরেজি ভয়েসের মান",
+ "Better and Best understand English more accurately but need more memory and are slower on a computer without a graphics card. Bangla always uses its own Bangla model. For the most accurate Bangla and English choose Cloud mode (Gemini API).": "ভালো ও সেরা মডেল ইংরেজি আরও নির্ভুল বোঝে, তবে বেশি মেমোরি লাগে আর গ্রাফিক্স কার্ড ছাড়া কম্পিউটারে ধীর চলে। বাংলার জন্য সবসময় আলাদা বাংলা মডেল ব্যবহার হয়। বাংলা ও ইংরেজি সবচেয়ে নির্ভুল পেতে ক্লাউড মোড (জেমিনি এপিআই) বেছে নিন।",
  "Type Bangla on the keyboard, or type ami and get আমি. Real Unicode, works everywhere.": "কিবোর্ডে বাংলা লিখুন, বা ami লিখে আমি পান। আসল ইউনিকোড, সব জায়গায় চলে।",
  "Unicode typing language": "ইউনিকোড টাইপের ভাষা", "Bangla is built in. Any other language uses its Windows keyboard layout, which this app switches on for you while the toolbar language is Unicode.": "বাংলা অ্যাপেই আছে। অন্য যেকোনো ভাষা Windows-এর নিজের কিবোর্ড লেআউটে চলে; টুলবারের ভাষা ইউনিকোড থাকলে অ্যাপ নিজেই সেটা চালু করে দেয়।",
  "Key list": "কী লিস্ট", "See the full keyboard layout": "পুরো কিবোর্ড লেআউট দেখুন", "Gemini API and key": "জেমিনি এপিআই ও কী", "Keyboard layout chart": "কিবোর্ড লেআউট চার্ট",

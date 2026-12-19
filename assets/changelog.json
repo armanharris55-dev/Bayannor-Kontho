@@ -2,10 +2,13 @@
   "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
   "releases": [
     {
-      "version": "2.19",
-      "date": "2026-12-18",
+      "version": "2.16",
+      "date": "2026-12-19",
       "changes": [
-        "Version 2.19: improvements and fixes."
+        "Key list: real tables, much more detail (a note for every special key, 19 verified typing examples, the rules), and a language switch বাংলা / English at the top of the window.",
+        "Voice mode and Translate my voice are now open for everybody. Voice commands stay under construction.",
+        "New in Settings, Voice models: choose the English voice quality (Fast, Better, Best). Best uses the large turbo model for much more accurate English.",
+        "Typing: the dot of য় ড় ঢ় now stays with its letter when ে is typed first."
       ]
     },
     {

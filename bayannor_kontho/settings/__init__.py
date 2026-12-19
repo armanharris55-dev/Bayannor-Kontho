@@ -25,7 +25,7 @@ DEFAULTS = {
     "hk_command": "",    # voice commands: every voice press is a command / back to typing
     "usage_share": True, "tb_compact": True, "cmd_enable": False, "cmd_always": False, "cmd_name": "কণ্ঠ",   # voice commands: on; need your name first (False) or every press is a command (True); the name
     "mic": "",                     # input device name ("" = Windows default)
-    "model_en": "small",           # small | medium (English / other-language speech)
+    "model_en": "small",           # small (fast) | medium (better) | turbo (best): English / other-language speech
     "device": "cpu",               # cpu (lightest, default) | cuda (graphics card, only if you choose it)
     "model_idle_min": 1,          # release the speech + translation models from RAM after N idle minutes (0 = never)
     "autostart": True, "first_run": True, "splash": True,
@@ -68,7 +68,7 @@ def load():
         if float(c.get("model_idle_min", 1) or 0) > 2: c["model_idle_min"] = 1                       # low memory: voice model leaves RAM after ~1 idle minute (old default was 10)
     except Exception: c["model_idle_min"] = 1
     if c.get("mode") not in ("cloud", "offline"): c["mode"] = "offline"                          # first start: Offline mode; the user switches to Cloud when they want
-    c["model_en"], c["device"] = "small", "cpu"                                                    # fixed: the lightest choices, no drop-downs for them
+    c["device"] = "cpu"; c["model_en"] = c.get("model_en") if c.get("model_en") in ("small", "medium", "turbo") else "small"                                                    # fixed: the lightest choices, no drop-downs for them
     c["kar_order"], c["tr_select"], c["tr_selection"], c["hide_after"], c["collapse_after"] = "visual", "button", "auto", 4, 6          # Bijoy Bayanno style: ে ি ৈ are typed BEFORE the consonant (ে then ক = কে)
     c["tb_compact"], c["autohide"] = True, False                                                   # fixed: the toolbar shows icons only and never fades on its own
     if c.get("layout") not in ("bijoy", "banglish"): c["layout"] = "bijoy"                       # the standard layout; Banglish is switched from the toolbar's Language button

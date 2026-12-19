@@ -157,7 +157,7 @@ class BayannorKontho:
     def _next_dl(s):
         """Start the next missing voice model (Bangla, then English). Runs again when one finishes. Never blocks typing, translating or the toolbar."""
         if s.busy or not s.cfg.get("auto_download", True): return
-        for k in ("bn", "small"):
+        for k in ("bn", model_key("en", s.cfg)):
             if not s.engine.have(k) and k not in s.merr: s.ensure_model(k, load=False); return
     def _enforce(s):
         if not features.on("voice_translate") and s.cfg.get("tr_voice"): s.cfg["tr_voice"] = False; s.save()
