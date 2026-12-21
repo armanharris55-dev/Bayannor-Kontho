@@ -62,6 +62,14 @@ def app_icon():
     p.setPen(WHITE); p.setFont(font(SANS, 120, True)); p.drawText(QRectF(0, 0, 256, 256), Qt.AlignmentFlag.AlignCenter, "52"); p.end()
     return QIcon(pm), pm
 
+def lang_icon(bangla, base=None):
+    """Tray icon for the typing language: the app logo for Bangla, a blue EN badge for English."""
+    if bangla: return base if base is not None else app_icon()[0]
+    pm = QPixmap(64, 64); pm.fill(Qt.GlobalColor.transparent); p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setBrush(QColor("#1f5aa6")); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(2, 2, 60, 60, 14, 14)
+    p.setPen(WHITE); p.setFont(font(SANS, 30, True)); p.drawText(QRectF(0, 0, 64, 64), Qt.AlignmentFlag.AlignCenter, "EN"); p.end()
+    return QIcon(pm)
+
 # ---------- brand fonts: Bungee (English wordmark) and Baloo Da 2 (Bangla wordmark), bundled in assets/fonts ----------
 _fonts = {}
 def load_fonts():

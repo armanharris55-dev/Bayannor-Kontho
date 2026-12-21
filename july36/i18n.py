@@ -9,6 +9,7 @@ _DG = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
 def digits(s): return str(s).translate(_DG) if lang == "bn" else str(s)
 
 BN = {
+ "Show all buttons": "সব বাটন দেখান", "Only voice and language": "শুধু ভয়েস আর ভাষা", "Hide to the tray (click the tray icon to bring it back)": "ট্রেতে লুকান (ট্রে আইকনে ক্লিক করলে ফিরে আসবে)",
  # toolbar / popups / menu
  "Language": "ভাষা", "Translate": "অনুবাদ", "Voice": "ভয়েস", "Listening": "শুনছি", "Bangla": "বাংলা", "English": "ইংরেজি", "Off": "বন্ধ",
  "Fade now (double-click to bring back)": "এখনই হালকা করুন (ফেরাতে ডাবল-ক্লিক)", "Open the toolbar": "টুলবার খুলুন", "Collapse to the logo": "লোগোতে গুটিয়ে নিন", "Collapse to the arrow": "ছোট তীরে গুটিয়ে নিন", "Hide the toolbar (bring it back from the tray icon)": "টুলবার লুকান (ট্রে আইকন থেকে ফেরত আসবে)",

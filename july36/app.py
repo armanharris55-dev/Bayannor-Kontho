@@ -161,10 +161,21 @@ class July36:
         s.tb.update()
     def restart(s): s.qapp.setProperty("restart", True); s.quit()
     def quit(s):
-        s.save(); s.hook.stop(); s.tb.hide(); s.tb.dock_tab.hide(); s.qapp.quit()
+        s.save(); s.hook.stop(); s.tb.hide(); s.qapp.quit()
     def tray(s):
-        s.tr = QSystemTrayIcon(s.icon); s.tr.setToolTip("Bayannor Kontho"); s.tr.show(); s.tray_menu()
-        s.tr.activated.connect(lambda r: r in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick) and s.tb.reveal())          # click the tray icon = the toolbar is back
+        s.tr = QSystemTrayIcon(s.icon); s.tr.setToolTip("Bayannor Kontho"); s._tray_key = None; s._sync_tray(); s.tr.show(); s.tray_menu(); s._tray_t = QTimer(); s._tray_t.timeout.connect(s._sync_tray); s._tray_t.start(400)
+        s.tr.activated.connect(s._tray_click)          # click the tray icon = the toolbar is back
+    def _sync_tray(s):
+        """The tray icon shows the typing language: the logo for Bangla, a blue EN badge for English (like the Bijoy Bayanno icon)."""
+        from .ui.theme import lang_icon
+        k = "en" if s.cfg.get("lang") == "en" else "bn"
+        if k == getattr(s, "_tray_key", None): return
+        s._tray_key = k; s.tr.setIcon(lang_icon(k == "bn", s.icon)); s.tr.setToolTip("Bayannor Kontho: " + ("English" if k == "en" else "Bangla"))
+    def _tray_click(s, reason):
+        """Toolbar hidden in the tray: one click brings it back. Toolbar showing: one click switches Bangla <-> English."""
+        if reason != QSystemTrayIcon.ActivationReason.Trigger: return
+        if s.tb.cfg.get("collapsed") or not s.tb.isVisible(): s.tb.reveal()
+        else: s.on_hotkey("lang")
     def tray_menu(s):
         from .ui import icons, style; I = lambda n: icons.icon(n, "#14251a", 18); T = i18n.t; m = QMenu(); m.setStyleSheet(style.controls(13))
         m.addAction(I("panel-left-close"), T("Show toolbar"), s.tb.reveal); m.addAction(I("book-open"), T("How to use Bayannor Kontho"), s.open_guide); m.addAction(I("languages"), T("Translator pad"), lambda: s.open_study()); m.addAction(I("history"), T("History"), s.open_history); m.addAction(I("settings"), T("Settings"), s.open_settings)
@@ -233,6 +244,7 @@ class July36:
 
     # ---------- language ----------
     def set_lang(s, lang):
+        if lang == "toggle": s.on_hotkey("lang"); return
         if lang == "bl": s.cfg["lang"], s.cfg["layout"] = "uni", "banglish"                       # Banglish = Bangla typing with English letters
         elif lang == "uni":
             s.cfg["lang"] = "uni"
@@ -482,7 +494,7 @@ class July36:
         if not s.settings_win:
             s.settings_win = SettingsWindow(s.cfg, s); s.settings_win.changed.connect(s.save)
             s.b.captured.connect(lambda c: s.settings_win and s.cap_key and (s.settings_win.captured(s.cap_key, c), setattr(s, "cap_key", None)))
-        if not s.tb.cfg.get("collapsed"): s.tb.set_collapsed(True)                                  # the bar tucks away to the right edge while Settings is open
+        pass                                  # the bar tucks away to the right edge while Settings is open
         w = s.settings_win
         if w.isMinimized(): w.showNormal()
         w.show(); w.raise_(); w.activateWindow()

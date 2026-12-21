@@ -17,7 +17,7 @@ VK = {0xA0: "lshift", 0xA1: "rshift", 0xA2: "lctrl", 0xA3: "rctrl", 0xA4: "lalt"
 VK.update({0x30 + i: str(i) for i in range(10)}); VK.update({0x41 + i: chr(97 + i) for i in range(26)}); VK.update({0x70 + i: f"f{i + 1}" for i in range(12)})
 GENERIC = {"shift": ("lshift", "rshift"), "ctrl": ("lctrl", "rctrl"), "alt": ("lalt", "ralt"), "win": ("lwin", "rwin")}
 MODS = set(sum(GENERIC.values(), ())) | set(GENERIC)
-NICE = {"lalt": "Alt", "ralt": "Right Alt", "alt": "Alt", "ctrl": "Ctrl", "shift": "Shift", "win": "Win", "lctrl": "Ctrl", "rctrl": "Right Ctrl"}
+NICE = {"space": "Space", "lalt": "Alt", "ralt": "Right Alt", "alt": "Alt", "ctrl": "Ctrl", "shift": "Shift", "win": "Win", "lctrl": "Ctrl", "rctrl": "Right Ctrl"}
 
 def parse(chord):
     """'ctrl+shift+l' -> [{'lctrl','rctrl'}, {'lshift','rshift'}, {'l'}]"""
@@ -165,7 +165,10 @@ class Hook:
         else:
             s.keys.discard(name); s.fired = {f for f in s.fired if s.hot.get(f) and not (s.hot[f] and any(r & {name} for r in s.hot[f]))}
             if not s.keys: s.lock = False
-            if ident in s.supp: s.supp.discard(ident); return True
+            if ident in s.supp:
+                s.supp.discard(ident)
+                if s.rec and not s._exact(s.ptt) and not all(r & s.keys for r in s.ptt): s._stop_rec(False)          # Ctrl+Space: letting go of Space ends the recording
+                return True
             if name == "ralt" and s.used_l3:
                 s.used_l3 = False
                 try: inject.tap(0xE8)
@@ -177,6 +180,7 @@ class Hook:
         ptt_names = set().union(*s.ptt) if s.ptt else set()
         if s.rec:
             if name == "esc": s.lock = True; s.supp.add(ident); s._stop_rec(True); return True
+            if name in ptt_names and name not in MODS: s.supp.add(ident); return True                                # the held Space key repeats: never type it
             if name not in ptt_names and name not in MODS: s.lock = True; s._stop_rec(True)      # Alt+Tab, Alt+F4 ... it was a shortcut
         for hname, req in s.hot.items():
             if req and s._exact(req) and name in set().union(*req) and hname not in s.fired:
@@ -184,7 +188,9 @@ class Hook:
                 if name not in MODS: s.supp.add(ident); return True
                 return False
         if not s.rec and not s.lock and s._exact(s.ptt) and name in ptt_names:
-            s.rec = True; s.cb.ptt_start(); return False
+            s.rec = True; s.cb.ptt_start()
+            if name not in MODS: s.supp.add(ident); return True                                                     # Ctrl+Space: the Space is not typed
+            return False
         # ---- Bangla typing ----
         if s.mode == "uni" and not s.rec and not (flags & LLKHF_EXT or name in ("lctrl", "rctrl", "lalt", "ralt", "lwin", "rwin")):
             if s.keys & {"lctrl", "rctrl", "lalt", "lwin", "rwin"}:

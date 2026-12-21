@@ -15,7 +15,7 @@ MODEL_DIRS = [os.path.join(DATA, "models")] + [os.path.join(l, "models") for l i
 
 DEFAULTS = {
     "lang": "uni",                 # "uni" = Unicode Bangla, "en" = English
-    "ptt": "lalt",                 # push-to-talk chord
+    "ptt": "ctrl+space",           # push-to-talk chord (hold, speak, release)
     "hk_lang": "ctrl+shift+l",     # switch language
     "hk_translate": "ctrl+shift+t",  # translate the selected text
     "hk_command": "ctrl+shift+k",    # voice commands: every voice press is a command / back to typing
@@ -26,7 +26,7 @@ DEFAULTS = {
     "model_idle_min": 1,          # release the speech + translation models from RAM after N idle minutes (0 = never)
     "autostart": True, "first_run": True, "splash": True,
     "pos": None, "collapsed": False, "ui_scale": 90,
-    "autohide": True, "hide_after": 4, "collapse_after": 6,   # toolbar: fade to a watermark after N s idle, collapse to the logo N s later (0 = never)
+    "autohide": False, "hide_after": 4, "collapse_after": 6,   # toolbar: fade to a watermark after N s idle, collapse to the logo N s later (0 = never)
     "mode": "",                    # "cloud" = Gemini API, "offline" = everything on this computer (no internet used); "" = decide on first start
     "auto_install": True,          # at start-up: download and install a new version by itself
     "gemini_key": "", "gemini_voice": True, "gemini_translate": True, "gemini_model": "",   # optional free Gemini API key (Google AI Studio)
@@ -63,6 +63,9 @@ def load():
         if float(c.get("model_idle_min", 1) or 0) > 2: c["model_idle_min"] = 1                       # low memory: voice model leaves RAM after ~1 idle minute (old default was 10)
     except Exception: c["model_idle_min"] = 1
     if c.get("mode") not in ("cloud", "offline"): c["mode"] = "offline"                          # first start: Offline mode; the user switches to Cloud when they want
+    if not c.get("ui3"):                                                                            # one-time move to the new toolbar: Ctrl+Space for voice, no auto-hide, bar visible
+        if c.get("ptt") == "lalt": c["ptt"] = "ctrl+space"
+        c["autohide"], c["ui3"], c["collapsed"] = False, True, False
     c["auto_update"] = c["auto_install"] = True                                                    # updates are required: always checked, always installed
     return c
 

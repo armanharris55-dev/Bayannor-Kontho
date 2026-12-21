@@ -2,6 +2,18 @@
  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
  "releases": [
   {
+   "version": "2.27",
+   "date": "2026-12-21",
+   "changes": [
+    "The language list is dark, like the toolbar.",
+    "Click the logo: only the microphone and the language button stay. Click it again to get every button back.",
+    "The side tab is gone. Right-click the toolbar, choose Hide to the tray, and click the tray icon to bring it back.",
+    "The tray icon shows the typing language: the logo for Bangla, EN for English. Click it to switch.",
+    "Voice typing key is Ctrl+Space by default (hold, speak, release).",
+    "Update pop-ups: Later or Not now is remembered for 24 hours."
+   ]
+  },
+  {
    "version": "2.26",
    "date": "2026-12-21",
    "changes": [
