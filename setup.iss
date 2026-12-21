@@ -1,4 +1,4 @@
-[Setup]
+﻿[Setup]
 OutputDir=installer
 OutputBaseFilename=Bayannor-Kontho-Windows-Setup-x64
 AppName=Bayannor Kontho
