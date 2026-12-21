@@ -92,10 +92,10 @@ class July36:
         Update now: it downloads while the screen shows progress, then installs and restarts. Not now, timeout or no internet: the app starts as normal
         and the pop-up reminds the user once it is open."""
         s.b.progress.emit(80, "Checking for updates…"); s._upd_evt.wait(8); u = s._upd
-        if not u or s.cfg.get("skip_version") == u.version: return False
+        if not u or s.cfg.get("skip_version") == u.version or s._snoozed(u.version): return False
         if not s.splash: s._pending_toast = u; return False
         s.b.upd_offer.emit(u.version); s._choice_evt.wait(120)
-        if s._choice != "go": s._pending_toast = u; return False
+        if s._choice != "go": s._snooze(u.version); return False
         s.b.progress.emit(0, f"Updating to {u.version}…")
         if s.splash: s.b.upd_dl.emit()
         for attempt in range(3):
@@ -457,11 +457,13 @@ class July36:
         if s.upd_win: s.upd_win.raise_(); return
         s.upd_win = UpdateDialog(s, u, required=False, autostart=getattr(s, "_toast_go", False)); s._toast_go = False
         s.upd_win.show(); s.upd_win.raise_(); s.upd_win.activateWindow()
+    def _snoozed(s, version): return s.cfg.get("snooze_version") == version and time.time() < float(s.cfg.get("snooze_until", 0) or 0)
+    def _snooze(s, version, hours=24): s.cfg["snooze_version"] = version; s.cfg["snooze_until"] = time.time() + hours * 3600; s.save()
     def show_toast(s, u):
         """Pop-up card with a chime in the corner of the screen. Not shown twice within 2 hours for the same version, never for a skipped one."""
-        if s.upd_win or s.upd_toast_win or s.cfg.get("skip_version") == u.version: return
+        if s.upd_win or s.upd_toast_win or s.cfg.get("skip_version") == u.version or s._snoozed(u.version): return
         if time.time() - s._toast_seen.get(u.version, 0) < 7200: return
-        s._toast_seen[u.version] = time.time()
+        s._toast_seen[u.version] = time.time(); s._snooze(u.version)
         w = UpdateToast(u, play_sound=s.cfg.get("sounds", True)); s.upd_toast_win = w
         w.go.connect(lambda x: (setattr(s, "_toast_go", True), s.show_update(x))); w.destroyed.connect(lambda *_: setattr(s, "upd_toast_win", None))
     def install_update(s, path):

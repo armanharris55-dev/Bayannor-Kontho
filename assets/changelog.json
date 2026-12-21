@@ -2,6 +2,13 @@
  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
  "releases": [
   {
+   "version": "2.26",
+   "date": "2026-12-21",
+   "changes": [
+    "Update pop-ups no longer keep coming back: Later or Not now is remembered for 24 hours."
+   ]
+  },
+  {
    "version": "2.9.4",
    "date": "2026-12-15",
    "changes": [
