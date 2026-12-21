@@ -2,6 +2,13 @@
   "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
   "releases": [
     {
+      "version": "2.24",
+      "date": "2026-12-21",
+      "changes": [
+        "The toolbar remembers its size. Put the cursor on its left or right end and drag: outwards shows the words, inwards leaves icons only, and it opens the same way next time."
+      ]
+    },
+    {
       "version": "2.20",
       "date": "2026-12-19",
       "changes": [

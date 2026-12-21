@@ -30,7 +30,7 @@ DEFAULTS = {
     "model_idle_min": 1,          # release the speech + translation models from RAM after N idle minutes (0 = never)
     "autostart": True, "first_run": True, "splash": True,
     "pos": None, "collapsed": False, "dock_side": "left", "dock_x": None, "dock_y": None, "ui_scale": 90,
-    "tb_compact": False,           # toolbar shows icons only (drag its left / right end inwards, or right-click)
+    "tb_compact": True,            # toolbar shows icons only (drag its left / right end outwards to show the words)
     "autohide": False, "hide_after": 4, "collapse_after": 6,   # toolbar: fade to a watermark after N s idle, collapse to the logo N s later (0 = never)
     "mode": "",                    # "cloud" = Gemini API, "offline" = everything on this computer (no internet used); "" = decide on first start
     "auto_install": True,          # at start-up: download and install a new version by itself
@@ -70,7 +70,8 @@ def load():
     if c.get("mode") not in ("cloud", "offline"): c["mode"] = "offline"                          # first start: Offline mode; the user switches to Cloud when they want
     c["device"] = "cpu"; c["model_en"] = c.get("model_en") if c.get("model_en") in ("small", "medium", "turbo") else "small"                                                    # fixed: the lightest choices, no drop-downs for them
     c["kar_order"], c["tr_select"], c["tr_selection"], c["hide_after"], c["collapse_after"] = "visual", "button", "auto", 4, 6          # Bijoy Bayanno style: ে ি ৈ are typed BEFORE the consonant (ে then ক = কে)
-    c["tb_compact"], c["autohide"] = True, False                                                   # fixed: the toolbar shows icons only and never fades on its own
+    c["autohide"] = False                                                                           # fixed: the toolbar never fades on its own
+    c["tb_compact"] = bool(c.get("tb_compact", True))                                              # icons only is the start-up look; drag an end of the bar outwards to show the words, and that is remembered
     if c.get("layout") not in ("bijoy", "banglish"): c["layout"] = "bijoy"                       # the standard layout; Banglish is switched from the toolbar's Language button
     if c.get("_dock_v") != 2: c["autohide"], c["_dock_v"] = False, 2                                   # new top-edge shutter bar: it stays open until YOU roll it up
     c["cmd_enable"] = False                                                                       # voice commands: coming soon
