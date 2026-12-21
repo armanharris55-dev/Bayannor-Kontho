@@ -2,6 +2,13 @@
  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
  "releases": [
   {
+   "version": "2.30",
+   "date": "2026-12-21",
+   "changes": [
+    "Release v2.30."
+   ]
+  },
+  {
    "version": "2.29",
    "date": "2026-12-21",
    "changes": [

@@ -3,6 +3,17 @@ import os, sys, tempfile, traceback
 if getattr(sys, "frozen", False) and sys.stdout is None: sys.stdout = sys.stderr = open(os.devnull, "w")
 os.environ.setdefault("QT_LOGGING_RULES", "qt.text.font.db=false")
 
+def _crash_log(kind, err, tb):
+    """An error in a button or timer is written to crash.log; without this PyQt6 closes the whole app."""
+    import os, traceback
+    try:
+        with open(os.path.join(os.path.expanduser("~"), "bayannor-crash.log"), "a", encoding="utf-8") as f: f.write("".join(traceback.format_exception(kind, err, tb)))
+    except OSError: pass
+sys.excepthook = _crash_log
+try:                                                        # a hard crash (no Python error) is written to the same file
+    import faulthandler; faulthandler.enable(open(os.path.join(os.path.expanduser("~"), "bayannor-crash.log"), "a"))
+except Exception: pass
+
 def main():
     from PyQt6.QtCore import QLockFile, Qt
     from PyQt6.QtWidgets import QApplication, QMessageBox
