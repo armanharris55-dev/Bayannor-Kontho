@@ -1,43 +1,103 @@
-﻿{
-  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
-  "releases": [
-    {
-      "version": "2.24",
-      "date": "2026-12-21",
-      "changes": [
-        "The toolbar remembers its size. Put the cursor on its left or right end and drag: outwards shows the words, inwards leaves icons only, and it opens the same way next time."
-      ]
-    },
-    {
-      "version": "2.20",
-      "date": "2026-12-19",
-      "changes": [
-        "Key list: real tables, much more detail (a note for every special key, 19 verified typing examples, the rules), and a language switch বাংলা / English at the top of the window.",
-        "Voice mode and Translate my voice are now open for everybody. Voice commands stay under construction.",
-        "New in Settings, Voice models: choose the English voice quality (Fast, Better, Best). Best uses the large turbo model for much more accurate English.",
-        "Typing: the dot of য় ড় ঢ় now stays with its letter when ে is typed first."
-      ]
-    },
-    {
-      "version": "2.15",
-      "date": "2026-12-18",
-      "changes": [
-        "Keyboard: the Right Alt layer of the number row now has the Bengali currency and fraction signs (৴ ৵ ৶ ৷ ৸ ৹ ৲).",
-        "Reph works the Bijoy way: type the consonant, then Shift+A, and র্ is put in front of it (ম then Shift+A gives র্ম). You can switch this off in Settings, Typing.",
-        "About page: no moving orb, no coloured top lines on the boxes, plain square boxes.",
-        "Settings, Admin (admin build only): who has the app open now and for how long, a date range filter, days active in the period, and your own admin IDs."
-      ]
-    },
-    {
-      "version": "2.14",
-      "date": "2026-12-18",
-      "changes": [
-        "Voice typing answers faster: the line to Gemini is opened while you speak, the offline engine uses more of the CPU, and the Siri-style animation and spoken replies are gone. The top bar just says Typing, then Translating.",
-        "Unicode typing works Bijoy Bayanno style: type ে ি ৈ first, then the letter (ে then ক gives কে).",
-        "The full key list has its own window: a Key list row in the Language list.",
-        "The toolbar always shows icons only and never fades by itself.",
-        "A fresh, more colourful look for Settings and the About page."
-      ]
-    }
-  ]
+{
+ "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
+ "releases": [
+  {
+   "version": "2.9.4",
+   "date": "2026-12-15",
+   "changes": [
+    "Voice commands (Bangla and English), switched OFF until you turn them on in Settings, Voice commands. Say your name first, for example 'কণ্ঠ, এক্সেল খোলো'.",
+    "Selecting text no longer gets in the way of copying: the app checks for a selection without writing to your clipboard, waits while Ctrl / Shift / Alt are held, and never replaces something you copied yourself.",
+    "The translation card has language boxes: change the language right there and it translates again, no need to go to the toolbar. The toolbar follows your choice.",
+    "Apps: open or close Excel, Chrome, Camera and any app in the Start Menu; search apps, then 'open 1'. Windows: minimise, maximise, close, snap left or right, split screen, show desktop, screenshot.",
+    "PC: screen off, lock, volume up / down / mute, play / pause / next song. Shut down, restart, sleep and sign out always ask first (say yes or no) and wait 10 seconds so you can stop them.",
+    "When a command is not understood, the bubble shows what was heard so you can say it again. Nothing you say is saved.",
+    "Settings is shorter: Hotkeys and Typing are one page, Translation sits with Voice mode, and a new Voice commands page was added.",
+    "The start-up screen is bigger and always shows the full Bangla name. The name in Settings sits on two lines so it is never cut off.",
+    "Lighter at idle: the app gives unused memory back to Windows every few seconds and wakes up less often."
+   ]
+  },
+  {
+   "version": "2.9.3",
+   "date": "2026-12-15",
+   "changes": [
+    "Much lower memory: the voice model loads only when you speak (while you are speaking, so no waiting) and leaves RAM after about a minute",
+    "Only one voice model is kept in memory at a time; the English Medium memory error is fixed",
+    "A close (X) button on the Typing / Translating pill: press it and nothing is typed",
+    "The small tab on the right edge is slimmer and has a click animation",
+    "Settings opens even when it was minimized"
+   ]
+  },
+  {
+   "version": "2.9.2",
+   "date": "2026-12-15",
+   "changes": [
+    "New name: Bayannor Kontho (বায়ান্নর কন্ঠ), with the new logo",
+    "Toolbar is square. A small tab on the right edge of the screen is always there: arrow to open, X to hide",
+    "Much lighter: smaller download, the graphics card is not used unless you choose it, and the voice and translation models are released from memory when idle",
+    "Privacy and security: dictated text is no longer written to the log, the Gemini key is stored encrypted, updates are verified again before they run"
+   ]
+  },
+  {
+   "version": "2.9",
+   "date": "2026-12-14",
+   "changes": [
+    "Select text with a mouse or touch pad and let go: the Translate button now appears reliably (the right-click button is gone)",
+    "Toolbar: the collapsed logo stays on the left edge; the open bar always appears at the top centre; it tucks away while Settings is open",
+    "Typing settings tidied: the long key list is hidden until you ask for it",
+    "How to use Bayannor Kontho: a picture for every toolbar part and for translating selected text"
+   ]
+  },
+  {
+   "version": "2.8",
+   "date": "2026-12-14",
+   "changes": [
+    "Select text and let go of the mouse: a Translate button appears (or translate automatically; choose in Settings, Translation)",
+    "Translation card: drag it anywhere, resize it (size is remembered), and read earlier translations with History",
+    "Toolbar is shorter, with separate width and height sliders; text fits the size",
+    "Offline translation pack (about 2.5 GB) and voice models download by themselves in the background, only once",
+    "New How to use Bayannor Kontho guide with pictures, part by part (tray menu, toolbar menu)"
+   ]
+  },
+  {
+   "version": "2.5",
+   "date": "2026-12-13",
+   "changes": [
+    "New logo and brand fonts (Bungee and Baloo Da 2)",
+    "Cleaner Settings with toggle switches and a redesigned About page",
+    "Update pop-up with a sound appears as soon as a new version is out",
+    "New start-up screen: shows the update and lets you click Update now",
+    "Translate: result card above selected text on web pages, instant replace in text boxes",
+    "New Study pad: type on one side, translation appears on the other",
+    "Small Translate button appears when you right-click selected text",
+    "Translator pad (renamed), update screen with Minimize"
+   ]
+  },
+  {
+   "version": "2.4",
+   "date": "2026-12-13",
+   "changes": [
+    "Toolbar language menu now has English, Unicode (Bijoy) and Banglish",
+    "Full Bijoy 52 and Banglish key guides inside Settings, Typing",
+    "Simpler Settings with its own Updates page",
+    "Developer and social links in Settings"
+   ]
+  },
+  {
+   "version": "2.3",
+   "date": "2026-12-12",
+   "changes": [
+    "Banglish typing: type ami, get আমি",
+    "Bijoy 52 layout matched to the printed Bijoy chart",
+    "Full-screen start-up screen",
+    "Gemini AI for more accurate voice and translation"
+   ]
+  },
+  {
+   "version": "1.0",
+   "date": "2026-12-01",
+   "changes": [
+    "First release of Bayannor Kontho: voice typing, Bijoy Unicode keyboard, translation"
+   ]
+  }
+ ]
 }

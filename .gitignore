@@ -7,10 +7,5 @@ models/
 __pycache__/
 *.pyc
 build_log.txt
-bayannor.ico
+july36.ico
 run_update.bat
-
-# admin build: private files, never uploaded
-bayannor_kontho/_admin_build.py
-bayannor_kontho/_admin_build.py.hold
-admin_token.txt

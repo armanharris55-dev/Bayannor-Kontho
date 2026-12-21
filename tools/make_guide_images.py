@@ -8,8 +8,8 @@ from PyQt6.QtWidgets import QApplication, QMenu, QWidget
 from PyQt6.QtGui import QPainter, QColor, QPixmap, QFont, QPen
 from PyQt6.QtCore import Qt, QPoint, QRect, QTimer
 app = QApplication.instance() or QApplication([])
-from bayannor_kontho import i18n, settings
-from bayannor_kontho.ui import theme
+from july36 import i18n, settings
+from july36.ui import theme
 try: theme.load_fonts()
 except Exception: pass
 
@@ -31,9 +31,9 @@ def make(lang, out):
     os.makedirs(out, exist_ok=True); i18n.set_lang(lang)
     cfg = dict(settings.DEFAULTS); cfg.update(ui_lang=lang, mode="offline", first_run=False, autohide=False, collapse_after=0, hide_after=0)
     save = lambda n, pm: pm.save(os.path.join(out, n + ".png"))
-    from bayannor_kontho.ui.toolbar import Toolbar, LangPopup, TranslatePopup
+    from july36.ui.toolbar import Toolbar, LangPopup, TranslatePopup
     tb = Toolbar(cfg); tb.show(); pump(); cells = tb.cells(); M = 14
-    from bayannor_kontho.ui import toolbar as TBm
+    from july36.ui import toolbar as TBm
     M = getattr(TBm, "M", 14)
     base = tb.grab(); save("toolbar", on_desk(base, pad=10))
     order = ["handle", "lang", "mode", "tr", "mic", "hist", "gear", "toggle"]
@@ -56,12 +56,12 @@ def make(lang, out):
         except Exception as e: print("skip", nm, e)
     tb.close()
     # tray menu
-    from bayannor_kontho.ui import icons, style
+    from july36.ui import icons, style
     I = lambda n: icons.icon(n, "#14251a", 18); T = i18n.t; m = QMenu(); m.setStyleSheet(style.controls(13))
     m.addAction(I("panel-left-close"), T("Show toolbar")); m.addAction(I("book-open"), T("How to use Bayannor Kontho")); m.addAction(I("languages"), T("Translator pad")); m.addAction(I("history"), T("History")); m.addAction(I("settings"), T("Settings"))
     m.addAction(I("refresh-cw"), T("Check for updates")); m.addSeparator(); m.addAction(I("power"), T("Quit")); m.ensurePolished(); m.resize(m.sizeHint()); save("tray_menu", on_desk(m.grab(), pad=14))
     # translate card + chip
-    from bayannor_kontho.ui.translate_ui import TranslateCard, TranslateChip
+    from july36.ui.translate_ui import TranslateCard, TranslateChip
     ch = TranslateChip(300, 200); pump(); chp = ch.grab(); ch.close()
     card = TranslateCard("Hello, how are you today? I hope you are doing well.", "হ্যালো, আজ আপনি কেমন আছেন? আশা করি আপনি ভালো আছেন।", "en", "bn", "offline", True, (100, 100, 10, 10), dict(cfg)); card.show(); pump(); cp = card.grab(); save("card", on_desk(cp, pad=12))
     try:

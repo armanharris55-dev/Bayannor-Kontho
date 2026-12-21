@@ -2,8 +2,8 @@
 Run once before RUN_ME.bat:   .venv\\Scripts\\python.exe fetch_models.py
 (Without this the app downloads the Bangla model on first launch instead. Note: Bangla ~1.5 GB + English small ~0.5 GB.)"""
 import os, sys
-from bayannor_kontho.stt import MODELS
-from bayannor_kontho.hf import hf_download
+from july36.stt import MODELS
+from july36.hf import hf_download
 here = os.path.dirname(os.path.abspath(__file__))
 for key in ("bn", "small"):
     dest = os.path.join(here, "models", key)

@@ -3,7 +3,7 @@ sounddevice
 pyperclip
 PyQt6
 ctranslate2
-tokenizers>=0.21,<0.22
+tokenizers
 sentencepiece
 huggingface_hub
 pyinstaller

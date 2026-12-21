@@ -39,7 +39,7 @@ The toolbar has a **Mode** button (click = switch; also Settings > Gemini AI > M
 Every start Bayannor Kontho asks GitHub for a newer release while the start-up screen is showing. If there is one, it is downloaded right there (progress on the splash), verified (size, SHA-256, MZ header) and installed silently; the app restarts by itself. **Esc** on the splash skips it (you are asked later). No internet or any error: the app just starts. Turn off in Settings > General > Updates. While running, it re-checks every 6 hours.
 
 ## Name, logo, About links
-* Display name: **Bayannor Kontho**. Technical name: `BayannorKontho` (exe; the data folder `%APPDATA%\Bayannor Kontho` keeps its old name so nobody re-downloads the models; `Bayannor-Kontho-Windows-Setup-x64.exe`). To rename again: `bayannor_kontho/__init__.py` (APP_NAME / BRAND) + the installer scripts.
+* Display name: **Bayannor Kontho**. Technical name: `BayannorKontho` (exe; the data folder `%APPDATA%\Bayannor Kontho` keeps its old name so nobody re-downloads the models; `Bayannor-Kontho-Windows-Setup-x64.exe`). To rename again: `july36/__init__.py` (APP_NAME / BRAND) + the installer scripts.
 * Logo: `assets\logo.png` (green badge, red disc, "36", paint drips; made by `python tools\make_logo.py`). Replace it with your own artwork any time.
 * About page content and links (website, Instagram, Facebook, custom website order, developer portfolio) live in `assets\about.json`.
 * Auto-update: push a git tag such as `v1.1`; GitHub Actions builds and attaches `Bayannor-Kontho-Windows-Setup-x64.exe` to the release; the app offers the update.
@@ -58,10 +58,9 @@ Every start Bayannor Kontho asks GitHub for a newer release while the start-up s
 | Switch language | Dropdown, or **Ctrl+Shift+L** |
 | Translate voice | Translate button → pick From / To → tick *Translate my voice*. |
 | Translate typed text | Select the text, press **Ctrl+Shift+T**: the selection is replaced by the translation. |
-| Bangla keyboard chart | Settings ▸ *Show the Bangla keyboard chart*: what every key types (normal / Shift / Right Alt). Different from the layout you know? Settings ▸ *Edit key layout file* and change single keys; no rebuild needed. |
+| Bangla keyboard chart | Settings ▸ *Show the Bangla keyboard chart*: what every key types (normal / Shift / Right Alt). Different from the layout you know (e.g. Bijoy)? Settings ▸ *Edit key layout file* and change single keys; no rebuild needed. |
 | History (clock icon) | Everything you dictated/translated (also in the tray menu). Copy result / original. |
 | Move the toolbar | Press and drag it from **anywhere**; a plain click still presses the buttons. |
-| Make the toolbar narrower / wider | Put the cursor on the **left or right end** of the bar (the cursor turns into ↔), then drag. Narrow enough and the words hide, leaving **icons only** (hover an icon for its name). Double-click an end, or right-click > *Show only icons*, to switch quickly. |
 | Settings (gear) | Hotkeys (click, then press the keys), microphone + **Test** button (shows the level), model size, CPU/GPU, start with Windows, toolbar size, translation pack, permissions status. |
 
 ## Translation
@@ -70,14 +69,14 @@ Every start Bayannor Kontho asks GitHub for a newer release while the start-up s
 * Voice translation uses Whisper to recognise the *From* language, so it must be a language Whisper supports (Odia/Zulu are not).
 
 ## Project layout
-`main.py` entry · `bayannor_kontho/ui` toolbar, splash, settings · `bayannor_kontho/audio` microphone · `bayannor_kontho/stt` faster-whisper ·
-`bayannor_kontho/keyboard` hook, Bangla layout, text injection · `bayannor_kontho/translate` · `bayannor_kontho/settings` config · `assets/`.
-Config + log: `%APPDATA%\Bayannor Kontho\config.json`, `log.txt` (models already downloaded by the earlier test build, folder `%APPDATA%\Katha`, are re-used).
+`main.py` entry · `july36/ui` toolbar, splash, settings · `july36/audio` microphone · `july36/stt` faster-whisper ·
+`july36/keyboard` hook, Bangla layout, text injection · `july36/translate` · `july36/settings` config · `assets/`.
+Config + log: `%APPDATA%\July36\config.json`, `log.txt` (models already downloaded by the earlier test build, folder `%APPDATA%\Katha`, are re-used).
 
 ## Known limits
 * Elevated (Administrator) windows block injected keys: Bayannor Kontho shows a message; run Bayannor Kontho as administrator to type there.
 * Unicode injection works in browsers, WhatsApp, Office, VS Code, Notepad. Some old terminals ignore Unicode input; voice uses paste (Ctrl+V), which they accept.
-* Kar order: type the consonant first, then the kar, exactly as Unicode stores it (ে + া becomes ো by itself). Unicode typing also works for other languages: Settings, Typing, *Unicode typing language* (they use the Windows keyboard layout).
+* Kar order: by default Bijoy-style (type ি ে ৈ BEFORE the consonant; ে + া becomes ো); switch to Unicode order in Settings ▸ Unicode typing. Conjuncts: consonant + hasanta (g key) + consonant; reph = র + hasanta + consonant.
 
 ## Licences (important before selling)
 * **PyQt6 is GPL v3 / commercial.** A closed-source commercial product needs a Riverbank commercial licence, or the UI must be moved to PySide6 (LGPL).
