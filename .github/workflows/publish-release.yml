@@ -25,11 +25,7 @@ jobs:
         run: |
           (Get-Content build_all.ps1) | Where-Object { $_ -notmatch 'Read-Host' } | Set-Content build_all.ps1   # no "press Enter" in CI
           .\build_all.ps1
-      - name: Also publish the old file name (so apps installed before the rename can still update)
-        shell: pwsh
-        run: Copy-Item installer/Bayannor-Kontho-Windows-Setup-x64.exe installer/July36-Windows-Setup-x64.exe
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             installer/Bayannor-Kontho-Windows-Setup-x64.exe
-            installer/July36-Windows-Setup-x64.exe
