@@ -20,7 +20,7 @@ class Splash(QWidget):
         s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); s.setMouseTracking(True)
         s.target, s.disp, s.text, s.t0, s.leaving, s.t_leave = 0.0, 0.0, i18n.t("Starting…"), time.time(), False, 0.0
         s.offer, s.hit, s.hover, s.downloading = None, {}, None, False
-        scr = QGuiApplication.primaryScreen().availableGeometry(); w = int(min(860, scr.width() * 0.72)); s.resize(w, int(w * 0.62)); s.move(scr.center() - s.rect().center()); s.setWindowTitle(BRAND)
+        scr = QGuiApplication.primaryScreen().availableGeometry(); w = int(min(460, scr.width() * 0.38)); s.resize(w, int(w * 0.62)); s.move(scr.center() - s.rect().center()); s.setWindowTitle(BRAND)
         r = random.Random(36); s.bits = [(r.choice(GLYPHS), r.random(), r.random(), 0.16 + r.random() * 0.34, r.random() * 6.28, 0.05 + r.random() * 0.07, r.uniform(-14, 14)) for _ in range(26)]
         s.tm = QTimer(s); s.tm.timeout.connect(s._tick); s.tm.start(33); s.show()
     def progress(s, pct, text=None):
@@ -78,10 +78,10 @@ class Splash(QWidget):
         p.setBrush(CARD); p.setPen(QPen(QColor("#14301f"), 2.2 * k)); p.drawRoundedRect(card, 6 * k, 6 * k)
         p.setPen(RED); p.setFont(font(SERIF, 26 * k, True)); p.drawText(QRectF(cx + 14 * k, cy + 6 * k, 48 * k, 38 * k), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, "ক")
         p.setPen(GOLD); p.drawText(QRectF(cx + cw - 62 * k, cy + 6 * k, 48 * k, 38 * k), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, "অ")
-        p.setPen(RED); p.setFont(font(SERIF, 10.5 * k, False, False, 2.6 * k)); p.drawText(QRectF(cx, cy + 16 * k, cw, 18 * k), Qt.AlignmentFlag.AlignCenter, i18n.t("VOICE TYPING · EST. 2026"))
+        p.setPen(RED); p.setFont(font(SERIF, 10.5 * k, False, False, 2.6 * k)); p.drawText(QRectF(cx, cy + 16 * k, cw, 18 * k), Qt.AlignmentFlag.AlignCenter, i18n.t("TYPING + TRANSLATOR"))
         s._wordmark(p, QRectF(cx, cy + 36 * k, cw, 80 * k), 54 * k)
         p.setPen(QPen(RED, 2.4 * k, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)); sw = QPainterPath(); sw.moveTo(cx + cw * 0.3, cy + 117 * k); sw.quadTo(cx + cw * 0.5, cy + 124 * k, cx + cw * 0.7, cy + 117 * k); p.drawPath(sw)
-        p.setPen(INK); p.setFont(font(SERIF, 14.5 * k, False, True)); p.drawText(QRectF(cx, cy + 126 * k, cw, 26 * k), Qt.AlignmentFlag.AlignCenter, i18n.t("Speak in any tongue. Watch it type."))
+        p.setPen(INK); p.setFont(font(SERIF, 14.5 * k, False, True)); p.drawText(QRectF(cx, cy + 126 * k, cw, 26 * k), Qt.AlignmentFlag.AlignCenter, i18n.t("Type easily. Translate quickly."))
         bx, by, bw, bh, n, gap = cx + 38 * k, cy + 168 * k, cw - 76 * k, 14 * k, 10, 4 * k
         s.hit = {}
         if s.offer:                                                                                     # ---- update offer: Update now / Minimize

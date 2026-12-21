@@ -4,6 +4,7 @@ Ctrl / Alt / Win shortcuts are never touched (the left Alt is only *observed* fo
 import sys, threading, time, traceback
 from . import inject
 import os
+import re
 from .layout import effective, ROWS
 from .phonetic import transliterate
 from .suggest import candidates
@@ -25,6 +26,7 @@ def parse(chord):
 def nice(chord): return "+".join(NICE.get(p, p.upper() if len(p) > 1 else p.upper()) for p in chord.split("+") if p)
 
 PRE_KAR = "\u09bf\u09c7\u09c8"            # ি ে ৈ are written BEFORE the consonant in Bijoy-style (visual) typing
+CLUSTER = re.compile("(?:\u09b0\u09cd)?[\u0995-\u09b9\u09dc-\u09df]\u09bc?(?:\u09cd[\u0995-\u09b9\u09dc-\u09df]\u09bc?)*[\u09be-\u09cc\u0981]*$")     # the last letter group typed
 # a kar typed where no consonant comes before it stands for the whole vowel: ি->ই  ী->ঈ  ু->উ  ূ->ঊ  ৃ->ঋ  ে->এ  ৈ->ঐ  া->আ  ো->ও  ৌ->ঔ
 KAR_VOWEL = {"\u09bf": "\u0987", "\u09c0": "\u0988", "\u09c1": "\u0989", "\u09c2": "\u098a", "\u09c3": "\u098b", "\u09c7": "\u098f",
              "\u09c8": "\u0990", "\u09be": "\u0986", "\u09cb": "\u0993", "\u09cc": "\u0994"}
@@ -46,7 +48,7 @@ class Hook:
         s.ks, s.kar, s.ws, s.lc = "idle", "", "start", ""      # kar state, waiting kar, word state (start|in|unk), last typed char
         s.reload(); s.thread = None
     def reload(s):
-        s.ptt = parse(s.cfg.get("ptt", "lalt"))
+        s.ptt = []                    # voice typing is switched off: no push-to-talk key
         s.hot = {"lang": parse(s.cfg.get("hk_lang", "")), "translate": parse(s.cfg.get("hk_translate", "")), "command": parse(s.cfg.get("hk_command", ""))}
         s.mode = s.cfg.get("lang", "uni"); s.visual = s.cfg.get("kar_order", "visual") == "visual"; s.ks = "idle"
         s.banglish = s.cfg.get("layout", "bijoy") == "banglish"; s.pbuf = s.pout = ""
@@ -72,13 +74,15 @@ class Hook:
 
     # ---- Unicode Bangla output with Bijoy-style visual kar order ----
     def _out(s, text):
+        s.tail = (getattr(s, "tail", "") + text)[-24:]
         inject.send_unicode(text); s.lc = text[-1] if text else s.lc; s.ws = "in" if is_word(s.lc) else "start"
-    def _bs(s): inject.tap(0x08)
+    def _bs(s): s.tail = getattr(s, "tail", "")[:-1]; inject.tap(0x08)
     def _emit_kar(s):
         """A kar that no consonant followed: at the start of a word it is the full vowel (ই এ ঐ), otherwise the bare sign."""
         k = s.kar; s._out((KAR_VOWEL.get(k) or k) if s.ws == "start" else k)
     def _flush(s, unk=False):
         """Any key that is not part of a syllable ends the syllable: emit a kar that is still waiting."""
+        s.tail = ""
         if s.ks == "wait":
             try: s._emit_kar()
             except Exception: pass
@@ -87,6 +91,16 @@ class Hook:
             except Exception: pass
         s.ks = "idle"; s.ws = "unk" if unk else "start"; s.lc = ""; s.pbuf = s.pout = ""
     def _type(s, ch):
+        """Bijoy-style fixes: reph typed after the letter, and ্য / ্র typed after a ি ে ৈ, go to the right place."""
+        m = CLUSTER.search(getattr(s, "tail", "")) if s.ks != "wait" else None
+        if m and ch == "র্" and not m.group(0).startswith("র্"):
+            clu = m.group(0)
+            for _ in clu: s._bs()
+            s._out("র্" + clu); return
+        if m and len(ch) > 1 and ch.startswith("্") and m.group(0)[-1] in PRE_KAR:
+            kar = m.group(0)[-1]; s._bs(); s._out(ch + kar); return
+        s._type_key(ch)
+    def _type_key(s, ch):
         """Type one Bangla character. Visual order: ি ে ৈ typed first are placed after the consonant (cluster)."""
         if ch in KAR_VOWEL and s.lc == "্" and s.ks == "idle":
             # Hasanta (G key) then a kar key = the whole independent vowel, the way Bijoy users type it: ্+ি -> ই, ্+ী -> ঈ, ্+ু -> উ, ্+ে -> এ ...
@@ -114,7 +128,7 @@ class Hook:
         while n < min(len(old), len(new)) and old[n] == new[n]: n += 1
         for _ in range(len(old) - n): s._bs()
         if new[n:]: s._out(new[n:])
-        s.pout = new; s.cands = candidates(s.pbuf); s.ci = 0; s._suggest()
+        s.pout = new; s.cands = candidates(s.pbuf, s.cfg.get("shortcuts")); s.ci = 0; s._suggest()
     def _suggest(s):
         f = getattr(s.cb, "suggest", None)
         if f: f(list(s.cands) if s.pbuf else [], s.ci)

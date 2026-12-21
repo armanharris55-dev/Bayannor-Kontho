@@ -1,7 +1,10 @@
 import math, sys, time
 from PyQt6.QtCore import Qt, QRect, QRectF, QPoint, QPointF, QTimer, QPropertyAnimation, QEasingCurve, pyqtSignal
 from PyQt6.QtGui import QPainter, QCursor, QGuiApplication, QFontMetrics, QColor, QPen
-from PyQt6.QtWidgets import QWidget, QListWidget, QListWidgetItem, QCheckBox, QPushButton, QLabel, QVBoxLayout, QHBoxLayout, QMenu
+import os
+from ..keyboard.layout import effective
+from ..settings import DATA
+from PyQt6.QtWidgets import QDialog, QLineEdit, QListWidget, QMessageBox, QGridLayout, QScrollArea, QStackedWidget, QFrame, QHBoxLayout, QVBoxLayout, QPushButton, QInputDialog, QWidget, QListWidget, QListWidgetItem, QCheckBox, QPushButton, QLabel, QVBoxLayout, QHBoxLayout, QMenu
 from .theme import *
 from . import icons, style
 from ..translate import langs
@@ -30,10 +33,12 @@ def _lmb_down():
     if not IS_WIN: return False
     import ctypes; return bool(ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000)
 
-DARK_MENU = ("QMenu{background:#17222f;border:1px solid #4a5a6e;padding:3px;color:#eef4fb;font-size:12px}"
-             "QMenu::item{padding:5px 18px 5px 8px;border-radius:4px;background:transparent;color:#eef4fb}"
-             "QMenu::item:selected{background:#1f5aa6}QMenu::item:disabled{color:#6f8197}"
+DARK_MENU = ("QMenu{background:#ffffff;border:1px solid #d5dae0;padding:3px;color:#17222f;font-size:12px}"
+             "QMenu::item{padding:5px 18px 5px 8px;border-radius:4px;background:transparent;color:#17222f}"
+             "QMenu::item:selected{background:#e7f0fb}QMenu::item:disabled{color:#6f8197}"
              "QMenu::separator{height:1px;background:#3a4a5e;margin:3px 6px}")
+
+from ..keyboard import inject
 
 class Popup(QWidget):
     """Floating rounded panel that never steals keyboard focus from the app you are typing in."""
@@ -51,7 +56,7 @@ class Popup(QWidget):
     def draw(s, p): pass
 
 class LangPopup(Popup):
-    chosen = pyqtSignal(str); FILL = QColor("#17222f"); EDGE = QColor("#4a5a6e")
+    chosen = pyqtSignal(str); FILL = QColor("#ffffff"); EDGE = QColor("#d5dae0")
     def __init__(s, cur, k):
         s.k = k; s.row = int(52 * k); super().__init__(int(236 * k), len(LANG_ITEMS) * s.row + int(12 * k)); s.cur = cur; s.hov = -1; s.setMouseTracking(True)
     def draw(s, p):
@@ -60,8 +65,8 @@ class LangPopup(Popup):
             main, sub = tr(main), tr(sub)
             r = QRectF(pad, pad + i * R, s.box.width() - 2 * pad, R)
             if key == s.cur: p.setBrush(QColor("#1f5aa6")); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(r, 9 * k, 9 * k)
-            elif i == s.hov: p.setBrush(QColor("#31445a")); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(r, 9 * k, 9 * k)
-            p.setPen(QColor("#ffffff") if key == s.cur else QColor("#eef4fb")); p.setFont(font(SANS, 14.5 * k, True)); p.drawText(QRectF(r.x() + 14 * k, r.y() + 8 * k, r.width() - 50 * k, 20 * k), Qt.AlignmentFlag.AlignVCenter, main)
+            elif i == s.hov: p.setBrush(QColor("#e7edf4")); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(r, 9 * k, 9 * k)
+            p.setPen(QColor("#ffffff") if key == s.cur else QColor("#17222f")); p.setFont(font(SANS, 14.5 * k, True)); p.drawText(QRectF(r.x() + 14 * k, r.y() + 8 * k, r.width() - 50 * k, 20 * k), Qt.AlignmentFlag.AlignVCenter, main)
             p.setPen(QColor("#b5c6da") if key == s.cur else QColor("#8fa3b8")); p.setFont(font(SANS, 11 * k)); p.drawText(QRectF(r.x() + 14 * k, r.y() + 28 * k, r.width() - 50 * k, 16 * k), Qt.AlignmentFlag.AlignVCenter, sub)
             if key == s.cur: p.drawPixmap(int(r.right() - 32 * k), int(r.center().y() - 9 * k), icons.pixmap("check", "#ffffff", 18 * k, 2.6))
     def _idx(s, e): return int((e.position().y() - 6 * s.k) // s.row)
@@ -100,7 +105,7 @@ class TranslatePopup(Popup):
                 if row[0] == "auto" and lw is s.lt: continue
                 it = QListWidgetItem(tr(row[1])); it.setData(Qt.ItemDataRole.UserRole, row[0]); lw.addItem(it)
         v.addLayout(cols, 1)
-        s.cv = QCheckBox(tr("Translate my voice as I speak")); s.cv.setFocusPolicy(Qt.FocusPolicy.NoFocus); v.addWidget(s.cv)
+        s.cv = QCheckBox(tr("Translate my voice as I speak")); s.cv.setFocusPolicy(Qt.FocusPolicy.NoFocus); s.cv.hide()                              # voice is switched off
         s.hint = QLabel(); s.hint.setWordWrap(True); s.hint.setStyleSheet(f"color:{MUTED_HEX};font-size:{fs - 1}px"); v.addWidget(s.hint)
         sb = QPushButton("  " + tr("Translator pad")); sb.setIcon(icons.icon("languages", INK_HEX, 16 * k)); sb.setFocusPolicy(Qt.FocusPolicy.NoFocus); sb.setCursor(Qt.CursorShape.PointingHandCursor); sb.setMinimumHeight(S(36)); sb.clicked.connect(s.study.emit); v.addWidget(sb)
         s.refresh()
@@ -161,30 +166,115 @@ class Bubble(Popup):
             xr = s._xrect(); p.setBrush(QColor("#eef1ee") if not s.xhov else QColor("#f9d6d9")); p.setPen(Qt.PenStyle.NoPen); p.drawEllipse(xr); p.drawPixmap(int(xr.center().x() - 7 * k), int(xr.center().y() - 7 * k), icons.pixmap("x", RED_HEX if s.xhov else MUTED_HEX, 14 * k, 2.6))
 
 class SuggestPopup(Popup):
-    """Numbered spelling suggestions while typing Banglish; Tab moves down the list."""
+    """White list of up to 6 numbered suggestions; the + on top saves a shortcut word."""
     def __init__(s, k):
-        s.k = k; super().__init__(int(190 * k), int(40 * k)); s.words, s.i = [], 0
+        s.k = k; super().__init__(int(190 * k), int(40 * k)); s.words, s.i, s.tb = [], 0, None
         s.t = QTimer(s); s.t.setSingleShot(True); s.t.timeout.connect(s.hide)
     def show_words(s, tb, words, i):
-        if len(words) < 2: s.hide(); return
-        s.words, s.i = words, i; k = s.k
-        w = max(int(60 * k), max(QFontMetrics(font(SANS, 11.5 * k)).horizontalAdvance(x) for x in words) + int(24 * k)); h = int((len(words) * 17 + 4) * k)
+        if len(words) < 2:
+            if not s.geometry().contains(QCursor.pos()): s.hide()      # a click on + must not lose the popup
+            return
+        s.tb, s.words, s.i = tb, words, i; k = s.k
+        w = max(int(92 * k), max(QFontMetrics(font(SANS, 12 * k)).horizontalAdvance(x) for x in words) + int(30 * k)); h = int((len(words) * 19 + 22) * k)
         s.box = QRect(M, M, w, h); s.resize(w + 2 * M, h + 2 * M)
-        if tb.isVisible(): s.place(tb, 3, int(40 * k))
+        if tb.isVisible(): s.place(tb, 3, int(20 * k))
         else:
             a = QGuiApplication.primaryScreen().availableGeometry(); s.move(a.center().x() - s.width() // 2, a.top() + 40)
         s.show(); s.raise_(); s.update(); s.t.start(5000)
     def paintEvent(s, e):
-        p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.translate(M, M); k, w = s.k, s.box.width()
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(23, 34, 47, 165)); p.drawRoundedRect(QRectF(0, 0, w, s.box.height()), 4, 4)     # see-through panel
+        p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); k, w = s.k, s.box.width()
+        surface(p, s.box, 3, QColor(255, 255, 255, 240), QColor("#d5dae0"), True, M); p.translate(M, M)
+        p.setPen(MUTED); p.setFont(font(SANS, 10 * k)); p.drawText(QRectF(7 * k, 0, w - 24 * k, 19 * k), Qt.AlignmentFlag.AlignVCenter, s.words[-1])     # what you typed
+        p.setPen(QColor("#1f5aa6")); p.setFont(font(SANS, 14 * k, True)); p.drawText(QRectF(0, 0, w - 7 * k, 19 * k), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, "+")
         for n, word in enumerate(s.words):
-            r = QRectF(2, (2 + n * 17) * k, w - 4, 17 * k)
-            if n == s.i: p.fillRect(r, QColor(31, 90, 166, 215))
-            p.setFont(font(SANS, 9 * k)); p.setPen(QColor(255, 255, 255, 150)); p.drawText(r.adjusted(4 * k, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, digits(str(n + 1)))
-            p.setFont(font(SANS, 11.5 * k)); p.setPen(WHITE); p.drawText(r.adjusted(15 * k, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, word)
+            r = QRectF(2, (20 + n * 19) * k, w - 4, 19 * k)
+            if n == s.i: p.fillRect(r, QColor("#e3eefc"))
+            p.setFont(font(SANS, 9 * k)); p.setPen(MUTED); p.drawText(r.adjusted(5 * k, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, str(n + 1))
+            p.setFont(font(SANS, 12 * k)); p.setPen(INK); p.drawText(r.adjusted(18 * k, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, word)
+    def mousePressEvent(s, e):
+        if e.position().y() - M < 20 * s.k and s.tb: s.hide(); s.tb.add_shortcut()
+
+class ShortcutDialog(QDialog):
+    """Save your own words: type the short key, Tab in the suggestion box gives the full text."""
+    def __init__(s, tb):
+        super().__init__(None, Qt.WindowType.WindowStaysOnTopHint); s.tb = tb; s.setWindowTitle("Bayannor Kontho: My words"); s.setFixedWidth(360)
+        s.setStyleSheet("QDialog{background:#ffffff}QLabel{color:#17222f}QLineEdit,QListWidget{background:#ffffff;color:#17222f;border:1px solid #cdd4dc;border-radius:4px;padding:6px}"
+                        "QPushButton{background:#f4f6f8;color:#17222f;border:1px solid #cdd4dc;border-radius:4px;padding:7px 14px}QPushButton#go{background:#1f5aa6;color:#ffffff}")
+        v = QVBoxLayout(s); v.setContentsMargins(18, 16, 18, 16); v.setSpacing(8); v.addWidget(QLabel("<b style='font-size:15px'>Add your own word</b>"))
+        s.key = QLineEdit(); s.key.setPlaceholderText("Short key, letters only (example: mda)"); v.addWidget(s.key)
+        s.val = QLineEdit(); s.val.setPlaceholderText("Full text (your name, address, reply)"); v.addWidget(s.val)
+        add = QPushButton("Save"); add.setObjectName("go"); add.clicked.connect(s.save); v.addWidget(add)
+        s.msg = QLabel(""); v.addWidget(s.msg); s.items = QListWidget(); s.items.setFixedHeight(120); v.addWidget(s.items)
+        rm = QPushButton("Delete selected"); rm.clicked.connect(s.delete); v.addWidget(rm); s.fill()
+    def fill(s):
+        s.items.clear(); s.items.addItems([f"{k}  →  {x if isinstance(x, str) else '  |  '.join(x)}" for k, x in s.tb.cfg.get("shortcuts", {}).items()])
+    def save(s):
+        k, x = s.key.text().strip().lower(), s.val.text().strip()
+        if not (k.isascii() and k.isalpha() and x): s.msg.setText("Use English letters for the key, and fill both boxes."); return
+        d = s.tb.cfg.setdefault("shortcuts", {}); old = d.get(k, []); old = [old] if isinstance(old, str) else old
+        if len(old) >= 7: s.msg.setText("This key already has 7 texts."); return
+        d[k] = old + [x] if x not in old else old; s.tb.shortcut_added.emit(); s.val.clear(); s.msg.setText("Saved ✓"); s.fill()
+    def delete(s):
+        it = s.items.currentItem()
+        if it: s.tb.cfg["shortcuts"].pop(it.text().split("  →  ")[0], None); s.tb.shortcut_added.emit(); s.fill()
+
+class PickPanel(Popup):
+    """Emoji, symbols and an on-screen Bangla keyboard. Never takes focus, so a click types into the person's app."""
+    KEYS = (((0x29,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0A,0x0B,0x0C,0x0D), "`1234567890-=", '~!@#$%^&*()_+'),
+            ((0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17,0x18,0x19,0x1A,0x1B), "qwertyuiop[]", "QWERTYUIOP{}"),
+            ((0x1E,0x1F,0x20,0x21,0x22,0x23,0x24,0x25,0x26,0x27,0x28), "asdfghjkl;'", 'ASDFGHJKL:"'),
+            ((0x2C,0x2D,0x2E,0x2F,0x30,0x31,0x32,0x33,0x34,0x35), "zxcvbnm,./", "ZXCVBNM<>?"))
+    def keyboard(s):
+        w = QWidget(); v = QVBoxLayout(w); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(3); s.shift = s.bn = False; s.caps = []
+        def key(row, text, width, fn):
+            b = QPushButton(text); b.setFixedHeight(34); b.setMinimumWidth(width); b.clicked.connect(lambda _: fn()); row.addWidget(b, width); return b
+        for n, (codes, low, up) in enumerate(s.KEYS):
+            row = QHBoxLayout(); row.setSpacing(3); v.addLayout(row)
+            if n == 1: key(row, "Tab", 46, lambda: inject.tap(0x09))
+            if n == 3: s.sb = key(row, "⇧ Shift", 70, s.flip_shift)
+            for sc, a, b in zip(codes, low, up):
+                cap = key(row, a, 30, lambda: None); cap.clicked.connect(lambda _, c=cap: s.type_cap(c)); s.caps.append((cap, sc, a, b))
+            if n == 0: key(row, "⌫", 54, lambda: s.send("⌫"))
+            if n == 2: key(row, "Enter ⏎", 62, lambda: s.send("⏎"))
+        row = QHBoxLayout(); row.setSpacing(3); v.addLayout(row)
+        s.lb = key(row, "English → বাংলা", 130, s.flip_lang); key(row, "Space", 300, lambda: s.send("␣")); key(row, "।", 40, lambda: s.send("।"))
+        s.layout_map = effective(os.path.join(DATA, "layout.json"), "bijoy"); return w
+    def type_cap(s, cap):
+        s.send(cap.property("out") or cap.text().replace("&&", "&"))
+        if s.shift: s.flip_shift()
+    def flip_shift(s): s.shift = not s.shift; s.relabel()
+    def flip_lang(s): s.bn = not s.bn; s.lb.setText("বাংলা → English" if s.bn else "English → বাংলা"); s.relabel()
+    def relabel(s):
+        for cap, sc, a, b in s.caps:
+            e = s.layout_map.get(sc); ch = (e[1 if s.shift else 0] if e and s.bn else "") or (b if s.shift else a)
+            cap.setProperty("out", ch); cap.setText(ch.replace("&", "&&"))
+    PAGES = (("😊 ইমোজি", "😀 😁 😂 🤣 😊 😍 😘 😎 🤔 😢 😭 😡 👍 👎 👏 🙏 🤝 💪 ❤️ 💔 🔥 ✨ 🎉 🎁 ✅ ❌ ⭐ 📌 📞 📦 🚚 💰"),
+             ("Ω সিম্বল", "৳ $ € £ % ‰ ° ± × ÷ = ≠ ≤ ≥ ≈ ∞ √ π → ← ↑ ↓ ⇒ • · … — – । ॥ © ® ™ § ¶ † ✓ ✗ ★ ☆ ● ■ ▲ ◆ “ ” ‘ ’"),
+             ("⌨ কিবোর্ড", ""))
+    def __init__(s):
+        super().__init__(600, 270); s.setStyleSheet("QPushButton{background:#ffffff;border:1px solid #e1e6ec;border-radius:3px;color:#17222f;font-size:15px}"
+                                                    "QPushButton:hover{background:#e3eefc}QPushButton:checked{background:#1f5aa6;color:#ffffff}")
+        v = QVBoxLayout(s); v.setContentsMargins(M + 6, M + 6, M + 6, M + 6); top = QHBoxLayout(); v.addLayout(top); s.stack = QStackedWidget(); v.addWidget(s.stack); s.tabs = []
+        for n, (name, chars) in enumerate(s.PAGES):
+            b = QPushButton(name); b.setCheckable(True); b.setFixedHeight(26); b.clicked.connect(lambda _, n=n: s.page(n)); top.addWidget(b); s.tabs.append(b)
+            if not chars: s.stack.addWidget(s.keyboard()); continue
+            area = QScrollArea(); area.setWidgetResizable(True); area.setFrameShape(QFrame.Shape.NoFrame); w = QWidget(); g = QGridLayout(w); g.setSpacing(2); g.setContentsMargins(0, 0, 0, 0)
+            for i, ch in enumerate(chars.split()):
+                c = QPushButton(ch); c.setFixedSize(31, 30); c.clicked.connect(lambda _, ch=ch: s.send(ch)); g.addWidget(c, i // 17, i % 17)
+            area.setWidget(w); s.stack.addWidget(area)
+        x = QPushButton("✕"); x.setFixedSize(26, 26); x.clicked.connect(s.hide); top.addWidget(x); s.page(0)
+    def page(s, n):
+        s.stack.setCurrentIndex(n)
+        for i, b in enumerate(s.tabs): b.setChecked(i == n)
+    def send(s, ch):
+        if ch == "⌫": inject.tap(0x08)
+        elif ch == "⏎": inject.tap(0x0D)
+        else: inject.send_unicode(" " if ch == "␣" else ch)
+    def paintEvent(s, e):
+        p = QPainter(s); surface(p, QRect(M, M, s.width() - 2 * M, s.height() - 2 * M), 4, QColor("#ffffff"), QColor("#d5dae0"), True, M)
 
 class Toolbar(QWidget):
-    lang_changed = pyqtSignal(str); study_req = pyqtSignal(); mode_changed = pyqtSignal(str); translate_changed = pyqtSignal(); settings_req = pyqtSignal(); guide_req = pyqtSignal(); history_req = pyqtSignal(); moved = pyqtSignal(); quit_req = pyqtSignal(); cancel_req = pyqtSignal(); tr_open = pyqtSignal(); mic_start = pyqtSignal(); mic_stop = pyqtSignal(); update_req = pyqtSignal(); restart_req = pyqtSignal()
+    lang_changed = pyqtSignal(str); study_req = pyqtSignal(); mode_changed = pyqtSignal(str); translate_changed = pyqtSignal(); settings_req = pyqtSignal(); guide_req = pyqtSignal(); history_req = pyqtSignal(); moved = pyqtSignal(); quit_req = pyqtSignal(); cancel_req = pyqtSignal(); tr_open = pyqtSignal(); shortcut_added = pyqtSignal(); mic_start = pyqtSignal(); mic_stop = pyqtSignal(); update_req = pyqtSignal(); restart_req = pyqtSignal()
     def __init__(s, cfg):
         super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         s.cfg, s.state, s.levels, s.drag, s.hover, s.note = cfg, "idle", [0.0] * 9, None, None, ""
@@ -201,9 +291,9 @@ class Toolbar(QWidget):
     def apply_scale(s):
         """Size: overall scale (ui_scale), plus a separate width and height (tb_w, tb_h, in %). Narrower or lower = tighter cells; the text fits itself to the room."""
         k = max(0.5, min(1.6, s.cfg.get("ui_scale", 90) / 100)); s.k = k; kw = max(0.6, min(1.5, s.cfg.get("tb_w", 100) / 100)); kh = max(0.7, min(1.5, s.cfg.get("tb_h", 100) / 100))
-        s.box_h = int(34 * k * kh)
+        s.box_h = int(28 * k * kh)
         s.ke = k * min(1.0, kw, kh)                 # everything INSIDE the cells (icons, text, gaps) shrinks together with a narrower or lower bar, so nothing gets cut off
-        base = dict(handle=3, mic=32, lang=88, pause=30, tr=30, hist=30, gear=30, logo=34)                      # compact: no wasted space
+        base = dict(handle=3, mic=26, lang=44, pause=26, tr=24, hist=26, gear=24, logo=26)                      # compact: no wasted space
         s.W = {n: max(int(26 * k), int(v * k * kw)) for n, v in base.items()}
         s.resize(s.total() + s._wpad(), s.box_h + 2 * M)
         for pp in (s.lp, s.tp):
@@ -219,7 +309,7 @@ class Toolbar(QWidget):
         x, out = 0, {}
         if s.state in ("rec", "proc"):                                     # voice mode: stop button + one line of help
             a = int(34 * s.k); mw = min(int(230 * s.k), max(int(110 * s.k), QFontMetrics(font(SANS, 11.5 * s.ke, True)).horizontalAdvance(s._rec_text()) + int(30 * s.k))); return {"stop": QRect(0, 0, a, s.box_h), "msg": QRect(a, 0, mw, s.box_h)}
-        for n in (["mic", "lang", "logo"] if s.cfg.get("mini") else ["handle", "mic", "lang", "pause", "tr", "hist", "gear", "logo"]):
+        for n in (["lang", "logo"] if s.cfg.get("mini") else ["lang", "mic", "tr", "gear", "logo"]):
             out[n] = QRect(x, 0, s.W[n], s.box_h); x += s.W[n]
         return out
     def _wpad(s): return 2 * M                                                       # docked on the right edge: no margin on that side
@@ -306,10 +396,10 @@ class Toolbar(QWidget):
     def _hl(s, p, r, color, k): p.setBrush(color); p.setPen(Qt.PenStyle.NoPen); p.drawRect(QRectF(r).adjusted(3 * k, 5 * k, -3 * k, -5 * k))
     def paintEvent(s, e):
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform); c = s.cells(); k = s.ke
-        surface(p, QRectF(M, M, s.total(), s.box_h), 4, QColor("#17222f"), QColor("#4a5a6e"), True, M); p.translate(M, M)
+        surface(p, QRectF(M, M, s.total(), s.box_h), 4, QColor("#ffffff"), QColor("#d5dae0"), True, M); p.translate(M, M)
         if "stop" in c:
             r, m = c["stop"], QRectF(c["msg"]).adjusted(2, 4, -4, -4)
-            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#31445a")); p.drawRoundedRect(QRectF(r).adjusted(4, 4, -2, -4), 4, 4)
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#e7edf4")); p.drawRoundedRect(QRectF(r).adjusted(4, 4, -2, -4), 4, 4)
             a = 9 * k; p.setBrush(QColor("#ff6b73") if s.state == "rec" else WHITE); p.drawRect(QRectF(r.center().x() - a / 2 + 1, r.center().y() - a / 2 + 1, a, a))
             lv = min(1.0, max(s.levels) * 9); p.setBrush(QColor("#22364d")); p.drawRoundedRect(m, 4, 4)
             p.setBrush(QColor("#1f5aa6")); p.drawRoundedRect(QRectF(m.x(), m.bottom() - 3, m.width() * lv, 3), 1, 1)        # live voice level
@@ -317,17 +407,12 @@ class Toolbar(QWidget):
             p.setPen(WHITE); p.setFont(s._fit(txt, m.width() - 10, 11.5 * k)); p.drawText(m, Qt.AlignmentFlag.AlignCenter, txt); return
         for n, r in c.items():
             if n in ("handle", "lang"): continue
-            col = QColor("#d63a44") if n == "mic" and s.state == "rec" else QColor("#0b7a35") if n == "mic" and s.state == "proc" else QColor("#31445a") if s.hover == n or (n == "tr" and s.tp and s.tp.isVisible()) else None
+            col = QColor("#d63a44") if n == "mic" and s.state == "rec" else QColor("#0b7a35") if n == "mic" and s.state == "proc" else QColor("#e7edf4") if s.hover == n or (n == "tr" and s.tp and s.tp.isVisible()) else None
             if col: p.setPen(Qt.PenStyle.NoPen); p.setBrush(col); p.drawRoundedRect(QRectF(r).adjusted(2, 3, -2, -3), 4, 4)
-        r = QRectF(c["lang"]).adjusted(3, 4, -3, -4); p.setPen(QPen(QColor("#8fc4ff"), 1)); p.setBrush(QColor("#2a6fc4" if s.hover == "lang" else "#1f5aa6")); p.drawRoundedRect(r, 4, 4)
-        lt = {"en": "English", "uni": "Bangla", "bl": "Banglish"}[lang_key(s.cfg)]; p.setPen(WHITE); p.setFont(s._fit(lt, r.width() - 8, max(9.0, 13 * k))); p.drawText(r, Qt.AlignmentFlag.AlignCenter, lt)
+        r = QRectF(c["lang"]).adjusted(3, 4, -3, -4); p.setPen(QPen(QColor("#d5dae0"), 1)); p.setBrush(QColor("#e7edf4" if s.hover == "lang" else "#f4f6f8")); p.drawRoundedRect(r, 4, 4)
+        lt = {"en": "ENG", "uni": "বাং", "bl": "BAN"}[lang_key(s.cfg)]; p.setPen(INK); p.setFont(s._fit(lt, r.width() - 8, max(9.0, 13 * k))); p.drawText(r, Qt.AlignmentFlag.AlignCenter, lt)
         for n, name in (("mic", "mic"), ("tr", "languages"), ("hist", "history"), ("gear", "settings")):
-            s._ic(p, name, c[n].center().x(), c[n].center().y(), 19, "#eef4fb", 2.1)
-        x, y = c["pause"].center().x(), c["pause"].center().y(); p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#eef4fb"))
-        if s.cfg["lang"] == "en":                                             # paused = English: show play
-            p.drawPolygon(QPointF(x - 4 * k, y - 7 * k), QPointF(x + 7 * k, y), QPointF(x - 4 * k, y + 7 * k))
-        else:
-            for dx in (-5, 2): p.drawRoundedRect(QRectF(x + dx * k, y - 7 * k, 3.5 * k, 14 * k), 1, 1)
+            if n in c: s._ic(p, name, c[n].center().x(), c[n].center().y(), 18, "#1f5aa6", 2.0)
         r = c["logo"]; side = int(24 * k); p.drawPixmap(QRect(r.center().x() - side // 2, r.center().y() - side // 2, side, side), s.logo or app_icon()[1])
     # ---- state ----
     def set_state(s, st):
@@ -365,7 +450,7 @@ class Toolbar(QWidget):
             pos = QCursor.pos()
             if not (s.frameGeometry().contains(pos) or any(pp and pp.isVisible() and pp.frameGeometry().contains(pos) for pp in (s.lp, s.tp))): s._close_popups()
     def _menu(s, gpos):
-        m = QMenu(); m.setStyleSheet(DARK_MENU); m.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, False); I = lambda n: icons.icon(n, "#eef4fb", 18); mini = bool(s.cfg.get("mini"))
+        m = QMenu(); m.setStyleSheet(DARK_MENU); m.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, False); I = lambda n: icons.icon(n, "#17222f", 18); mini = bool(s.cfg.get("mini"))
         m.addAction(I("sliders-horizontal") if mini else I("minimize-2"), tr("Show all buttons") if mini else tr("Only voice and language"), lambda: s.set_mini(not mini))
         m.addAction(I("eye-off"), tr("Hide to the tray (click the tray icon to bring it back)"), s.hide_bar)
         m.addSeparator(); m.addAction(I("book-open"), tr("How to use Bayannor Kontho"), s.guide_req.emit); m.addAction(I("history"), tr("History"), s.history_req.emit); m.addAction(I("settings"), tr("Settings"), s.settings_req.emit)
@@ -376,12 +461,20 @@ class Toolbar(QWidget):
         finally: s.menu_open = False; s.t_act = time.time()
     def show_suggest(s, words, i): s.sg.show_words(s, words, i)
     def to_tray(s): s.set_collapsed(True)
+    def how_to(s):
+        QMessageBox.information(None, "How to use", "Banglish: type ami, get আমি.\nTab: next suggestion.\n+ on the suggestion box: save your own shortcut word.\n"
+            "Bijoy: type ে ি ৈ before the letter; type reph (Shift+A) after the letter.\nEmoji and keyboard: click into your text first, then click a key.\nRight-click the toolbar: settings, history, updates.")
+    def open_panel(s):
+        if not getattr(s, "panel", None): s.panel = PickPanel()
+        s.panel.place(s, 3, 0); s.panel.show(); s.panel.raise_()
+    def add_shortcut(s):
+        s.short_win = ShortcutDialog(s); s.short_win.show(); s.short_win.raise_(); s.short_win.activateWindow()
     def _logo_menu(s):
         m = QMenu(); m.setStyleSheet(DARK_MENU)
-        for ic, text, fn in (("minimize-2", "Move to tray", s.to_tray), ("refresh-cw", "Check for update", s.update_req.emit), ("settings", "Settings", s.settings_req.emit), ("cpu", "Cloud / Offline", lambda: s.mode_changed.emit("offline" if s.cfg.get("mode") == "cloud" else "cloud")),
+        for ic, text, fn in (("info", "How to use", s.how_to), ("sparkles", "Emoji, symbols, keyboard", s.open_panel), ("history", "History", s.history_req.emit), ("keyboard", "Set a shortcut word", s.add_shortcut), ("minimize-2", "Move to tray", s.to_tray), ("refresh-cw", "Check for update", s.update_req.emit), ("settings", "Settings", s.settings_req.emit), ("cpu", "Cloud / Offline", lambda: s.mode_changed.emit("offline" if s.cfg.get("mode") == "cloud" else "cloud")),
                              (None, None, None), ("rotate-ccw", "Restart", s.restart_req.emit), ("power", "Exit", s.quit_req.emit)):
             if ic is None: m.addSeparator()
-            else: m.addAction(icons.icon(ic, "#eef4fb", 18), tr(text), fn)
+            else: m.addAction(icons.icon(ic, "#17222f", 18), tr(text), fn)
         s.menu_open = True
         try: m.exec(s.mapToGlobal(QPoint(M + s.cells()["logo"].x(), M + s.box_h + 4)))
         finally: s.menu_open = False; s.t_act = time.time()
@@ -401,7 +494,9 @@ class Toolbar(QWidget):
             if not s.dragging and (e.globalPosition() - s.p0).manhattanLength() > 6: s.dragging = True; s._close_popups(); s.bubble.hide()
             if s.dragging:
                 np_ = (e.globalPosition() - s.drag).toPoint()
-                pass
+                a = (QGuiApplication.screenAt(e.globalPosition().toPoint()) or QGuiApplication.primaryScreen()).availableGeometry()
+                np_.setX(max(a.left() - M, min(np_.x(), a.right() + 1 - M - s.total())))      # the bar stops at the screen edge
+                np_.setY(max(a.top() - M, min(np_.y(), a.bottom() + 1 - M - s.box_h)))
                 s.move(np_)
             return
         h = s._hit(e.position().toPoint())
@@ -421,14 +516,14 @@ class Toolbar(QWidget):
         if s.faded or e.button() != Qt.MouseButton.LeftButton or n is None: return
         if s.dragging: s.dragging = False; s.moved.emit(); return
         if n == "stop": (s.mic_stop if s.state == "rec" else s.cancel_req).emit()
-        elif n == "mic": s._close_popups(); s.mic_start.emit()
+        elif n == "mic": s._close_popups(); s.say("Under construction", "info", 2000)
         elif n == "logo": s._close_popups(); s.set_mini(not s.cfg.get("mini"))
         elif n == "lang": s._toggle_lang()
         elif n == "pause": s._close_popups(); s.lang_changed.emit("toggle")
         elif n == "mode": s._close_popups(); s.mode_changed.emit("offline" if s.cfg.get("mode") == "cloud" else "cloud")        # one click flips Cloud <-> Offline
         elif n == "tr": s._toggle_tr()
         elif n == "hist": s._close_popups(); s.history_req.emit()
-        elif n == "gear": s._close_popups(); s.settings_req.emit()
+        elif n == "gear": s._close_popups(); s._logo_menu()
         elif n == "toggle": s.set_collapsed(True)
     def default_pos(s):
         a = QGuiApplication.primaryScreen().availableGeometry(); return QPoint(a.center().x() - s.width() // 2, a.top() - M + 14)

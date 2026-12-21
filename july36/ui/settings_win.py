@@ -1,7 +1,7 @@
 import json, os, threading
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer, QUrl, QSize
 from PyQt6.QtGui import QDesktopServices
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox, QCheckBox, QSlider, QScrollArea, QProgressBar,
+from PyQt6.QtWidgets import (QAbstractButton, QLineEdit, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox, QCheckBox, QSlider, QScrollArea, QProgressBar,
                              QFrame, QGridLayout, QStackedWidget, QButtonGroup, QDialog, QTextEdit, QLineEdit)
 from .theme import app_icon, logo_pixmap, asset, wordmark_html, brand_fam, brand_name, font, shadow, ACCENT_HEX, ACCENT_D_HEX, ACCENT_L_HEX, INK_HEX, MUTED_HEX, LINE_HEX, RED_HEX
 from . import icons, style
@@ -44,10 +44,30 @@ QFrame#head{background:#ffffff;border-bottom:1px solid #d5dae0}
 QFrame#tabs{background:#e4e8ed;border-bottom:1px solid #c9d0d8}
 QPushButton#tab{background:#f4f6f8;border:1px solid #cdd4dc;border-radius:3px;padding:6px 8px}
 QPushButton#tab:checked{background:#1f5aa6;border-color:#17457f;color:#ffffff}
-QFrame#card{border-radius:4px;border:1px solid #cdd4dc}
-QPushButton,QComboBox,QLineEdit{border-radius:3px}
+QScrollArea,QScrollArea>QWidget>QWidget{background:#ffffff;border:none}
+QFrame#card{border-radius:0px;border:1px solid #cdd4dc}
+QPushButton,QComboBox,QLineEdit{border-radius:0px}
+QPushButton#tab{border-radius:0px}
+QFrame#tabs{background:#ffffff}
 QLabel#h1{font-size:16px} QLabel#h2{font-size:13px}
 """
+
+VOICE_WORDS = ("toolbar width", "toolbar height", "narrower or lower", "voice", "record", "microphone", "speech", "push-to-talk", "punctuation", "what you say", "ভয়েস", "রেকর্ড", "মাইক")
+
+def drop_voice(stack):
+    """Voice features are switched off: hide every settings card and row that is about them (never a text box)."""
+    def said(w):
+        ws = [w] + w.findChildren(QLabel) + w.findChildren(QAbstractButton)
+        return " ".join(x.text() for x in ws if isinstance(x, (QLabel, QAbstractButton))).lower()
+    for card_ in stack.findChildren(QFrame, "card"):
+        head = " ".join(x.text() for x in card_.findChildren(QLabel, "h2")).lower()
+        if head.strip() == "keyboard": card_.hide(); continue          # the toolbar already switches the typing language
+        if any(v in head for v in VOICE_WORDS) and not card_.findChildren(QLineEdit): card_.hide(); continue
+        lay = card_.layout()
+        for i in range(lay.count()):
+            w = lay.itemAt(i).widget()
+            if w and any(x.text() == "Size" for x in w.findChildren(QLabel)): w.hide()     # the toolbar has one fixed size
+            if w and not w.findChildren(QLineEdit) and any(v in said(w) for v in VOICE_WORDS): w.hide()
 
 def st(kind, text):
     """Status line with a small coloured icon (no emoji)."""
@@ -150,17 +170,16 @@ class SettingsWindow(QWidget):
         bar = QFrame(); bar.setObjectName("tabs"); tl = QHBoxLayout(bar); tl.setContentsMargins(10, 6, 10, 6); tl.setSpacing(3)
         s.stack = QStackedWidget(); s.grp = QButtonGroup(s); s.grp.setExclusive(True)
         gen_, hk_, mic_, mod_, gem_ = s._general(), s._hotkeys(), s._mic(), s._models(), s._gemini(); trn_, typ_ = s._translation(), s._typing()
-        pages = [("General", gen_), ("Typing", merge(hk_, typ_, "Hotkeys and Typing")), ("Microphone", mic_), ("Voice models", mod_),
-                 ("Translate", merge(gem_, trn_, "Voice mode and Translate")), ("Updates", s._updates()), ("About", s._about())]
+        pages = [("General", gen_), ("Typing", merge(hk_, typ_, "Hotkeys and Typing")), ("Translate", merge(gem_, trn_, "Translate")), ("Updates", s._updates()), ("About", s._about())]
         for i, (name, pg) in enumerate(pages):
             b = QPushButton(name); b.setObjectName("tab"); b.setCheckable(True); b.setCursor(Qt.CursorShape.PointingHandCursor)
             s.grp.addButton(b, i); tl.addWidget(b, 1); s.stack.addWidget(pg)
-        s.grp.idClicked.connect(s._go); root.addWidget(bar); root.addWidget(s.stack, 1); s.grp.button(0).setChecked(True)
+        s.grp.idClicked.connect(s._go); root.addWidget(bar); root.addWidget(s.stack, 1); s.grp.button(0).setChecked(True); drop_voice(s.stack)
         s.mic_result.connect(s._mic_done); s.pack_progress.connect(s._pack_prog); s.gem_result.connect(s._gdone); i18n.localize(s)
         s.t = QTimer(s); s.t.timeout.connect(s._status); s.t.start(1000); s._status()
     def _go(s, i):
         s.stack.setCurrentIndex(i)
-        if i == 2: s._fill_mics()
+        if i == -1: s._fill_mics()
     def _set(s, k, val): s.cfg[k] = val; s.changed.emit()
 
     # ----- pages -----
@@ -336,7 +355,7 @@ class SettingsWindow(QWidget):
         c2, v2 = card("Good to know", icon="info")
         for t in ("Shift types the second letter on a key (F = া, Shift+F = অ). Right Alt (AltGr) adds independent vowels: AltGr+D = ই, AltGr+S = উ, AltGr+C = এ.",
                   "A kar typed where no consonant comes before it becomes the whole vowel: ি at the start of a word is ই, ে is এ. Shift+F then F gives আ.",
-                  "Conjuncts: consonant, then ্ (the G key), then consonant. Reph: Shift+A (র্) before the consonant. Ra-phala: Z. Ya-phala: Shift+Z.",
+                  "Conjuncts: consonant, then ্ (the G key), then consonant. Reph: Shift+A (র্) after the consonant (Bijoy style). Ra-phala: Z. Ya-phala: Shift+Z.",
                   "Banglish: small o is silent inside a word and ো at the end (bhalo = ভালো). Capital O = ো, capital T D N S R = ট ড ণ শ ড়. _ is an invisible break (bo_i = বই). Space or a click ends the word."):
             l = QLabel("•  " + t); l.setWordWrap(True); l.setStyleSheet("padding:3px 0"); v2.addWidget(l)
         eb = btn("Edit the key layout file (advanced: change single keys)", "file-text"); eb.clicked.connect(s.app.edit_layout); v2.addWidget(eb, 0, Qt.AlignmentFlag.AlignLeft)

@@ -57,7 +57,7 @@ class July36:
         b.upd_found.connect(s.show_update); b.tr_card.connect(s.show_tr_card); b.upd_dl.connect(lambda: s.splash and s.splash.begin_download()); b.rclick.connect(s.show_tr_chip); b.sel_end.connect(s.on_select_end); b.upd_toast.connect(s.show_toast); b.upd_offer.connect(s.offer_on_splash); b.upd_install.connect(s.boot_install); b.upd_msg.connect(lambda m: QMessageBox.information(None, "Bayannor Kontho - Updates", m))
         s.tb.lang_changed.connect(s.set_lang); s.tb.mode_changed.connect(s.set_mode); s.tb.translate_changed.connect(s.save); s.tb.settings_req.connect(s.open_settings); s.tb.tr_open.connect(lambda: threading.Thread(target=s.translator.off.preload, daemon=True).start()); s.tb.guide_req.connect(s.open_guide); s.tb.study_req.connect(lambda: s.open_study())
         s.tb.history_req.connect(s.open_history); s.tb.moved.connect(s.save); s.tb.quit_req.connect(s.quit); s.tb.cancel_req.connect(s.cancel_recording)
-        s.b.suggest.connect(s.tb.show_suggest); s.tb.mic_start.connect(s.b.ptt_start.emit); s.tb.mic_stop.connect(lambda: s.b.ptt_stop.emit(False)); s.cfg["cmd_enable"] = s.cfg["cmd_always"] = False; s.tb.update_req.connect(lambda: s.check_updates(manual=True)); s.tb.restart_req.connect(s.restart)
+        s.b.suggest.connect(s.tb.show_suggest); s.cfg.get("sel_v2") or s.cfg.update(tr_select="button", sel_v2=True); s.cfg.get("fade_v2") or s.cfg.update(autohide=True, hide_after=4, fade_v2=True); s.tb.shortcut_added.connect(s.save); s.tb.mic_start.connect(s.b.ptt_start.emit); s.tb.mic_stop.connect(lambda: s.b.ptt_stop.emit(False)); s.cfg["cmd_enable"] = s.cfg["cmd_always"] = False; s.tb.update_req.connect(lambda: s.check_updates(manual=True)); s.tb.restart_req.connect(s.restart)
         s.tray()
 
     # ---------- start / stop ----------
@@ -209,6 +209,7 @@ class July36:
     def cur_key(s): return model_key("bn" if s.cfg["lang"] == "uni" else "en", s.cfg)
     def model_ready(s, key): return key in s.engine.models
     def ensure_model(s, key, manual=False, load=True):
+        return                                     # voice is switched off: no speech model
         """Download (if missing) and load a model in the background. Typing/translation keep working meanwhile."""
         if key in s.engine.models or key in s.busy: return
         if not load and s.engine.have(key): return
@@ -271,6 +272,7 @@ class July36:
             return w
         return "bn" if s.cfg["lang"] == "uni" else "en"
     def on_ptt_start(s):
+        return
         if s.state != "idle": return
         try: lang = s.asr_lang()
         except Exception as e: s.tb.say(str(e), "err", 5000); return
@@ -367,7 +369,7 @@ class July36:
                     if getattr(e, "fatal", False): s.b.msg.emit(str(e), "err", 6000)
         key = model_key(lang, s.cfg)
         if key not in s.engine.models and s.engine.have(key):
-            try: s.engine.load(key)                                                      # waits for the background load started when the key was pressed
+            try: pass                                                      # waits for the background load started when the key was pressed
             except Exception as e: raise TranslateError(why(e))
         if key not in s.engine.models: raise TranslateError("Gemini is not reachable and the offline voice model is not ready. See Settings, Voice models." if s.cloud() else "The offline voice model is not ready yet. See Settings, Voice models.")
         return s.engine.transcribe(audio, lang)

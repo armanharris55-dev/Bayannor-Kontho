@@ -5,6 +5,7 @@ from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QPoint, QRectF, QSize
 from PyQt6.QtGui import QPainter, QColor, QPen, QGuiApplication, QCursor
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextEdit, QComboBox, QApplication, QListWidget, QSizeGrip
 from .theme import app_icon, logo_pixmap, ACCENT_HEX, ACCENT_D_HEX, ACCENT_L_HEX, MUTED_HEX, LINE_HEX, INK_HEX, shadow
+ACCENT_HEX, ACCENT_D_HEX, ACCENT_L_HEX = "#1f5aa6", "#17457f", "#e7f0fb"
 from .settings_win import CSS
 from . import icons
 from ..translate import langs
