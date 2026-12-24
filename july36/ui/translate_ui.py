@@ -4,7 +4,7 @@ import threading
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QPoint, QRectF, QSize
 from PyQt6.QtGui import QPainter, QColor, QPen, QGuiApplication, QCursor
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextEdit, QComboBox, QApplication, QListWidget, QSizeGrip
-from .theme import app_icon, logo_pixmap, ACCENT_HEX, ACCENT_D_HEX, ACCENT_L_HEX, MUTED_HEX, LINE_HEX, INK_HEX, shadow
+from .theme import app_icon, logo_pixmap, ACCENT_HEX, ACCENT_D_HEX, ACCENT_L_HEX, MUTED_HEX, LINE_HEX, INK_HEX, shadow, dark_surface
 ACCENT_HEX, ACCENT_D_HEX, ACCENT_L_HEX = "#1f5aa6", "#17457f", "#e7f0fb"
 from .settings_win import CSS
 from . import icons
@@ -111,10 +111,9 @@ class TranslateCard(QWidget):
         if 0 <= i < len(s.items) and s.items[i].get("text"): e = s.items[i]; s._fill(e.get("orig", ""), e["text"], e.get("src", "auto") or "auto", e.get("tgt", "en"))
     # ---- placement, moving, size ----
     def _place(s, a):
-        """Above the selection (anchor = (x, y, w, h) in screen pixels), or below it when there is no room above. Always inside the screen."""
+        """Right side of the screen (anchor is ignored). Always inside the screen."""
         x, y, w, h = a; scr = QGuiApplication.screenAt(QPoint(x, y)) or QGuiApplication.primaryScreen(); g = scr.availableGeometry(); M = s.M
-        px = x + w // 2 - s.width() // 2; py = y - s.height() + M - 8
-        if py < g.top(): py = y + h - M + 10
+        px = g.right() - s.width() + M - 16; py = g.top() + 64 - M                                  # always the right side of the screen, just under the toolbar row
         px = max(g.left() - M + 6, min(px, g.right() - s.width() + M - 6)); py = max(g.top() - M, min(py, g.bottom() - s.height() + M)); s.move(px, py)
     def mousePressEvent(s, e):
         if e.button() == Qt.MouseButton.LeftButton: s.drag = e.globalPosition().toPoint() - s.frameGeometry().topLeft(); s.setCursor(Qt.CursorShape.SizeAllCursor)
@@ -199,7 +198,7 @@ class TranslateChip(QWidget):
     def __init__(s, x, y):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool | Qt.WindowType.WindowDoesNotAcceptFocus)
         s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose); s.setMouseTracking(True); s.hov = False
-        s.M = 10; s.label = tr("Translate"); s.resize(122 + 2 * s.M, 36 + 2 * s.M); g = (QGuiApplication.screenAt(QPoint(x, y)) or QGuiApplication.primaryScreen()).availableGeometry()
+        s.M = 10; s.label = tr("Translate"); s.resize(124 + 2 * s.M, 34 + 2 * s.M); g = (QGuiApplication.screenAt(QPoint(x, y)) or QGuiApplication.primaryScreen()).availableGeometry()
         px = max(g.left(), min(x - 60 - s.M, g.right() - s.width())); py = y - s.height() - 6 + s.M
         if py < g.top(): py = y + 30
         s.move(px, py); s.show(); QTimer.singleShot(12000, s.close)
@@ -220,6 +219,7 @@ class TranslateChip(QWidget):
     def mousePressEvent(s, e): s.clicked.emit(); s.close()
     def paintEvent(s, e):
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); box = QRectF(s.M, s.M, s.width() - 2 * s.M, s.height() - 2 * s.M)
-        shadow(p, box, 18, 9, 60, 3); p.setBrush(QColor(ACCENT_D_HEX) if s.hov else QColor(ACCENT_HEX)); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(box, 18, 18)
-        p.drawPixmap(int(box.x() + 12), int(box.y() + 9), icons.pixmap("languages", "#ffffff", 18, 2.2)); p.setPen(QColor("#ffffff")); f = p.font(); f.setPixelSize(13); f.setBold(True); p.setFont(f)
+        dark_surface(p, box, 6, 9)
+        if s.hov: p.fillRect(box.adjusted(1, 1, -1, -1), QColor(255, 255, 255, 22))
+        p.drawPixmap(int(box.x() + 12), int(box.y() + 9), icons.pixmap("languages", "#ffffff", 18, 2.2)); p.setPen(QColor("#f2f5fa")); f = p.font(); f.setPixelSize(13); f.setBold(True); p.setFont(f)
         p.drawText(QRectF(box.x() + 36, box.y(), box.width() - 44, box.height()), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, s.label)

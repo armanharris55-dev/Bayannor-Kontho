@@ -1,7 +1,7 @@
 """Colours, fonts and small painting helpers shared by every window. Look: calm, modern Windows 11 style."""
 import os
-from PyQt6.QtCore import Qt, QRectF
-from PyQt6.QtGui import QColor, QFont, QPainter, QPen, QPixmap, QIcon
+from PyQt6.QtCore import Qt, QRectF, QPointF
+from PyQt6.QtGui import QColor, QFont, QPainter, QPen, QPixmap, QIcon, QLinearGradient, QPainterPath
 
 ACCENT_HEX, ACCENT_D_HEX, ACCENT_L_HEX = "#0b7a35", "#085f29", "#e7f4eb"
 INK_HEX, MUTED_HEX, LINE_HEX, RED_HEX = "#14251a", "#5d6d62", "#dce4de", "#d6202f"
@@ -62,23 +62,30 @@ def app_icon():
     p.setPen(WHITE); p.setFont(font(SANS, 120, True)); p.drawText(QRectF(0, 0, 256, 256), Qt.AlignmentFlag.AlignCenter, "52"); p.end()
     return QIcon(pm), pm
 
-def lang_logo(text):
-    """The brand logo with Latin text instead of the Bangla digits (English: 52, Banglish: AMI). Same green square + red disc."""
-    pm = QPixmap(256, 256); pm.fill(Qt.GlobalColor.transparent); p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setBrush(QColor("#0b4f32")); p.setPen(QPen(QColor("#f1e6c8"), 8)); p.drawRoundedRect(10, 10, 236, 236, 40, 40)
-    p.setBrush(QColor("#d6202f")); p.setPen(Qt.PenStyle.NoPen); p.drawEllipse(QRectF(48, 36, 160, 160))
-    p.setPen(QColor("#f1e6c8")); p.setFont(font(SANS, 78 if len(text) < 3 else 62, True)); p.drawText(QRectF(48, 36, 160, 160), Qt.AlignmentFlag.AlignCenter, text)
-    p.setFont(font(SANS, 34, True)); p.drawText(QRectF(10, 196, 236, 44), Qt.AlignmentFlag.AlignCenter, "KONTHO" if len(text) < 3 else "BANGLISH"); p.end(); return QIcon(pm)
+_LOGOS = {}
+def lang_logo(key, size=96):
+    """Logo for the typing language: Bangla = 52 KONTHO (Bangla), English = 52 KONTHO (English text), Banglish = AMI logo. Cached."""
+    k = (key, size); pm = _LOGOS.get(k)
+    if pm is None:
+        f = asset({"en": "logo_en.png", "bl": "logo_bl.png"}.get(key, "logo.png")); pm = QPixmap(f) if os.path.isfile(f) else QPixmap()
+        if pm.isNull(): pm = app_icon()[1]
+        pm = pm.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation); _LOGOS[k] = pm
+    return pm
 
-def lang_icon(bangla, base=None, key=None):
-    if key == "en": return lang_logo("52")
-    if key == "bl": return lang_logo("AMI")
-    """Tray icon for the typing language: the app logo for Bangla, a blue EN badge for English."""
-    if bangla: return base if base is not None else app_icon()[0]
-    pm = QPixmap(64, 64); pm.fill(Qt.GlobalColor.transparent); p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setBrush(QColor("#1f5aa6")); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(2, 2, 60, 60, 14, 14)
-    p.setPen(WHITE); p.setFont(font(SANS, 30, True)); p.drawText(QRectF(0, 0, 64, 64), Qt.AlignmentFlag.AlignCenter, "EN"); p.end()
-    return QIcon(pm)
+def lang_icon(key, size=64):
+    """Tray icon for the typing language ('en', 'uni', 'bl')."""
+    return QIcon(lang_logo(key, size))
+
+def dark_surface(p, box, radius=7, size=10):
+    """Square black glass panel: soft shadow, dark vertical gradient, thin light border and a faint shine on the top half."""
+    box = QRectF(box); shadow(p, box, radius, size, 70)
+    path = QPainterPath(); path.addRoundedRect(box.adjusted(.5, .5, -.5, -.5), radius, radius)
+    g = QLinearGradient(box.topLeft(), box.bottomLeft()); g.setColorAt(0, QColor("#2a2f38")); g.setColorAt(1, QColor("#0a0c10"))
+    p.setPen(Qt.PenStyle.NoPen); p.setBrush(g); p.drawPath(path)
+    p.save(); p.setClipPath(path)
+    sh = QLinearGradient(box.topLeft(), QPointF(box.left(), box.center().y())); sh.setColorAt(0, QColor(255, 255, 255, 46)); sh.setColorAt(1, QColor(255, 255, 255, 0))
+    p.setBrush(sh); p.drawRect(QRectF(box.left(), box.top(), box.width(), box.height() / 2)); p.restore()
+    p.setBrush(Qt.BrushStyle.NoBrush); p.setPen(QPen(QColor("#3d4552"), 1)); p.drawPath(path)
 
 # ---------- brand fonts: Bungee (English wordmark) and Baloo Da 2 (Bangla wordmark), bundled in assets/fonts ----------
 _fonts = {}

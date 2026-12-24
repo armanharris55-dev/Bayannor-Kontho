@@ -99,7 +99,7 @@ class Hook:
             s._out("র্" + clu); return
         if m and len(ch) > 1 and ch.startswith("্") and m.group(0)[-1] in PRE_KAR:
             kar = m.group(0)[-1]; s._bs(); s._out(ch + kar); return
-        s._type_key(ch)
+        for c in ch: s._type_key(c)                                                                   # several characters on one key (্র ্য ...) go in one by one
     def _type_key(s, ch):
         """Type one Bangla character. Visual order: ি ে ৈ typed first are placed after the consonant (cluster)."""
         if ch in KAR_VOWEL and s.lc == "্" and s.ks == "idle":
@@ -218,7 +218,7 @@ class Hook:
             if ch:
                 if lvl >= 2: s.used_l3 = True
                 try:
-                    for c in ch: s._type(c)                      # a key may hold several characters (reph = র + ্)
+                    s._type(ch)                                  # a key may hold several characters (reph = র + ্): _type puts the whole group in the right place
                 except Exception: log(traceback.format_exc()); return False
                 s.supp.add(ident); return True
             if name == "backspace" or vk == 0x08:

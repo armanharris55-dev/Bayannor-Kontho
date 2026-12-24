@@ -163,22 +163,25 @@ class July36:
     def quit(s):
         s.save(); s.hook.stop(); s.tb.hide(); s.qapp.quit()
     def tray(s):
-        s.tr = QSystemTrayIcon(s.icon); s.tr.setToolTip("Bayannor Kontho"); s._tray_key = None; s._sync_tray(); s.tr.show(); promote_tray_icon(); s.tray_menu(); s._tray_t = QTimer(); s._tray_t.timeout.connect(s._sync_tray); s._tray_t.start(400)
+        s.tr = QSystemTrayIcon(s.icon); s.tr.setToolTip("Bayannor Kontho"); s._tray_key = None; s._sync_tray(); s.tr.show(); s.tray_menu(); s._tray_t = QTimer(); s._tray_t.timeout.connect(s._sync_tray); s._tray_t.start(1000)
         s.tr.activated.connect(s._tray_click)          # click the tray icon = the toolbar is back
     def _sync_tray(s):
-        """The tray icon shows the typing language: the logo for Bangla, a blue EN badge for English (like the Bijoy Bayanno icon)."""
+        """The tray icon is always there and shows the typing language: Bangla logo, English logo (52 KONTHO), Banglish logo (AMI)."""
         from .ui.theme import lang_icon
-        k = "en" if s.cfg.get("lang") == "en" else ("bl" if s.cfg.get("layout") == "banglish" else "bn")
+        from .ui.toolbar import lang_key
+        k = lang_key(s.cfg)
         if k == getattr(s, "_tray_key", None): return
-        s._tray_key = k; s.tr.setIcon(lang_icon(k == "bn", s.icon, k)); s.tr.setToolTip("Bayannor Kontho: " + {"en": "English", "bl": "Banglish", "bn": "Bangla"}[k])
+        s._tray_key = k; s.tr.setIcon(lang_icon(k)); s.tr.setToolTip("Bayannor Kontho: " + {"en": "English", "uni": "Bangla (Unicode)", "bl": "Banglish"}[k])
     def _tray_click(s, reason):
-        """Toolbar hidden in the tray: one click brings it back. Toolbar showing: one click switches Bangla <-> English."""
-        if reason != QSystemTrayIcon.ActivationReason.Trigger: return
-        if s.tb.cfg.get("collapsed") or not s.tb.isVisible(): s.tb.reveal()
-        else: s.on_hotkey("lang")
+        """Toolbar hidden: a click brings it back. Toolbar showing: a click switches Bangla <-> English."""
+        if reason not in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick): return
+        if s.tb.cfg.get("collapsed") or not s.tb.isVisible(): s._tray_shown = time.time(); s.tb.reveal(); return
+        if reason == QSystemTrayIcon.ActivationReason.Trigger and time.time() - getattr(s, "_tray_shown", 0) > 0.8: s.on_hotkey("lang")
     def tray_menu(s):
         from .ui import icons, style; I = lambda n: icons.icon(n, "#14251a", 18); T = i18n.t; m = QMenu(); m.setStyleSheet(style.controls(13))
-        m.addAction(I("panel-left-close"), T("Show toolbar"), s.tb.reveal); m.addAction(I("book-open"), T("How to use Bayannor Kontho"), s.open_guide); m.addAction(I("languages"), T("Translator pad"), lambda: s.open_study()); m.addAction(I("history"), T("History"), s.open_history); m.addAction(I("settings"), T("Settings"), s.open_settings)
+        m.addAction(I("panel-left-close"), T("Show toolbar"), s.tb.reveal)
+        for key, name, ic in (("en", "English", "globe"), ("uni", "Unicode", "keyboard"), ("bl", "Banglish", "sparkles")): m.addAction(I(ic), name, lambda _=False, key=key: s.set_lang(key))
+        m.addSeparator(); m.addAction(I("book-open"), T("How to use Bayannor Kontho"), s.open_guide); m.addAction(I("languages"), T("Translator pad"), lambda: s.open_study()); m.addAction(I("history"), T("History"), s.open_history); m.addAction(I("settings"), T("Settings"), s.open_settings)
         m.addAction(I("refresh-cw"), T("Check for updates"), lambda: s.check_updates(True)); m.addSeparator(); m.addAction(I("power"), T("Quit"), s.quit)
         s.tr.setContextMenu(m); s._menu = m
     def set_ui_lang(s, code):
@@ -559,19 +562,3 @@ class July36:
             finally: s.pack_busy = False; s.b.models_changed.emit()
         threading.Thread(target=run, daemon=True).start()
     def download_pack(s, sig=None): s.ensure_pack(manual=True)
-
-
-def promote_tray_icon():
-    """Windows 11 hides new tray icons behind the ^ arrow; mark ours as 'shown' (best effort, harmless if it fails)."""
-    try:
-        import winreg, sys, os
-        exe = os.path.basename(sys.executable if getattr(sys, "frozen", False) else "").lower()
-        if not exe: return
-        root = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\NotifyIconSettings", 0, winreg.KEY_READ)
-        for i in range(winreg.QueryInfoKey(root)[0]):
-            name = winreg.EnumKey(root, i)
-            with winreg.OpenKey(root, name, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
-                try: path = winreg.QueryValueEx(k, "ExecutablePath")[0].lower()
-                except OSError: continue
-                if path.endswith(exe): winreg.SetValueEx(k, "IsPromoted", 0, winreg.REG_DWORD, 1)
-    except Exception: pass

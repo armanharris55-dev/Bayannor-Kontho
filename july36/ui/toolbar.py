@@ -1,6 +1,6 @@
 import math, sys, time
 from PyQt6.QtCore import Qt, QRect, QRectF, QPoint, QPointF, QTimer, QPropertyAnimation, QEasingCurve, pyqtSignal
-from PyQt6.QtGui import QLinearGradient, QPainter, QCursor, QGuiApplication, QFontMetrics, QColor, QPen
+from PyQt6.QtGui import QPainter, QCursor, QGuiApplication, QFontMetrics, QColor, QPen
 import os
 from ..keyboard.layout import effective
 from ..settings import DATA
@@ -15,6 +15,8 @@ IS_WIN = sys.platform == "win32"
 NOFOCUS = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool | Qt.WindowType.WindowDoesNotAcceptFocus
 LANG_ITEMS = [("en", "English", "Voice and typing"), ("uni", "Unicode", "Bijoy keyboard"), ("bl", "Banglish", "Type ami, get আমি")]
 def lang_key(cfg): return "en" if cfg.get("lang") == "en" else ("bl" if cfg.get("layout") == "banglish" else "uni")
+GAP = 12                                                 # the toolbar keeps this much room from the screen edges
+RAD = 7                                                  # corner radius: nearly square
 M = 10                                                   # transparent margin around every floating box (room for the soft shadow)
 TOP_BAND = 56                                           # the docked arrow never goes into the top strip where the window buttons (minimise / maximise / close) are
 TUCK_AFTER = 10.0                                        # seconds the docked arrow stays out before it tucks into the screen edge
@@ -33,16 +35,16 @@ def _lmb_down():
     if not IS_WIN: return False
     import ctypes; return bool(ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000)
 
-DARK_MENU = ("QMenu{background:#ffffff;border:1px solid #d5dae0;padding:3px;color:#17222f;font-size:12px}"
-             "QMenu::item{padding:5px 18px 5px 8px;border-radius:4px;background:transparent;color:#17222f}"
-             "QMenu::item:selected{background:#e7f0fb}QMenu::item:disabled{color:#6f8197}"
-             "QMenu::separator{height:1px;background:#3a4a5e;margin:3px 6px}")
+DARK_MENU = ("QMenu{background:#14171c;border:1px solid #2f3642;padding:3px;color:#e8edf5;font-size:12px}"
+             "QMenu::item{padding:5px 18px 5px 8px;border-radius:3px;background:transparent;color:#e8edf5}"
+             "QMenu::item:selected{background:#262c36}QMenu::item:disabled{color:#7d8898}"
+             "QMenu::separator{height:1px;background:#2f3642;margin:3px 6px}")
 
 from ..keyboard import inject
 
 class Popup(QWidget):
     """Floating rounded panel that never steals keyboard focus from the app you are typing in."""
-    R = 14; FILL = WHITE; EDGE = LINE
+    R = 8; FILL = WHITE; EDGE = LINE
     def __init__(s, w, h):
         super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         s.resize(w + 2 * M, h + 2 * M); s.box = QRect(M, M, w, h)
@@ -56,19 +58,21 @@ class Popup(QWidget):
     def draw(s, p): pass
 
 class LangPopup(Popup):
-    chosen = pyqtSignal(str); FILL = QColor("#ffffff"); EDGE = QColor("#d5dae0")
+    chosen = pyqtSignal(str); FILL = QColor("#14171c"); EDGE = QColor("#323946")
     def __init__(s, cur, k):
         s.k = k; s.row = int(52 * k); super().__init__(int(236 * k), len(LANG_ITEMS) * s.row + int(12 * k)); s.cur = cur; s.hov = -1; s.setMouseTracking(True)
     def draw(s, p):
-        k, R = s.k, s.row; pad = int(6 * k)
+        k, R = s.k, s.row; pad = int(6 * k); ico = {"en": "globe", "uni": "keyboard", "bl": "sparkles"}
         for i, (key, main, sub) in enumerate(LANG_ITEMS):
-            main, sub = tr(main), tr(sub)
+            main, sub = tr(main), tr(sub); sel = key == s.cur
             r = QRectF(pad, pad + i * R, s.box.width() - 2 * pad, R)
-            if key == s.cur: p.setBrush(QColor("#1f5aa6")); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(r, 9 * k, 9 * k)
-            elif i == s.hov: p.setBrush(QColor("#e7edf4")); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(r, 9 * k, 9 * k)
-            p.setPen(QColor("#ffffff") if key == s.cur else QColor("#17222f")); p.setFont(font(SANS, 14.5 * k, True)); p.drawText(QRectF(r.x() + 14 * k, r.y() + 8 * k, r.width() - 50 * k, 20 * k), Qt.AlignmentFlag.AlignVCenter, main)
-            p.setPen(QColor("#b5c6da") if key == s.cur else QColor("#8fa3b8")); p.setFont(font(SANS, 11 * k)); p.drawText(QRectF(r.x() + 14 * k, r.y() + 28 * k, r.width() - 50 * k, 16 * k), Qt.AlignmentFlag.AlignVCenter, sub)
-            if key == s.cur: p.drawPixmap(int(r.right() - 32 * k), int(r.center().y() - 9 * k), icons.pixmap("check", "#ffffff", 18 * k, 2.6))
+            if sel: p.setBrush(QColor("#1f5aa6")); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(r, 5 * k, 5 * k)
+            elif i == s.hov: p.setBrush(QColor("#262c36")); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(r, 5 * k, 5 * k)
+            p.drawPixmap(int(r.x() + 12 * k), int(r.center().y() - 10 * k), icons.pixmap(ico[key], "#ffffff" if sel else "#aeb8c6", 20 * k, 2.0))
+            tx = r.x() + 42 * k; tw = r.width() - 80 * k
+            p.setPen(QColor("#ffffff") if sel else QColor("#eef2f8")); p.setFont(font(SANS, 14.5 * k, True)); p.drawText(QRectF(tx, r.y() + 8 * k, tw, 20 * k), Qt.AlignmentFlag.AlignVCenter, main)
+            p.setPen(QColor("#c5d6ee") if sel else QColor("#8d98a8")); p.setFont(font(SANS, 11 * k)); p.drawText(QRectF(tx, r.y() + 28 * k, tw, 16 * k), Qt.AlignmentFlag.AlignVCenter, sub)
+            if sel: p.drawPixmap(int(r.right() - 30 * k), int(r.center().y() - 9 * k), icons.pixmap("check", "#ffffff", 18 * k, 2.6))
     def _idx(s, e): return int((e.position().y() - 6 * s.k) // s.row)
     def mouseMoveEvent(s, e):
         i = s._idx(e)
@@ -126,7 +130,7 @@ class TranslatePopup(Popup):
 
 class Bubble(Popup):
     """Small pill above the toolbar: recording timer + cancel button, processing, short messages."""
-    R = 12
+    R = 7; FILL = QColor("#14171c"); EDGE = QColor("#323946")
     cancel = pyqtSignal()
     def __init__(s, k=1.0):
         s.k = k; super().__init__(int(90 * k), int(32 * k)); s.kind, s.text, s.t0, s.xhov = "info", "", 0, False; s.setMouseTracking(True); s.hide_t = QTimer(s); s.hide_t.setSingleShot(True); s.hide_t.timeout.connect(s.hide)
@@ -154,16 +158,16 @@ class Bubble(Popup):
         if s.kind == "rec":
             a = 0.55 + 0.45 * math.sin(time.time() * 5); c = QColor(RED); c.setAlphaF(a)
             p.setBrush(c); p.setPen(Qt.PenStyle.NoPen); p.drawEllipse(QPointF(18 * k, cy), 5 * k, 5 * k)
-            t = int(time.time() - s.t0); p.setPen(INK); p.setFont(font(SANS, 13 * k, True)); p.drawText(QRectF(32 * k, 0, 46 * k, h), Qt.AlignmentFlag.AlignVCenter, digits(f"{t // 60}:{t % 60:02d}"))
-            xr = s._xrect(); p.setBrush(QColor("#eef1ee") if not s.xhov else QColor("#f9d6d9")); p.setPen(Qt.PenStyle.NoPen); p.drawEllipse(xr); p.drawPixmap(int(xr.center().x() - 7 * k), int(xr.center().y() - 7 * k), icons.pixmap("x", RED_HEX if s.xhov else MUTED_HEX, 14 * k, 2.6))
+            t = int(time.time() - s.t0); p.setPen(QColor("#eef2f8")); p.setFont(font(SANS, 13 * k, True)); p.drawText(QRectF(32 * k, 0, 46 * k, h), Qt.AlignmentFlag.AlignVCenter, digits(f"{t // 60}:{t % 60:02d}"))
+            xr = s._xrect(); p.setBrush(QColor("#2b313b") if not s.xhov else QColor("#5a2a30")); p.setPen(Qt.PenStyle.NoPen); p.drawEllipse(xr); p.drawPixmap(int(xr.center().x() - 7 * k), int(xr.center().y() - 7 * k), icons.pixmap("x", "#ff7b84" if s.xhov else "#aeb8c6", 14 * k, 2.6))
             return
         if s.kind == "err": p.drawPixmap(int(10 * k), int(cy - 8 * k), icons.pixmap("triangle-alert", RED_HEX, 16 * k, 2.2)); x0 = 32 * k
         elif s.kind == "proc": x0 = 14 * k
         else: x0 = 14 * k
         rt = (30 * k) if s.kind == "proc" else 0
-        p.setPen(RED if s.kind == "err" else INK); p.setFont(font(SANS, 13 * k, s.kind != "info")); p.drawText(QRectF(x0, 0, s.box.width() - x0 - 10 * k - rt, h), Qt.AlignmentFlag.AlignVCenter, s.text)
+        p.setPen(QColor("#ff7b84") if s.kind == "err" else QColor("#eef2f8")); p.setFont(font(SANS, 13 * k, s.kind != "info")); p.drawText(QRectF(x0, 0, s.box.width() - x0 - 10 * k - rt, h), Qt.AlignmentFlag.AlignVCenter, s.text)
         if s.kind == "proc":                                                                                      # close while typing / translating: throw the result away
-            xr = s._xrect(); p.setBrush(QColor("#eef1ee") if not s.xhov else QColor("#f9d6d9")); p.setPen(Qt.PenStyle.NoPen); p.drawEllipse(xr); p.drawPixmap(int(xr.center().x() - 7 * k), int(xr.center().y() - 7 * k), icons.pixmap("x", RED_HEX if s.xhov else MUTED_HEX, 14 * k, 2.6))
+            xr = s._xrect(); p.setBrush(QColor("#2b313b") if not s.xhov else QColor("#5a2a30")); p.setPen(Qt.PenStyle.NoPen); p.drawEllipse(xr); p.drawPixmap(int(xr.center().x() - 7 * k), int(xr.center().y() - 7 * k), icons.pixmap("x", "#ff7b84" if s.xhov else "#aeb8c6", 14 * k, 2.6))
 
 def caret_point():
     """Where the person is typing: the text caret of the active window (Windows), else the mouse pointer."""
@@ -296,22 +300,23 @@ class Toolbar(QWidget):
         super().__init__(None, NOFOCUS); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         s.cfg, s.state, s.levels, s.drag, s.hover, s.note = cfg, "idle", [0.0] * 9, None, None, ""
         s.pc, s.p0, s.dragging = None, None, False; s.lp = s.tp = None; s.bubble = None; s.logo = logo_pixmap(); s.hv, s.ripples = {}, []
-        s.faded, s.t_act, s.t_fade, s.menu_open, s._ofade = False, time.time(), 0.0, False, None
+        s.faded, s.t_act, s.t_fade, s.menu_open, s._ofade = False, time.time(), 0.0, False, None; s.expanded = False; s.t_exp = 0.0
         s.tuck, s._tuck_to = 0.0, 0.0; s.tk = QTimer(s); s.tk.timeout.connect(s._tuck_step)                     # 0 = arrow out, 1 = tucked into the edge
         s.side = "right"; s.full_pos = QPoint(*cfg["full_pos"]) if cfg.get("full_pos") else None          # screen edge the logo + arrow sits on; where the full bar was
         s.fx = QTimer(s); s.fx.timeout.connect(s._fx)
         s.anim = QTimer(s); s.anim.timeout.connect(s.update)
-        s.poll = QTimer(s); s.poll.timeout.connect(s._outside); s.poll.start(120); s.top = QTimer(s); s.top.timeout.connect(s._keep_top); s.top.start(5000)
-        s.idle = QTimer(s); s.idle.timeout.connect(s._idle_tick); s.idle.start(500)
+        s.poll = QTimer(s); s.poll.timeout.connect(s._outside); s.top = QTimer(s); s.top.timeout.connect(s._keep_top); s.top.start(5000)
+        s.idle = QTimer(s); s.idle.timeout.connect(s._idle_tick); s.idle.start(800)
         s.setMouseTracking(True); s.apply_scale()
     # ---- geometry ----
     def apply_scale(s):
         """Size: overall scale (ui_scale), plus a separate width and height (tb_w, tb_h, in %). Narrower or lower = tighter cells; the text fits itself to the room."""
         k = max(0.5, min(1.6, s.cfg.get("ui_scale", 90) / 100)); s.k = k; kw = max(0.6, min(1.5, s.cfg.get("tb_w", 100) / 100)); kh = max(0.7, min(1.5, s.cfg.get("tb_h", 100) / 100))
-        s.box_h = int(28 * k * kh)
+        s.box_h = int(30 * k * kh)
         s.ke = k * min(1.0, kw, kh)                 # everything INSIDE the cells (icons, text, gaps) shrinks together with a narrower or lower bar, so nothing gets cut off
-        base = dict(handle=3, mic=26, lang=88, pause=26, tr=24, hist=26, gear=24, logo=26, close=22)                      # compact: no wasted space
-        s.W = {n: max(int(26 * k), int(v * k * kw)) for n, v in base.items()}
+        base = dict(handle=3, mic=26, lang=44, pause=26, tr=24, hist=26, gear=24, logo=28, close=24)
+        s.W = {n: max(int(24 * k), int(v * k * kw)) for n, v in base.items()}
+        fm = QFontMetrics(font(SANS, 12.5 * s.ke, True)); s.W["lang"] = int(max(fm.horizontalAdvance(x) for x in ("English", "Unicode", "Banglish", "বাংলা")) + 50 * s.ke)
         s.resize(s.total() + s._wpad(), s.box_h + 2 * M)
         for pp in (s.lp, s.tp):
             if pp: pp.hide(); pp.deleteLater()
@@ -326,7 +331,7 @@ class Toolbar(QWidget):
         x, out = 0, {}
         if s.state in ("rec", "proc"):                                     # voice mode: stop button + one line of help
             a = int(34 * s.k); mw = min(int(230 * s.k), max(int(110 * s.k), QFontMetrics(font(SANS, 11.5 * s.ke, True)).horizontalAdvance(s._rec_text()) + int(30 * s.k))); return {"stop": QRect(0, 0, a, s.box_h), "msg": QRect(a, 0, mw, s.box_h)}
-        for n in (["lang", "logo", "close"] if s.cfg.get("mini") else ["lang", "mic", "tr", "gear", "logo", "close"]):
+        for n in (["lang", "mic", "tr", "gear", "logo", "close"] if s.expanded else ["lang", "logo"]):
             out[n] = QRect(x, 0, s.W[n], s.box_h); x += s.W[n]
         return out
     def _wpad(s): return 2 * M                                                       # docked on the right edge: no margin on that side
@@ -353,7 +358,7 @@ class Toolbar(QWidget):
     def fade(s):
         """Become a see-through watermark. Only a double-click brings the toolbar back."""
         if s.cfg.get("collapsed"): return
-        s.set_mini(True)                                                # idle: the bar tucks itself to the screen edge as a logo + arrow (always visible, click = open)
+        s.set_collapsed(True)                                           # idle: the bar tucks itself to the screen edge as a logo + arrow (always visible, click = open)
     def wake(s):
         if not s.faded: return
         s.faded = False; s.t_act = time.time(); s._opacity_to(1.0, 160); s.update()
@@ -394,17 +399,23 @@ class Toolbar(QWidget):
         s.wake()
         if s.cfg.get("collapsed") or not s.isVisible(): s.set_collapsed(False)
     def _idle_tick(s):
-        if not s.isVisible() or s.dragging: return
-        now = time.time(); c = s.cfg; g = s.frameGeometry(); over = QRect(g.x() + M, g.y() + M, s.total(), s.box_h).contains(QCursor.pos())
-        if s.faded:
-            if s.state != "idle": s.wake(); return
-            ca = float(c.get("collapse_after", 6) or 0)
-            if ca > 0 and now - s.t_fade > ca: s.set_collapsed(True)
-            return
+        """Open toolbar shrinks back to logo + language after collapse_after seconds (default 6) of no use."""
+        if not s.isVisible() or s.dragging or not s.expanded: return
+        now = time.time(); g = s.frameGeometry(); over = QRect(g.x() + M, g.y() + M, s.total(), s.box_h).contains(QCursor.pos())
         busy = s.state != "idle" or s.pc is not None or s.menu_open or any(pp and pp.isVisible() for pp in (s.lp, s.tp)) or (s.bubble and s.bubble.isVisible())
         if busy or over: s.t_act = now
-        if over and c.get("mini") and s.state == "idle": s.set_mini(False); s.t_act = now; return           # cursor on the logo: the full bar opens
-        if c.get("autohide", True) and not c.get("collapsed") and not c.get("mini") and now - s.t_act > max(2.0, float(c.get("hide_after", 6))): s.set_mini(True)
+        elif now - s.t_act > float(s.cfg.get("collapse_after", 6) or 6): s.set_expanded(False)
+    def set_expanded(s, on):
+        """Open (all buttons + the close cross) or shrink (logo + language only). The logo stays exactly where it is on screen."""
+        on = bool(on)
+        if on == s.expanded: return
+        s._close_popups(); s.bubble.hide(); s.hover = None; s.t_act = time.time(); s.t_exp = time.time()
+        lg = s.cells().get("logo"); lx = s.x() + M + lg.center().x() if lg else None
+        s.expanded = on; s.resize(s.total() + s._wpad(), s.box_h + 2 * M)
+        if lx is not None and s.cells().get("logo"):
+            a = s._screen_rect(); x = lx - M - s.cells()["logo"].center().x()
+            s.move(max(a.left() + GAP - M, min(x, a.right() + 1 - GAP - M - s.total())), s.y())
+        s.update(); s.moved.emit()
     # ---- painting ----
     def _fit(s, text, w, px, bold=True):
         f = font(SANS, px, bold)
@@ -414,28 +425,33 @@ class Toolbar(QWidget):
     def _hl(s, p, r, color, k): p.setBrush(color); p.setPen(Qt.PenStyle.NoPen); p.drawRect(QRectF(r).adjusted(3 * k, 5 * k, -3 * k, -5 * k))
     def paintEvent(s, e):
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform); c = s.cells(); k = s.ke
-        bx = QRectF(M, M, s.total(), s.box_h); surface(p, bx, 0, QColor("#0a0a0a"), QColor("#3a3a3a"), True, M)
-        g = QLinearGradient(bx.topLeft(), QPointF(bx.left(), bx.bottom())); g.setColorAt(0, QColor(255, 255, 255, 40)); g.setColorAt(0.5, QColor(255, 255, 255, 6)); g.setColorAt(1, QColor(255, 255, 255, 0)); p.setPen(Qt.PenStyle.NoPen); p.setBrush(g); p.drawRect(bx.adjusted(1, 1, -1, -1)); p.translate(M, M)
+        dark_surface(p, QRectF(M, M, s.total(), s.box_h), RAD, M); p.translate(M, M)
         if "stop" in c:
             r, m = c["stop"], QRectF(c["msg"]).adjusted(2, 4, -4, -4)
-            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#e7edf4")); p.drawRoundedRect(QRectF(r).adjusted(4, 4, -2, -4), 4, 4)
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#2a303b")); p.drawRoundedRect(QRectF(r).adjusted(4, 4, -2, -4), 4, 4)
             a = 9 * k; p.setBrush(QColor("#ff6b73") if s.state == "rec" else WHITE); p.drawRect(QRectF(r.center().x() - a / 2 + 1, r.center().y() - a / 2 + 1, a, a))
-            lv = min(1.0, max(s.levels) * 9); p.setBrush(QColor("#22364d")); p.drawRoundedRect(m, 4, 4)
-            p.setBrush(QColor("#1f5aa6")); p.drawRoundedRect(QRectF(m.x(), m.bottom() - 3, m.width() * lv, 3), 1, 1)        # live voice level
+            lv = min(1.0, max(s.levels) * 9); p.setBrush(QColor("#232a35")); p.drawRoundedRect(m, 4, 4)
+            p.setBrush(QColor("#4c8dff")); p.drawRoundedRect(QRectF(m.x(), m.bottom() - 3, m.width() * lv, 3), 1, 1)        # live voice level
             txt = s._rec_text()
-            p.setPen(WHITE); p.setFont(s._fit(txt, m.width() - 10, 11.5 * k)); p.drawText(m, Qt.AlignmentFlag.AlignCenter, txt); return
+            p.setPen(QColor("#eef2f8")); p.setFont(s._fit(txt, m.width() - 10, 11.5 * k)); p.drawText(m, Qt.AlignmentFlag.AlignCenter, txt); return
         for n, r in c.items():
             if n in ("handle", "lang"): continue
-            col = QColor("#d63a44") if n == "mic" and s.state == "rec" else QColor("#0b7a35") if n == "mic" and s.state == "proc" else QColor("#2e2e2e") if s.hover == n or (n == "tr" and s.tp and s.tp.isVisible()) else None
-            if col: p.setPen(Qt.PenStyle.NoPen); p.setBrush(col); p.drawRect(QRectF(r).adjusted(2, 3, -2, -3))
-        r = QRectF(c["lang"]).adjusted(3, 4, -3, -4); p.setPen(QPen(QColor("#4a4a4a"), 1)); p.setBrush(QColor("#2e2e2e" if s.hover == "lang" else "#1a1a1a")); p.drawRect(r)
-        lt = {"en": "English", "uni": "বাংলা", "bl": "Banglish"}[lang_key(s.cfg)]; p.setPen(QColor("#ffffff")); p.setFont(s._fit(lt, r.width() - 26 * k, max(9.0, 13 * k))); p.drawText(r.adjusted(4, 0, -16 * k, 0), Qt.AlignmentFlag.AlignCenter, lt)
-        cx, cy, a = r.right() - 10 * k, r.center().y(), 3.5 * k; p.setPen(QPen(QColor("#ffffff"), 1.6)); p.drawPolyline([QPointF(cx - a, cy - a / 2), QPointF(cx, cy + a / 2), QPointF(cx + a, cy - a / 2)])
+            if n == "close" and s.hover == n: col = QColor(214, 58, 68, 210)
+            else: col = QColor("#d63a44") if n == "mic" and s.state == "rec" else QColor("#0b7a35") if n == "mic" and s.state == "proc" else QColor(255, 255, 255, 30) if s.hover == n or (n == "tr" and s.tp and s.tp.isVisible()) else None
+            if col: p.setPen(Qt.PenStyle.NoPen); p.setBrush(col); p.drawRoundedRect(QRectF(r).adjusted(2, 4, -2, -4), 4, 4)
+        r = QRectF(c["lang"]).adjusted(3, 4, -3, -4); open_ = bool(s.lp and s.lp.isVisible())
+        p.setPen(QPen(QColor(255, 255, 255, 60), 1)); p.setBrush(QColor(255, 255, 255, 44 if (s.hover == "lang" or open_) else 22)); p.drawRoundedRect(r, 4, 4)
+        lt = {"en": "English", "uni": "বাংলা", "bl": "Banglish"}[lang_key(s.cfg)]; cy = r.center().y()
+        s._ic(p, "globe", r.x() + 8 * k + 7 * k, cy, 14, "#e6ebf3", 2.0)
+        tx = r.x() + 8 * k + 14 * k + 5 * k; tw = r.right() - 8 * k - 10 * k - 5 * k - tx
+        p.setPen(QColor("#f2f5fa")); p.setFont(s._fit(lt, tw, 12.5 * k)); p.drawText(QRectF(tx, r.y(), tw, r.height()), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, lt)
+        s._ic(p, "chevron-up" if open_ else "chevron-down", r.right() - 8 * k - 5 * k, cy, 10, "#aeb8c6", 2.4)
         for n, name in (("mic", "mic"), ("tr", "languages"), ("hist", "history"), ("gear", "settings")):
-            if n in c: s._ic(p, name, c[n].center().x(), c[n].center().y(), 18, "#f2f2f2", 2.0)
+            if n in c: s._ic(p, name, c[n].center().x(), c[n].center().y(), 18, "#e6ebf3", 2.0)
         if "close" in c:
-            q = c["close"].center(); a = 4 * k; p.setPen(QPen(QColor("#ff6b6b" if s.hover == "close" else "#bdbdbd"), 1.8)); p.drawLine(QPointF(q.x() - a, q.y() - a), QPointF(q.x() + a, q.y() + a)); p.drawLine(QPointF(q.x() - a, q.y() + a), QPointF(q.x() + a, q.y() - a))
-        r = c["logo"]; side = int(24 * k); p.drawPixmap(QRect(r.center().x() - side // 2, r.center().y() - side // 2, side, side), s.logo or app_icon()[1])
+            lx = c["logo"].x() if c["logo"].x() else 0; p.setPen(QPen(QColor(255, 255, 255, 38), 1)); p.drawLine(lx, int(7 * k), lx, int(s.box_h - 7 * k))
+            s._ic(p, "x", c["close"].center().x(), c["close"].center().y(), 14, "#ffffff" if s.hover == "close" else "#9aa4b2", 2.6)
+        r = c["logo"]; side = int(26 * k); p.drawPixmap(QRect(r.center().x() - side // 2, r.center().y() - side // 2, side, side), lang_logo(lang_key(s.cfg), 96))
     # ---- state ----
     def set_state(s, st):
         s.state = st; s._close_popups(); s.resize(s.total() + s._wpad(), s.box_h + 2 * M)
@@ -459,21 +475,20 @@ class Toolbar(QWidget):
     def _toggle_lang(s):
         if s.lp and s.lp.isVisible(): s.lp.hide(); s.update(); return
         s._close_popups(); s.lp = LangPopup(lang_key(s.cfg), s.k); s.lp.chosen.connect(s._picked)
-        s.lp.place(s, 8, s.cells()["lang"].x()); s.lp.show(); pop_in(s.lp); s.update()
+        s.lp.place(s, 8, s.cells()["lang"].x()); s.lp.show(); pop_in(s.lp); s.poll.start(120); s.update()
     def _picked(s, key): s.lp.hide(); s.lang_changed.emit(key); s.update()
     def _toggle_tr(s):
         if s.tp and s.tp.isVisible(): s.tp.hide(); s.update(); return
         s._close_popups()
         if not s.tp: s.tp = TranslatePopup(s.cfg, s.k); s.tp.changed.connect(lambda: (s.translate_changed.emit(), s.update())); s.tp.study.connect(lambda: (s._close_popups(), s.study_req.emit()))
-        s.tp.refresh(); s.tp.place(s, 8, s.cells()["tr"].x()); s.tp.show(); pop_in(s.tp, 10, 180); s.update(); s.tr_open.emit()
+        s.tp.refresh(); s.tp.place(s, 8, s.cells()["tr"].x()); s.tp.show(); pop_in(s.tp, 10, 180); s.poll.start(120); s.update(); s.tr_open.emit()
     def _outside(s):
-        if not (s.lp and s.lp.isVisible() or s.tp and s.tp.isVisible()): return
+        if not (s.lp and s.lp.isVisible() or s.tp and s.tp.isVisible()): s.poll.stop(); return
         if _lmb_down():
             pos = QCursor.pos()
             if not (s.frameGeometry().contains(pos) or any(pp and pp.isVisible() and pp.frameGeometry().contains(pos) for pp in (s.lp, s.tp))): s._close_popups()
     def _menu(s, gpos):
-        m = QMenu(); m.setStyleSheet(DARK_MENU); m.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, False); I = lambda n: icons.icon(n, "#17222f", 18); mini = bool(s.cfg.get("mini"))
-        m.addAction(I("sliders-horizontal") if mini else I("minimize-2"), tr("Show all buttons") if mini else tr("Only voice and language"), lambda: s.set_mini(not mini))
+        m = QMenu(); m.setStyleSheet(DARK_MENU); m.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, False); I = lambda n: icons.icon(n, "#e8edf5", 18)
         m.addAction(I("eye-off"), tr("Hide to the tray (click the tray icon to bring it back)"), s.hide_bar)
         m.addSeparator(); m.addAction(I("book-open"), tr("How to use Bayannor Kontho"), s.guide_req.emit); m.addAction(I("history"), tr("History"), s.history_req.emit); m.addAction(I("settings"), tr("Settings"), s.settings_req.emit)
         m.addSeparator(); m.addAction(I("refresh-cw"), tr("Check for update"), s.update_req.emit); m.addAction(I("cpu"), tr("Cloud / Offline"), lambda: s.mode_changed.emit("offline" if s.cfg.get("mode") == "cloud" else "cloud")); m.addAction(I("rotate-ccw"), tr("Restart"), s.restart_req.emit)
@@ -482,7 +497,7 @@ class Toolbar(QWidget):
         try: m.exec(gpos)
         finally: s.menu_open = False; s.t_act = time.time()
     def show_suggest(s, words, i): s.sg.show_words(s, words, i)
-    def to_tray(s): s.set_collapsed(True)
+    def to_tray(s): s.hide_bar()
     def how_to(s):
         QMessageBox.information(None, "How to use", "Banglish: type ami, get আমি.\nTab: next suggestion.\n+ on the suggestion box: save your own shortcut word.\n"
             "Bijoy: type ে ি ৈ before the letter; type reph (Shift+A) after the letter.\nEmoji and keyboard: click into your text first, then click a key.\nRight-click the toolbar: settings, history, updates.")
@@ -496,15 +511,13 @@ class Toolbar(QWidget):
         for ic, text, fn in (("info", "How to use", s.how_to), ("sparkles", "Emoji, symbols, keyboard", s.open_panel), ("history", "History", s.history_req.emit), ("keyboard", "Set a shortcut word", s.add_shortcut), ("minimize-2", "Move to tray", s.to_tray), ("refresh-cw", "Check for update", s.update_req.emit), ("settings", "Settings", s.settings_req.emit), ("cpu", "Cloud / Offline", lambda: s.mode_changed.emit("offline" if s.cfg.get("mode") == "cloud" else "cloud")),
                              (None, None, None), ("rotate-ccw", "Restart", s.restart_req.emit), ("power", "Exit", s.quit_req.emit)):
             if ic is None: m.addSeparator()
-            else: m.addAction(icons.icon(ic, "#17222f", 18), tr(text), fn)
+            else: m.addAction(icons.icon(ic, "#e8edf5", 18), tr(text), fn)
         s.menu_open = True
         try: m.exec(s.mapToGlobal(QPoint(M + s.cells()["logo"].x(), M + s.box_h + 4)))
         finally: s.menu_open = False; s.t_act = time.time()
-    def set_mini(s, on):
-        """Mini bar: only the microphone, the language button and the logo. Click the logo again and every button is back."""
-        s._close_popups(); s.bubble.hide(); cx = s.frameGeometry().center().x(); s.cfg["mini"] = bool(on); s.hover = None
-        s.resize(s.total() + s._wpad(), s.box_h + 2 * M); a = s._screen_rect(); x = max(a.left() - M, min(cx - s.width() // 2, a.right() - s.width() + M)); s.move(x, s.y()); s.update(); s.moved.emit()
-    def hide_bar(s): s.set_collapsed(True)
+    def hide_bar(s):
+        """Hide the toolbar (the program keeps running; the tray icon brings it back). It comes back as the small logo + language bar."""
+        s.expanded = False; s.resize(s.total() + s._wpad(), s.box_h + 2 * M); s.set_collapsed(True)
     # ---- mouse: press anywhere and drag to move; a short click presses the button ----
     def _hit(s, pos):
         pos = pos - QPoint(M, M)
@@ -517,12 +530,13 @@ class Toolbar(QWidget):
             if s.dragging:
                 np_ = (e.globalPosition() - s.drag).toPoint()
                 a = (QGuiApplication.screenAt(e.globalPosition().toPoint()) or QGuiApplication.primaryScreen()).availableGeometry()
-                np_.setX(max(a.left() - M, min(np_.x(), a.right() + 1 - M - s.total())))      # the bar stops at the screen edge
-                np_.setY(max(a.top() - M, min(np_.y(), a.bottom() + 1 - M - s.box_h)))
+                np_.setX(max(a.left() + GAP - M, min(np_.x(), a.right() + 1 - GAP - M - s.total())))      # the bar stops at the screen edge
+                np_.setY(max(a.top() + GAP - M, min(np_.y(), a.bottom() + 1 - GAP - M - s.box_h)))
                 s.move(np_)
             return
         h = s._hit(e.position().toPoint())
         if h != s.hover: s.hover = h; s.fx.start(16); s.update()
+        if h == "logo" and not s.expanded and s.state == "idle" and not s.dragging: s.set_expanded(True)          # hover the logo = open
     def leaveEvent(s, e): s.hover = None; s.fx.start(16); s.update()
     def mousePressEvent(s, e):
         if s.faded: return                                              # watermark: nothing happens until a double-click
@@ -539,13 +553,17 @@ class Toolbar(QWidget):
         if s.dragging: s.dragging = False; s.moved.emit(); return
         if n == "stop": (s.mic_stop if s.state == "rec" else s.cancel_req).emit()
         elif n == "mic": s._close_popups(); s.say("Under construction", "info", 2000)
-        elif n == "logo": s._close_popups(); s.set_mini(not s.cfg.get("mini"))
+        elif n == "logo":
+            s._close_popups()
+            if not s.expanded: s.set_expanded(True)
+            elif time.time() - s.t_exp > 1.0: s.set_expanded(False)
+        elif n == "close": s.hide_bar()
         elif n == "lang": s._toggle_lang()
         elif n == "pause": s._close_popups(); s.lang_changed.emit("toggle")
         elif n == "mode": s._close_popups(); s.mode_changed.emit("offline" if s.cfg.get("mode") == "cloud" else "cloud")        # one click flips Cloud <-> Offline
         elif n == "tr": s._toggle_tr()
         elif n == "hist": s._close_popups(); s.history_req.emit()
         elif n == "gear": s._close_popups(); s._logo_menu()
-        elif n == "toggle" or n == "close": s.set_collapsed(True)
+        elif n == "toggle": s.set_collapsed(True)
     def default_pos(s):
-        a = QGuiApplication.primaryScreen().availableGeometry(); return QPoint(a.center().x() - s.width() // 2, a.top() - M + 14)
+        a = QGuiApplication.primaryScreen().availableGeometry(); return QPoint(a.center().x() - s.width() // 2, a.top() - M + GAP + 6)
