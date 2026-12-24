@@ -62,7 +62,17 @@ def app_icon():
     p.setPen(WHITE); p.setFont(font(SANS, 120, True)); p.drawText(QRectF(0, 0, 256, 256), Qt.AlignmentFlag.AlignCenter, "52"); p.end()
     return QIcon(pm), pm
 
-def lang_icon(bangla, base=None):
+def lang_logo(text):
+    """The brand logo with Latin text instead of the Bangla digits (English: 52, Banglish: AMI). Same green square + red disc."""
+    pm = QPixmap(256, 256); pm.fill(Qt.GlobalColor.transparent); p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setBrush(QColor("#0b4f32")); p.setPen(QPen(QColor("#f1e6c8"), 8)); p.drawRoundedRect(10, 10, 236, 236, 40, 40)
+    p.setBrush(QColor("#d6202f")); p.setPen(Qt.PenStyle.NoPen); p.drawEllipse(QRectF(48, 36, 160, 160))
+    p.setPen(QColor("#f1e6c8")); p.setFont(font(SANS, 78 if len(text) < 3 else 62, True)); p.drawText(QRectF(48, 36, 160, 160), Qt.AlignmentFlag.AlignCenter, text)
+    p.setFont(font(SANS, 34, True)); p.drawText(QRectF(10, 196, 236, 44), Qt.AlignmentFlag.AlignCenter, "KONTHO" if len(text) < 3 else "BANGLISH"); p.end(); return QIcon(pm)
+
+def lang_icon(bangla, base=None, key=None):
+    if key == "en": return lang_logo("52")
+    if key == "bl": return lang_logo("AMI")
     """Tray icon for the typing language: the app logo for Bangla, a blue EN badge for English."""
     if bangla: return base if base is not None else app_icon()[0]
     pm = QPixmap(64, 64); pm.fill(Qt.GlobalColor.transparent); p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)

@@ -2,7 +2,7 @@
 OutputDir=installer
 OutputBaseFilename=Bayannor-Kontho-Windows-Setup-x64
 AppName=Bayannor Kontho
-AppVersion=2.31
+AppVersion=2.33
 DefaultDirName={autopf}\Bayannor Kontho
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible

@@ -163,14 +163,14 @@ class July36:
     def quit(s):
         s.save(); s.hook.stop(); s.tb.hide(); s.qapp.quit()
     def tray(s):
-        s.tr = QSystemTrayIcon(s.icon); s.tr.setToolTip("Bayannor Kontho"); s._tray_key = None; s._sync_tray(); s.tr.show(); s.tray_menu(); s._tray_t = QTimer(); s._tray_t.timeout.connect(s._sync_tray); s._tray_t.start(400)
+        s.tr = QSystemTrayIcon(s.icon); s.tr.setToolTip("Bayannor Kontho"); s._tray_key = None; s._sync_tray(); s.tr.show(); promote_tray_icon(); s.tray_menu(); s._tray_t = QTimer(); s._tray_t.timeout.connect(s._sync_tray); s._tray_t.start(400)
         s.tr.activated.connect(s._tray_click)          # click the tray icon = the toolbar is back
     def _sync_tray(s):
         """The tray icon shows the typing language: the logo for Bangla, a blue EN badge for English (like the Bijoy Bayanno icon)."""
         from .ui.theme import lang_icon
-        k = "en" if s.cfg.get("lang") == "en" else "bn"
+        k = "en" if s.cfg.get("lang") == "en" else ("bl" if s.cfg.get("layout") == "banglish" else "bn")
         if k == getattr(s, "_tray_key", None): return
-        s._tray_key = k; s.tr.setIcon(lang_icon(k == "bn", s.icon)); s.tr.setToolTip("Bayannor Kontho: " + ("English" if k == "en" else "Bangla"))
+        s._tray_key = k; s.tr.setIcon(lang_icon(k == "bn", s.icon, k)); s.tr.setToolTip("Bayannor Kontho: " + {"en": "English", "bl": "Banglish", "bn": "Bangla"}[k])
     def _tray_click(s, reason):
         """Toolbar hidden in the tray: one click brings it back. Toolbar showing: one click switches Bangla <-> English."""
         if reason != QSystemTrayIcon.ActivationReason.Trigger: return
@@ -559,3 +559,19 @@ class July36:
             finally: s.pack_busy = False; s.b.models_changed.emit()
         threading.Thread(target=run, daemon=True).start()
     def download_pack(s, sig=None): s.ensure_pack(manual=True)
+
+
+def promote_tray_icon():
+    """Windows 11 hides new tray icons behind the ^ arrow; mark ours as 'shown' (best effort, harmless if it fails)."""
+    try:
+        import winreg, sys, os
+        exe = os.path.basename(sys.executable if getattr(sys, "frozen", False) else "").lower()
+        if not exe: return
+        root = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\NotifyIconSettings", 0, winreg.KEY_READ)
+        for i in range(winreg.QueryInfoKey(root)[0]):
+            name = winreg.EnumKey(root, i)
+            with winreg.OpenKey(root, name, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
+                try: path = winreg.QueryValueEx(k, "ExecutablePath")[0].lower()
+                except OSError: continue
+                if path.endswith(exe): winreg.SetValueEx(k, "IsPromoted", 0, winreg.REG_DWORD, 1)
+    except Exception: pass
