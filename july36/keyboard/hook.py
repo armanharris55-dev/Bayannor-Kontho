@@ -99,7 +99,7 @@ class Hook:
             s._out("র্" + clu); return
         if m and len(ch) > 1 and ch.startswith("্") and m.group(0)[-1] in PRE_KAR:
             kar = m.group(0)[-1]; s._bs(); s._out(ch + kar); return
-        for c in ch: s._type_key(c)                                                                   # several characters on one key (্র ্য ...) go in one by one
+        s._type_key(ch)
     def _type_key(s, ch):
         """Type one Bangla character. Visual order: ি ে ৈ typed first are placed after the consonant (cluster)."""
         if ch in KAR_VOWEL and s.lc == "্" and s.ks == "idle":
@@ -132,6 +132,11 @@ class Hook:
     def _suggest(s):
         f = getattr(s.cb, "suggest", None)
         if f: f(list(s.cands) if s.pbuf else [], s.ci)
+    def pick(s, n):
+        """A suggestion was clicked: replace what was typed with that word."""
+        if s.pbuf and 0 <= n < len(getattr(s, "cands", [])):
+            try: s._put(s.cands[n]); s.pbuf = s.pout = ""; s.cands = []; s._suggest()
+            except Exception: log(traceback.format_exc())
     def _put(s, text):
         for _ in range(len(s.pout)): s._bs()
         s._out(text); s.pout = text
@@ -218,7 +223,7 @@ class Hook:
             if ch:
                 if lvl >= 2: s.used_l3 = True
                 try:
-                    s._type(ch)                                  # a key may hold several characters (reph = র + ্): _type puts the whole group in the right place
+                    for c in ch: s._type(c)                      # a key may hold several characters (reph = র + ্)
                 except Exception: log(traceback.format_exc()); return False
                 s.supp.add(ident); return True
             if name == "backspace" or vk == 0x08:

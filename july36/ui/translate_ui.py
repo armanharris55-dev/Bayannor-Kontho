@@ -2,14 +2,25 @@
 (two panes: type or paste on the left, the translation appears on the right by itself)."""
 import threading
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QPoint, QRectF, QSize
-from PyQt6.QtGui import QPainter, QColor, QPen, QGuiApplication, QCursor
+from PyQt6.QtGui import QLinearGradient, QPainter, QColor, QPen, QGuiApplication, QCursor
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextEdit, QComboBox, QApplication, QListWidget, QSizeGrip
-from .theme import app_icon, logo_pixmap, ACCENT_HEX, ACCENT_D_HEX, ACCENT_L_HEX, MUTED_HEX, LINE_HEX, INK_HEX, shadow, dark_surface
+from .theme import app_icon, logo_pixmap, ACCENT_HEX, ACCENT_D_HEX, ACCENT_L_HEX, MUTED_HEX, LINE_HEX, INK_HEX, shadow
 ACCENT_HEX, ACCENT_D_HEX, ACCENT_L_HEX = "#1f5aa6", "#17457f", "#e7f0fb"
 from .settings_win import CSS
 from . import icons
 from ..translate import langs
 from ..i18n import t as tr
+from . import theme as _th
+
+def _dark(css):
+    for a, b in ((_th.INK_HEX, "#f2f2f2"), (_th.MUTED_HEX, "#9a9a9a"), (_th.LINE_HEX, "#3a3a3a"), (_th.ACCENT_L_HEX, "#262626"), ("#ffffff", "#141414"), ("#fff", "#141414"),
+                 ("#cfdad2", "#3a3a3a"), ("#c7d3c9", "#3a3a3a"), ("#f0f6f1", "#262626"), ("#fafcfa", "#1c1c1c"), ("#f3f6f4", "#0d0d0d"), ("#eef4ef", "#262626"),
+                 ("#e1ece3", "#303030"), ("#9fb3a4", "#6a6a6a"), ("#aebfb2", "#6a6a6a"), ("#8fa395", "#6a6a6a"), ("#c3d0c6", "#555555"), ("#a7b9ac", "#777777"),
+                 ("#e3ebe5", "#2a2a2a"), ("#dbe5dd", "#3a3a3a"), ("#33463a", "#e6e6e6"), ("#0e2a1a", "#f2f2f2"), ("#9aa89e", "#777777")): css = css.replace(a, b)
+    return re.sub(r"border-radius:\s*\d+px", "border-radius:0px", css)
+import re
+CSS = _dark(CSS)
+LINE_HEX, MUTED_HEX, INK_HEX = "#3a3a3a", "#9a9a9a", "#f2f2f2"
 
 HOLD = 3.5                                                    # seconds a freshly shown card / Translate button stays no matter what the mouse does
 MODE_TXT = {"online": "Online", "gemini": "Gemini AI", "offline": "Offline", "none": ""}
@@ -39,7 +50,7 @@ class TranslateCard(QWidget):
         hd.addWidget(s.fc); hd.addWidget(ar); hd.addWidget(s.tc); s.fc.activated.connect(s._retranslate); s.tc.activated.connect(s._retranslate); s.done.connect(s._got)
         s.mt = QLabel(""); s.mt.setObjectName("sub"); hd.addWidget(s.mt)
         hd.addStretch(1); x = QPushButton(); x.setIcon(icons.icon("x", INK_HEX, 16)); x.setIconSize(QSize(16, 16)); x.setFixedSize(32, 32); x.setToolTip(tr("Close")); x.setCursor(Qt.CursorShape.PointingHandCursor)
-        x.setStyleSheet(f"QPushButton{{border:1px solid {LINE_HEX};background:#ffffff;border-radius:16px}}QPushButton:hover{{background:#fde8e6;border-color:#e9b3ae}}"); x.clicked.connect(s.close); hd.addWidget(x); v.addLayout(hd)
+        x.setStyleSheet(f"QPushButton{{border:1px solid {LINE_HEX};background:#141414;border-radius:0px}}QPushButton:hover{{background:#3a1d1d;border-color:#7a3a3a}}"); x.clicked.connect(s.close); hd.addWidget(x); v.addLayout(hd)
         s.body = QTextEdit(); s.body.setReadOnly(True); s.body.setFrameShape(QTextEdit.Shape.NoFrame); s.body.setStyleSheet("QTextEdit{background:transparent;border:none;font-size:17px;padding:0}")
         s.body.document().setDocumentMargin(0); s.body.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); v.addWidget(s.body, 1)
         s.ol = QLabel(); s.ol.setObjectName("sub"); s.ol.setWordWrap(True); s.ol.setStyleSheet(f"color:{MUTED_HEX};border-top:1px solid {LINE_HEX};padding-top:8px"); v.addWidget(s.ol)
@@ -97,7 +108,7 @@ class TranslateCard(QWidget):
     def _toggle_hist(s, on):
         if on:
             if s.hist is None:
-                s.hist = QListWidget(); s.hist.setFixedHeight(150); s.hist.setStyleSheet(f"QListWidget{{border:1px solid {LINE_HEX};border-radius:10px;padding:4px;font-size:14px}}QListWidget::item{{padding:6px 8px;border-radius:6px}}QListWidget::item:selected{{background:{ACCENT_L_HEX};color:{ACCENT_D_HEX}}}")
+                s.hist = QListWidget(); s.hist.setFixedHeight(150); s.hist.setStyleSheet(f"QListWidget{{border:1px solid {LINE_HEX};border-radius:0px;padding:4px;font-size:14px}}QListWidget::item{{padding:6px 8px;border-radius:0px}}QListWidget::item:selected{{background:{ACCENT_L_HEX};color:{ACCENT_D_HEX}}}")
                 s.hl = QLabel(tr("Earlier translations (click one to read it)")); s.hl.setObjectName("sub")
                 from .. import history
                 s.items = [e for e in reversed(history.load()) if e.get("kind") == "selection+translate"][:60]
@@ -111,9 +122,10 @@ class TranslateCard(QWidget):
         if 0 <= i < len(s.items) and s.items[i].get("text"): e = s.items[i]; s._fill(e.get("orig", ""), e["text"], e.get("src", "auto") or "auto", e.get("tgt", "en"))
     # ---- placement, moving, size ----
     def _place(s, a):
-        """Right side of the screen (anchor is ignored). Always inside the screen."""
+        """Above the selection (anchor = (x, y, w, h) in screen pixels), or below it when there is no room above. Always inside the screen."""
         x, y, w, h = a; scr = QGuiApplication.screenAt(QPoint(x, y)) or QGuiApplication.primaryScreen(); g = scr.availableGeometry(); M = s.M
-        px = g.right() - s.width() + M - 16; py = g.top() + 64 - M                                  # always the right side of the screen, just under the toolbar row
+        px = x + w // 2 - s.width() // 2; py = y - s.height() + M - 8
+        if py < g.top(): py = y + h - M + 10
         px = max(g.left() - M + 6, min(px, g.right() - s.width() + M - 6)); py = max(g.top() - M, min(py, g.bottom() - s.height() + M)); s.move(px, py)
     def mousePressEvent(s, e):
         if e.button() == Qt.MouseButton.LeftButton: s.drag = e.globalPosition().toPoint() - s.frameGeometry().topLeft(); s.setCursor(Qt.CursorShape.SizeAllCursor)
@@ -131,7 +143,7 @@ class TranslateCard(QWidget):
         if e.key() == Qt.Key.Key_Escape: s.close()
     def paintEvent(s, e):
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); box = QRectF(s.M, s.M, s.width() - 2 * s.M, s.height() - 2 * s.M)
-        shadow(p, box, 16, 16, 60, 5); p.setBrush(QColor("#ffffff")); p.setPen(QPen(QColor(LINE_HEX), 1)); p.drawRoundedRect(box.adjusted(.5, .5, -.5, -.5), 16, 16)
+        shadow(p, box, 16, 16, 60, 5); p.setBrush(QColor("#0c0c0c")); p.setPen(QPen(QColor("#3a3a3a"), 1)); p.drawRect(box.adjusted(.5, .5, -.5, -.5))
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(ACCENT_HEX)); p.drawRoundedRect(QRectF(box.x() + 16, box.y(), box.width() - 32, 4), 2, 2)
 
 
@@ -154,7 +166,7 @@ class StudyPad(QWidget):
         sw = QPushButton(); sw.setIcon(icons.icon("arrow-left-right", INK_HEX, 18)); sw.setFixedSize(40, 36); sw.setToolTip(tr("Swap languages")); sw.clicked.connect(s._swap)
         bar.addWidget(s.fc, 1); bar.addWidget(sw); bar.addWidget(s.tc, 1); v.addLayout(bar)
         cols = QHBoxLayout(); cols.setSpacing(12); s.a, s.b = QTextEdit(), QTextEdit(); s.a.setPlaceholderText(tr("Type or paste here…")); s.b.setReadOnly(True); s.b.setPlaceholderText(tr("The translation appears here."))
-        s.b.setStyleSheet("QTextEdit{background:#f6faf7}")
+        s.b.setStyleSheet("QTextEdit{background:#161616}")
         for w in (s.a, s.b): w.setAcceptRichText(False) if w is s.a else None; cols.addWidget(w, 1)
         v.addLayout(cols, 1)
         ft = QHBoxLayout(); ft.setSpacing(8); s.cnt = QLabel(""); s.cnt.setObjectName("sub"); ft.addWidget(s.cnt); ft.addStretch(1)
@@ -198,7 +210,7 @@ class TranslateChip(QWidget):
     def __init__(s, x, y):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool | Qt.WindowType.WindowDoesNotAcceptFocus)
         s.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground); s.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating); s.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose); s.setMouseTracking(True); s.hov = False
-        s.M = 10; s.label = tr("Translate"); s.resize(124 + 2 * s.M, 34 + 2 * s.M); g = (QGuiApplication.screenAt(QPoint(x, y)) or QGuiApplication.primaryScreen()).availableGeometry()
+        s.M = 10; s.label = tr("Translate"); s.resize(122 + 2 * s.M, 36 + 2 * s.M); g = (QGuiApplication.screenAt(QPoint(x, y)) or QGuiApplication.primaryScreen()).availableGeometry()
         px = max(g.left(), min(x - 60 - s.M, g.right() - s.width())); py = y - s.height() - 6 + s.M
         if py < g.top(): py = y + 30
         s.move(px, py); s.show(); QTimer.singleShot(12000, s.close)
@@ -219,7 +231,6 @@ class TranslateChip(QWidget):
     def mousePressEvent(s, e): s.clicked.emit(); s.close()
     def paintEvent(s, e):
         p = QPainter(s); p.setRenderHint(QPainter.RenderHint.Antialiasing); box = QRectF(s.M, s.M, s.width() - 2 * s.M, s.height() - 2 * s.M)
-        dark_surface(p, box, 6, 9)
-        if s.hov: p.fillRect(box.adjusted(1, 1, -1, -1), QColor(255, 255, 255, 22))
-        p.drawPixmap(int(box.x() + 12), int(box.y() + 9), icons.pixmap("languages", "#ffffff", 18, 2.2)); p.setPen(QColor("#f2f5fa")); f = p.font(); f.setPixelSize(13); f.setBold(True); p.setFont(f)
+        shadow(p, box, 18, 9, 60, 3); g = QLinearGradient(box.topLeft(), box.bottomLeft()); g.setColorAt(0, QColor("#454545" if s.hov else "#303030")); g.setColorAt(0.5, QColor("#121212")); g.setColorAt(1, QColor("#000000")); p.setBrush(g); p.setPen(QPen(QColor("#5a5a5a"), 1)); p.drawRect(box.adjusted(.5, .5, -.5, -.5))
+        p.drawPixmap(int(box.x() + 12), int(box.y() + 9), icons.pixmap("languages", "#ffffff", 18, 2.2)); p.setPen(QColor("#ffffff")); f = p.font(); f.setPixelSize(13); f.setBold(True); p.setFont(f)
         p.drawText(QRectF(box.x() + 36, box.y(), box.width() - 44, box.height()), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, s.label)

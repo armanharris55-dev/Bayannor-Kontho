@@ -2,6 +2,13 @@
  "_help": "Shown in Settings, Updates. Newest first. Add an entry for every release.",
  "releases": [
   {
+   "version": "2.35",
+   "date": "2026-12-28",
+   "changes": [
+    "Black translate card and button, clickable suggestions, new black toolbar with hover-to-open and tray icons."
+   ]
+  },
+  {
    "version": "3.34",
    "date": "2026-12-24",
    "changes": [
